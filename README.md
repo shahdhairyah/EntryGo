@@ -9,7 +9,7 @@
   <img src="screenshots/gate-red.png" alt="Gate scanner showing a repeat scan in red: Already scanned" width="250">
 </p>
 
-Made by [@souradip.sh](https://www.shahdhairyah.in/).
+Made by [@shahdhairyah](https://www.shahdhairyah.in/).
 
 ---
 
