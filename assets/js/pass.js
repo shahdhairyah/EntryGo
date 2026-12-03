@@ -73,11 +73,19 @@ function render(p, isOffline = false) {
           <span><b>Offline Mode:</b> This pass was loaded from cache. Gate staff verify entry online.</span>
         </div>` : ""}
 
-      <article class="ticket ${used ? "used" : ""} ticket-${tier.id}" aria-label="Entry pass for ${esc(p.name)}">
+      ${(() => {
+        let brand = {};
+        try { brand = JSON.parse(localStorage.getItem(`gp_brand_${ev.id}`) || "{}"); } catch {}
+        const accent = ev.brand_accent || brand.accent || "";
+        const accent2 = ev.brand_accent2 || brand.accent2 || accent;
+        const logo = ev.brand_logo || brand.logo || "";
+        const tagline = ev.brand_tagline || brand.tagline || "";
+        const accentStyle = accent ? `style="--pass-accent:${esc(accent)};--pass-accent-2:${esc(accent2)};border-color:${esc(accent)}55;box-shadow:0 24px 60px rgba(0,0,0,0.45),0 0 32px ${esc(accent)}22"` : "";
+        return `<article class="ticket ${used ? "used" : ""} ticket-${tier.id}" ${accentStyle} aria-label="Entry pass for ${esc(p.name)}">
         <div class="ticket-hologram-scanline"></div>
-        <div class="ticket-auth-ribbon">
+        <div class="ticket-auth-ribbon" ${accent ? `style="border-bottom-color:${esc(accent)}33"` : ""}>
           <div class="ticket-auth-badge">
-            <span class="ticket-auth-pulse"></span>
+            <span class="ticket-auth-pulse" ${accent ? `style="background:${esc(accent)}"` : ""}></span>
             <span>ENTRYGO SECURE PASS · 192-BIT</span>
           </div>
           <span>TAP & HOLD TO SAVE</span>
@@ -92,6 +100,8 @@ function render(p, isOffline = false) {
 
         <!-- Poster Header Art -->
         <div class="t-art" role="img" aria-label="Event Poster"></div>
+        ${tagline ? `<div class="t-brand-tagline" style="${accent ? `border-color:${esc(accent)}33;color:${esc(accent)}` : ""}">${esc(tagline)}</div>` : ""}`;
+      })()}
 
         <!-- Details Section -->
         <div class="t-body">

@@ -571,6 +571,53 @@ async function eventForm(id = null) {
             </div>
           </fieldset>
 
+          ${(() => {
+            let b = {};
+            try { b = id ? JSON.parse(localStorage.getItem(`gp_brand_${id}`) || "{}") : {}; } catch {}
+            const bAcc = b.accent || "#38BDF8";
+            const bAcc2 = b.accent2 || "#818CF8";
+            const bLogo = b.logo || "";
+            const bTag = b.tagline || "";
+            return `
+            <div class="brand-studio-box">
+              <div class="brand-studio-head">
+                <span class="field-label" style="margin:0">🎨 Pass Branding Studio</span>
+                <span style="font-size:11px;color:#94A3B8">Customizes /p/ digital pass</span>
+              </div>
+              <div class="brand-preset-chips" id="brandPresets">
+                <button type="button" class="brand-preset-chip" data-a1="#38BDF8" data-a2="#818CF8">⚡ Cyber Neon</button>
+                <button type="button" class="brand-preset-chip" data-a1="#FBBF24" data-a2="#F59E0B">👑 Royal Gold</button>
+                <button type="button" class="brand-preset-chip" data-a1="#FB7185" data-a2="#F43F5E">🌅 Sunset Coral</button>
+                <button type="button" class="brand-preset-chip" data-a1="#34D399" data-a2="#10B981">🌿 Emerald Pulse</button>
+                <button type="button" class="brand-preset-chip" data-a1="#E2E8F0" data-a2="#94A3B8">🖤 Midnight Mono</button>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <label class="field">
+                  <span class="field-label">Primary Accent</span>
+                  <input class="input" type="color" id="brandAccent" name="brandAccent" value="${esc(bAcc)}" style="height:40px;padding:3px 6px;cursor:pointer">
+                </label>
+                <label class="field">
+                  <span class="field-label">Secondary Accent</span>
+                  <input class="input" type="color" id="brandAccent2" name="brandAccent2" value="${esc(bAcc2)}" style="height:40px;padding:3px 6px;cursor:pointer">
+                </label>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end">
+                <label class="field">
+                  <span class="field-label">Event Logo URL or Upload</span>
+                  <input class="input" type="url" id="brandLogo" name="brandLogo" value="${esc(bLogo)}" placeholder="https://example.com/logo.png" autocomplete="off">
+                </label>
+                <label class="btn small" style="height:42px;cursor:pointer;background:#1E293B;color:#F8FAFC;display:inline-flex;align-items:center">
+                  <input type="file" id="brandLogoFile" accept="image/*" class="sr">
+                  📁 Upload
+                </label>
+              </div>
+              <label class="field">
+                <span class="field-label">Custom Pass Tagline (Optional)</span>
+                <input class="input" type="text" id="brandTagline" name="brandTagline" value="${esc(bTag)}" maxlength="80" placeholder="e.g. Doors open 6:30 PM · Carry College ID" autocomplete="off">
+              </label>
+            </div>`;
+          })()}
+
           <p class="err" id="fErr" role="alert" hidden></p>
           <button class="btn-primary compact" type="submit" id="saveBtn">
             <span class="label">${id ? "Save changes" : "Create event"}</span>
@@ -640,6 +687,47 @@ async function eventForm(id = null) {
     updatePreview();
   });
 
+  // Brand presets, logo upload & live preview
+  const inAcc1 = view.querySelector("#brandAccent");
+  const inAcc2 = view.querySelector("#brandAccent2");
+  const inLogo = view.querySelector("#brandLogo");
+  const inLogoFile = view.querySelector("#brandLogoFile");
+  const prevCard = view.querySelector("#previewCard");
+  const syncBrandPreview = () => {
+    if (!prevCard) return;
+    prevCard.style.borderColor = `${inAcc1.value}66`;
+    prevCard.style.boxShadow = `0 16px 36px rgba(0,0,0,0.35), 0 0 24px ${inAcc1.value}22`;
+  };
+  syncBrandPreview();
+  inAcc1.addEventListener("input", syncBrandPreview);
+  inAcc2.addEventListener("input", syncBrandPreview);
+  view.querySelector("#brandPresets").addEventListener("click", (e) => {
+    const btn = e.target.closest(".brand-preset-chip");
+    if (!btn) return;
+    inAcc1.value = btn.dataset.a1;
+    inAcc2.value = btn.dataset.a2;
+    syncBrandPreview();
+  });
+  inLogoFile.addEventListener("change", () => {
+    const file = inLogoFile.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        const size = 128;
+        c.width = size; c.height = size;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, size, size);
+        inLogo.value = c.toDataURL("image/png");
+        toast("Logo ready");
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(form);
@@ -648,10 +736,18 @@ async function eventForm(id = null) {
     if (!name) { err.textContent = "Give the event a name."; err.hidden = false; return form.name.focus(); }
     if (isNaN(starts)) { err.textContent = "Pick a date and time."; err.hidden = false; return; }
     const row = { name, club: String(f.get("club")).trim(), venue: String(f.get("venue")).trim(), art: Number(f.get("art") || 0), starts_at: starts.toISOString() };
+    const brandAccent = String(f.get("brandAccent") || "#38BDF8").trim();
+    const brandAccent2 = String(f.get("brandAccent2") || "#818CF8").trim();
+    const brandLogo = String(f.get("brandLogo") || "").trim();
+    const brandTagline = String(f.get("brandTagline") || "").trim();
+    const saveBrand = (evId) => {
+      try { localStorage.setItem(`gp_brand_${evId}`, JSON.stringify({ accent: brandAccent, accent2: brandAccent2, logo: brandLogo, tagline: brandTagline })); } catch {}
+    };
     const btn = view.querySelector("#saveBtn"); btn.disabled = true;
     if (localBackend.isDemoSession() || !sb) {
       if (id) row.id = id;
       const saved = localBackend.saveEvent(row);
+      saveBrand(saved.id);
       btn.disabled = false;
       location.hash = `#/e/${saved.id}`;
       return;
@@ -660,6 +756,7 @@ async function eventForm(id = null) {
     const { data, error } = await q;
     btn.disabled = false;
     if (error) { err.textContent = error.message; err.hidden = false; return; }
+    saveBrand(data.id);
     location.hash = `#/e/${data.id}`;
   });
 }
@@ -695,7 +792,7 @@ async function loadEventState(id) {
     ]);
   }
   passes.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name));
-  const state = { ev, passes, first: new Map(), bounced: 0, upload: null, filter: "", filterStatus: "all", filterTier: "all", pageSize: 10, shown: 10 };
+  const state = { ev, passes, scans, first: new Map(), bounced: 0, upload: null, filter: "", filterStatus: "all", filterTier: "all", pageSize: 10, shown: 10 };
   for (const s of scans) s.is_first ? state.first.set(s.pass_id, s) : state.bounced++;
   return state;
 }
@@ -1196,6 +1293,41 @@ async function generate(state) {
 }
 
 
+function detectFraudAlerts(state) {
+  const allScans = state.scans || [];
+  if (!allScans.length) return [];
+  const byPass = new Map();
+  for (const s of allScans) {
+    if (!byPass.has(s.pass_id)) byPass.set(s.pass_id, []);
+    byPass.get(s.pass_id).push(s);
+  }
+  const passMap = new Map(state.passes.map(p => [p.id, p]));
+  const alerts = [];
+  for (const [passId, list] of byPass.entries()) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => new Date(a.scanned_at) - new Date(b.scanned_at));
+    const gates = [...new Set(list.map(s => s.gate || "Gate 1"))];
+    const p = passMap.get(passId);
+    const name = p ? p.name : "Unknown Pass";
+    let rapid = false;
+    for (let i = 1; i < list.length; i++) {
+      const diffSec = (new Date(list[i].scanned_at) - new Date(list[i - 1].scanned_at)) / 1000;
+      if (diffSec <= 60) { rapid = true; break; }
+    }
+    if (gates.length > 1 || rapid) {
+      alerts.push({
+        name,
+        gates,
+        count: list.length,
+        rapid,
+        crossGate: gates.length > 1,
+        lastAt: list[list.length - 1].scanned_at
+      });
+    }
+  }
+  return alerts.sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt)).slice(0, 6);
+}
+
 // ── gate analytics & peak rush charts ──
 function renderAnalytics(state) {
   const slot = view.querySelector("#analyticsSlot");
@@ -1284,6 +1416,34 @@ function renderAnalytics(state) {
         `}
       </div>
     </div>
+
+    ${(() => {
+      const alerts = detectFraudAlerts(state);
+      return `
+        <div class="audit-alert-card ${alerts.length ? "has-alerts" : ""}">
+          <div class="audit-alert-head">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span>${alerts.length ? "🚨" : "🛡️"}</span>
+              <strong>Multi-Gate Audit &amp; Fraud Alerts</strong>
+            </div>
+            <span class="audit-badge ${alerts.length ? "warn" : "ok"}">${alerts.length ? `${alerts.length} Flagged` : "All Clear"}</span>
+          </div>
+          ${alerts.length ? `
+            <ul class="audit-alert-list">
+              ${alerts.map(a => `
+                <li>
+                  <div class="audit-row-top">
+                    <strong>${esc(a.name)}</strong>
+                    <span class="audit-tag">${a.crossGate ? "Cross-Gate" : "Rapid Repeat"} · ${a.count}x</span>
+                  </div>
+                  <div class="audit-row-sub">${esc(a.gates.join(" → "))} · Last: ${esc(fmtTime(a.lastAt))}</div>
+                </li>
+              `).join("")}
+            </ul>
+          ` : `<p class="audit-empty">No suspicious cross-gate or rapid repeat scans detected.</p>`}
+        </div>
+      `;
+    })()}
   `;
 }
 
@@ -1860,6 +2020,7 @@ function renderPassTools(state) {
     <div class="tools" style="margin-top:4px">
       <button class="btn small" type="button" id="cpAll">${I.copy}Copy all links</button>
       <button class="btn small" type="button" id="csv">${I.download}Export CSV</button>
+      <button class="btn small" type="button" id="printBadgesBtn">🖨️ Print Badges (PDF)</button>
     </div>
 
     <div class="pass-filters-wrap">
@@ -1901,6 +2062,12 @@ function renderPassTools(state) {
     const text = state.passes.map((p) => `${p.name}: ${passUrl(p.token)}`).join("\n");
     (await copyText(text)) ? toast(`${plural(state.passes.length, "link")} copied`) : toast("Couldn't copy. Use Export CSV.", "x");
   });
+  el.querySelector("#printBadgesBtn")?.addEventListener("click", () => {
+    const list = filteredPasses(state);
+    if (!list.length) return toast("No passes match the current filter.", "x");
+    printBadges(state, list);
+  });
+
   el.querySelector("#csv").addEventListener("click", () => {
     const rows = [["name", "contact", "pass_link", "checked_in_at", "gate"]].concat(state.passes.map((p) => {
       const s = state.first.get(p.id);
@@ -1982,6 +2149,102 @@ function rowHtml(state, p) {
         <a class="icon-btn" href="${esc(passUrl(p.token))}" target="_blank" rel="noopener" aria-label="Open ${esc(p.name)}'s pass" title="Open pass">${I.open}</a>
       </div>
     </li>`;
+}
+
+function filteredPasses(state) {
+  const q = (state.filter || "").toLowerCase().trim();
+  const fStat = state.filterStatus || "all";
+  const fTier = state.filterTier || "all";
+  return state.passes.filter((p) => {
+    const isChecked = state.first.has(p.id);
+    if (fStat === "checked" && !isChecked) return false;
+    if (fStat === "pending" && isChecked) return false;
+    const t = getTier(p);
+    if (fTier !== "all" && t.id !== fTier) return false;
+    if (q) {
+      const hay = `${p.name || ""} ${p.contact || ""} ${t.shortLabel || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function printBadges(state, list) {
+  const { ev } = state;
+  let brand = {};
+  try { brand = JSON.parse(localStorage.getItem(`gp_brand_${ev.id}`) || "{}"); } catch {}
+  const accent = brand.accent || "#0284C7";
+  const logo = brand.logo || "";
+  const tagline = brand.tagline || "";
+
+  const cardsHtml = list.map((p) => {
+    const tier = getTier(p);
+    const svg = qrSvg(passUrl(p.token), { label: `QR for ${p.name}` });
+    return `
+      <div class="badge-card" style="border-top:4px solid ${esc(accent)}">
+        <div class="badge-head">
+          ${logo ? `<img class="badge-logo" src="${esc(logo)}" alt="Logo">` : ""}
+          <div>
+            <div class="badge-ev">${esc(ev.name)}</div>
+            <div class="badge-meta">${esc(fmtWhen(ev.starts_at))}${ev.venue ? ` · ${esc(ev.venue)}` : ""}</div>
+          </div>
+        </div>
+        <div class="badge-body">
+          <div class="badge-info">
+            <span class="badge-tier">${tier.icon} ${esc(tier.shortLabel)}</span>
+            <div class="badge-name">${esc(p.name)}</div>
+            <div class="badge-contact">${esc(p.contact || "")}</div>
+          </div>
+          <div class="badge-qr">${svg}</div>
+        </div>
+        ${tagline ? `<div class="badge-tag">${esc(tagline)}</div>` : ""}
+      </div>
+    `;
+  }).join("");
+
+  const win = window.open("", "_blank", "width=960,height=720");
+  if (!win) return toast("Allow popups to print badges.", "x");
+  win.document.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Badges · ${esc(ev.name)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 20px; background: #f8fafc; color: #0f172a; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #cbd5e1; }
+    .toolbar button { background: #0284c7; color: #fff; border: 0; padding: 8px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .badge-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 14px; break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; gap: 10px; }
+    .badge-head { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+    .badge-logo { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
+    .badge-ev { font-weight: 800; font-size: 13px; }
+    .badge-meta { font-size: 11px; color: #64748b; }
+    .badge-body { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .badge-info { flex: 1; min-width: 0; }
+    .badge-tier { display: inline-block; font-size: 11px; font-weight: 800; background: #f1f5f9; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    .badge-name { font-size: 17px; font-weight: 800; word-break: break-word; }
+    .badge-contact { font-size: 11px; color: #475569; margin-top: 2px; }
+    .badge-qr { position: relative; width: 92px; height: 92px; flex-shrink: 0; }
+    .badge-qr svg { width: 100%; height: 100%; display: block; }
+    .badge-qr-logo { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 22%; height: 22%; object-fit: cover; border-radius: 5px; background: #fff; padding: 2px; box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+    .badge-tag { font-size: 10px; color: #475569; border-top: 1px dashed #cbd5e1; padding-top: 6px; text-align: center; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div><strong>${esc(ev.name)}</strong> · ${list.length} Printable Badges</div>
+    <button onclick="window.print()">🖨️ Print / Save PDF</button>
+  </div>
+  <div class="grid">${cardsHtml}</div>
+  <script>window.addEventListener("load", () => setTimeout(() => window.print(), 250));</script>
+</body>
+</html>`);
+  win.document.close();
 }
 
 function renderList(state) {
