@@ -245,6 +245,7 @@ export const localBackend = {
       const p = passes.find(x => x.id === s.pass_id);
       return {
         id: s.pass_id,
+        token: p ? p.token : null,
         name: p ? p.name : "Attendee",
         tier: p ? (p.tier || "Standard") : "Standard",
         scanned_at: s.scanned_at,

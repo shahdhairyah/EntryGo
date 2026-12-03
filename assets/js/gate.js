@@ -14,6 +14,8 @@ const S = {
 };
 store.set("gp.device", S.device);
 paintIcons();
+$("torchBtn").innerHTML = I.torch;
+$("flipBtn").innerHTML = I.flip;
 $("findBtn").innerHTML = I.search;
 $("photoLbl").innerHTML = I.camera;
 document.querySelectorAll(".fine").forEach((p) => { p.innerHTML = p.innerHTML.replace("${search}", `<span style="display:inline-block;width:16px;height:16px;vertical-align:-3px">${I.search}</span>`).replace("${camera}", `<span style="display:inline-block;width:16px;height:16px;vertical-align:-3px">${I.camera}</span>`); });
@@ -215,22 +217,26 @@ async function loadStats() {
         else stdC++;
       });
     }
-    $("tcVip").textContent = vipC;
-    $("tcBackstage").textContent = bkC;
-    $("tcVol").textContent = volC;
-    $("tcStd").textContent = stdC;
+    if ($("tcVip")) $("tcVip").textContent = vipC;
+    if ($("tcBackstage")) $("tcBackstage").textContent = bkC;
+    if ($("tcVol")) $("tcVol").textContent = volC;
+    if ($("tcStd")) $("tcStd").textContent = stdC;
 
     // Recent Scans Strip: Last 5 with color dot and tier chip
-    const last5 = st.recent.slice(0, 5);
-    $("recent").innerHTML = last5.length ? last5.map((r) => {
-      const tier = getTier(r);
-      return `
-      <li>
-        <span class="${r.is_first ? "r-ok" : "r-dup"}">${r.is_first ? I.check : I.x}</span>
-        <span class="r-name">${esc(r.name)} <span class="mini-tier ${tier.cssClass}">${tier.icon} ${tier.shortLabel}</span></span>
-        <span class="r-at">${r.is_first ? "" : "repeat · "}${esc(r.gate || S.gate || "Gate")} · ${esc(fmtTime(r.scanned_at))}</span>
-      </li>`;
-    }).join("") : `<li><span class="r-at">Nobody scanned yet. Ready at ${esc(S.gate)}.</span></li>`;
+    const recentEl = $("recent");
+    if (recentEl) {
+      const last5 = st.recent.slice(0, 5);
+      recentEl.innerHTML = last5.length ? last5.map((r) => {
+        const localTier = r.token ? localStorage.getItem(`gp_tier_${r.token}`) : null;
+        const tier = getTier(localTier ? { ...r, tier: localTier } : r);
+        return `
+        <li>
+          <span class="${r.is_first ? "r-ok" : "r-dup"}">${r.is_first ? I.check : I.x}</span>
+          <span class="r-name">${esc(r.name)} <span class="mini-tier ${tier.cssClass}">${tier.icon} ${tier.shortLabel}</span></span>
+          <span class="r-at">${r.is_first ? "" : "repeat · "}${esc(r.gate || S.gate || "Gate")} · ${esc(fmtTime(r.scanned_at))}</span>
+        </li>`;
+      }).join("") : `<li><span class="r-at">Nobody scanned yet. Ready at ${esc(S.gate)}.</span></li>`;
+    }
   } catch {}
 }
 

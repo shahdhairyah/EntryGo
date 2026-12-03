@@ -217,9 +217,13 @@ function route() {
     session = null;
     location.hash = "";
   });
-  const m = h.match(/^#\/e\/([0-9a-f-]{36})(\/edit)?$/);
+  const m = h.match(/^#\/e\/([0-9a-f-]{36})(\/edit|\/passes)?$/);
   if (h === "#/new") return eventForm();
-  if (m) return m[2] ? eventForm(m[1]) : eventView(m[1]);
+  if (m) {
+    if (m[2] === "/edit") return eventForm(m[1]);
+    if (m[2] === "/passes") return passManagementView(m[1]);
+    return eventView(m[1]);
+  }
   return listView();
 }
 
@@ -673,30 +677,37 @@ async function fetchAll(table, cols, eventId, extra = (q) => q) {
   return out;
 }
 
-async function eventView(id) {
-  view.innerHTML = `<div class="skeleton" style="height:520px"></div>`;
+async function loadEventState(id) {
   let ev, passes = [], scans = [];
-  try {
-    if (localBackend.isDemoSession() || !sb) {
-      ev = localBackend.getEvent(id);
-      if (!ev) { toast("That event isn't yours or was deleted", "x"); location.hash = ""; return; }
-      passes = localBackend.getPasses(id);
-      scans = localBackend.getScans(id).map(s => ({ ...s, is_first: s.accepted }));
-    } else {
-      const r = await sb.from("gp_events").select("*").eq("id", id).maybeSingle();
-      if (r.error) throw r.error;
-      if (!r.data) { toast("That event isn't yours or was deleted", "x"); location.hash = ""; return; }
-      ev = r.data;
-      [passes, scans] = await Promise.all([
-        fetchAll("gp_passes", "id,name,contact,tier,token,created_at", id),
-        fetchAll("gp_scans", "id,pass_id,is_first,gate,scanned_at", id),
-      ]);
-    }
-  } catch (e) { return fail(e); }
-
+  if (localBackend.isDemoSession() || !sb) {
+    ev = localBackend.getEvent(id);
+    if (!ev) { toast("That event isn't yours or was deleted", "x"); location.hash = ""; return null; }
+    passes = localBackend.getPasses(id);
+    scans = localBackend.getScans(id).map(s => ({ ...s, is_first: s.accepted }));
+  } else {
+    const r = await sb.from("gp_events").select("*").eq("id", id).maybeSingle();
+    if (r.error) throw r.error;
+    if (!r.data) { toast("That event isn't yours or was deleted", "x"); location.hash = ""; return null; }
+    ev = r.data;
+    [passes, scans] = await Promise.all([
+      fetchAll("gp_passes", "id,name,contact,tier,token,created_at", id),
+      fetchAll("gp_scans", "id,pass_id,is_first,gate,scanned_at", id),
+    ]);
+  }
   passes.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name));
   const state = { ev, passes, first: new Map(), bounced: 0, upload: null, filter: "", filterStatus: "all", filterTier: "all", pageSize: 10, shown: 10 };
   for (const s of scans) s.is_first ? state.first.set(s.pass_id, s) : state.bounced++;
+  return state;
+}
+
+async function eventView(id) {
+  view.innerHTML = `<div class="skeleton" style="height:520px"></div>`;
+  let state;
+  try {
+    state = await loadEventState(id);
+    if (!state) return;
+  } catch (e) { return fail(e); }
+  const { ev } = state;
 
   document.title = `${typo(ev.name)} · EntryGo`;
   view.innerHTML = `
@@ -730,16 +741,33 @@ async function eventView(id) {
         <div class="gatebox" id="gatebox"></div>
       </div>
       <div class="right stack">
-        <div class="head-row section-gap-m" style="border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:10px">
-          <div>
-            <h2 class="head" style="margin:0;font-size:24px">Pass Management</h2>
-            <p style="margin:2px 0 0;font-size:12px;color:#94A3B8">View, search, change tiers, and dispatch passes</p>
+        <div class="pm-launch-card">
+          <div class="pm-launch-head">
+            <div>
+              <span class="pm-launch-eyebrow">PASSES & ATTENDEES</span>
+              <h2 class="head" style="margin:4px 0 0;font-size:24px">Pass Management</h2>
+              <p style="margin:4px 0 0;font-size:13px;color:#94A3B8">View, search, filter, change tiers, and dispatch passes in a dedicated workspace.</p>
+            </div>
+            <span class="fine" id="pcount">${state.passes.length ? `<span class="sync-pulse" title="1-sec live sync"></span> ${plural(state.passes.length, "pass", "passes")}` : "0 passes"}</span>
           </div>
-          <span class="fine" id="pcount"></span>
+          <div class="pm-launch-metrics">
+            <div class="pm-metric-box">
+              <span class="pm-metric-val">${state.passes.length}</span>
+              <span class="pm-metric-lbl">Total Passes</span>
+            </div>
+            <div class="pm-metric-box">
+              <span class="pm-metric-val" style="color:#34D399">${state.first.size}</span>
+              <span class="pm-metric-lbl">Checked In</span>
+            </div>
+            <div class="pm-metric-box">
+              <span class="pm-metric-val" style="color:#FBBF24">${Math.max(0, state.passes.length - state.first.size)}</span>
+              <span class="pm-metric-lbl">Pending</span>
+            </div>
+          </div>
+          <a class="btn primary pm-launch-btn" href="#/e/${id}/passes">
+            Open Pass Management →
+          </a>
         </div>
-        <div id="passTools" class="stack"></div>
-        <ul class="passlist" id="plist"></ul>
-        <div class="more-row" id="more"></div>
         <div class="danger-zone" style="margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08);display:flex;justify-content:space-between;align-items:center">
           <span style="font-size:12px;color:#64748B">Event ID: <code style="font-size:11px">${id.slice(0, 8)}...</code></span>
           <button class="btn small danger" type="button" id="del">${I.trash}Delete event</button>
@@ -752,8 +780,6 @@ async function eventView(id) {
   renderStat(state);
   renderAnalytics(state);
   renderGate(state);
-  renderPassTools(state);
-  renderList(state);
 
   const del = view.querySelector("#del");
   let armed = 0;
@@ -772,6 +798,78 @@ async function eventView(id) {
     location.hash = "";
   });
 
+  if (sb) startLive(state);
+}
+
+async function passManagementView(id) {
+  view.innerHTML = `<div class="skeleton" style="height:520px"></div>`;
+  let state;
+  try {
+    state = await loadEventState(id);
+    if (!state) return;
+  } catch (e) { return fail(e); }
+
+  state.pageSize = 20;
+  state.shown = 20;
+  const { ev, passes, first } = state;
+  const total = passes.length;
+  const checkedIn = first.size;
+  const pending = Math.max(0, total - checkedIn);
+  const pct = total ? Math.round((checkedIn / total) * 100) : 0;
+  const vipCount = passes.filter(p => String(p.tier || "").toLowerCase() === "vip").length;
+
+  document.title = `Pass Management · ${typo(ev.name)} · EntryGo`;
+  view.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+      <a class="backlink" href="#/e/${id}" style="margin:0">${I.back}Back to ${escT(ev.name)}</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn small" href="#/e/${id}/edit" style="background:#1E293B;color:#F8FAFC">${I.gear || "✏️"} Edit Event</a>
+        <a class="btn small" href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener" style="background:#0284C7;color:#fff">${I.qr} Open Gate</a>
+      </div>
+    </div>
+
+    <div class="pm-page-shell">
+      <div class="pm-hero">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+            <span class="pm-launch-eyebrow">PASS MANAGEMENT</span>
+            ${ev.club ? `<span class="poster-stat-pill" style="font-size:11px;padding:2px 10px">${esc(ev.club)}</span>` : ""}
+          </div>
+          <h1 class="head" style="margin:0;font-size:clamp(24px,4vw,32px);color:#F8FAFC">${escT(ev.name)}</h1>
+          <p style="margin:4px 0 0;font-size:13px;color:#94A3B8">Search attendees, filter by status or tier, upgrade passes, and dispatch links.</p>
+        </div>
+        <span class="fine" id="pcount"></span>
+      </div>
+
+      <div class="pm-kpi-grid">
+        <div class="pm-kpi-card">
+          <span class="pm-kpi-label">Total Passes</span>
+          <strong class="pm-kpi-value">${total}</strong>
+        </div>
+        <div class="pm-kpi-card">
+          <span class="pm-kpi-label">Checked In</span>
+          <strong class="pm-kpi-value" style="color:#34D399">${checkedIn} <span class="pm-kpi-sub">(${pct}%)</span></strong>
+        </div>
+        <div class="pm-kpi-card">
+          <span class="pm-kpi-label">Pending Entry</span>
+          <strong class="pm-kpi-value" style="color:#FBBF24">${pending}</strong>
+        </div>
+        <div class="pm-kpi-card">
+          <span class="pm-kpi-label">VIP Passes</span>
+          <strong class="pm-kpi-value" style="color:#38BDF8">${vipCount}</strong>
+        </div>
+      </div>
+
+      <div class="pm-workspace stack">
+        <div id="passTools" class="stack"></div>
+        <ul class="passlist pm-passlist" id="plist"></ul>
+        <div class="more-row" id="more"></div>
+      </div>
+    </div>
+  `;
+
+  renderPassTools(state);
+  renderList(state);
   if (sb) startLive(state);
 }
 
