@@ -320,3 +320,14 @@ export const PAUSED_MSG = "The database is asleep (free Supabase projects pause 
 export function paintIcons(root = document) {
   root.querySelectorAll("[data-i]").forEach((el) => { if (!el.firstChild) el.innerHTML = I[el.dataset.i] || ""; });
 }
+
+// ── EntryGo Horizon Theme Switcher (Dark / Light) ──
+export function initTheme() {
+  try {
+    const saved = localStorage.getItem("entrygo_theme");
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  } catch {}
+}
+initTheme();

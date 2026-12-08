@@ -1,0 +1,90 @@
+/* EntryGo Horizon — Enterprise SaaS Surface, Typography & Accessibility Layer */
+@import url("./tokens.css");
+
+html, body {
+  background-color: var(--hz-bg);
+  color: var(--hz-text);
+  font-family: var(--hz-font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, .head {
+  font-family: var(--hz-font-display);
+  letter-spacing: -0.02em;
+}
+
+.stat-num, .pm-metric-val, .pm-kpi-value, .top-counter-badge {
+  font-variant-numeric: tabular-nums;
+}
+
+code, .code-input, .mono {
+  font-family: var(--hz-font-mono);
+}
+
+/* Accessible Focus Rings (WCAG 2.2 AA) */
+:focus-visible {
+  outline: 2px solid var(--hz-primary);
+  outline-offset: 2px;
+}
+
+/* Restrained SaaS Surfaces */
+.main-navbar {
+  background: var(--hz-surface) !important;
+  border: 1px solid var(--hz-border) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+  backdrop-filter: none !important;
+}
+
+.pm-hero, .pm-workspace, .pm-kpi-card, .pm-launch-card, .gate-join-card, .foot-modern, .audit-alert-card, .brand-studio-box {
+  background: var(--hz-surface) !important;
+  border: 1px solid var(--hz-border) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14) !important;
+  backdrop-filter: none !important;
+}
+
+.btn.primary, .btn-primary {
+  background: var(--hz-primary) !important;
+  border-color: var(--hz-primary) !important;
+  color: #FFFFFF !important;
+  transition: background-color var(--hz-t-btn) ease, transform var(--hz-t-btn) ease;
+}
+
+.btn.primary:hover, .btn-primary:hover {
+  background: var(--hz-primary-hover) !important;
+}
+
+/* Theme Toggle Button */
+.hz-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--hz-r-sm);
+  border: 1px solid var(--hz-border);
+  background: var(--hz-surface-2);
+  color: var(--hz-text);
+  cursor: pointer;
+  transition: border-color var(--hz-t-btn) ease;
+}
+
+.hz-theme-btn:hover {
+  border-color: var(--hz-primary);
+}
+
+/* Light Theme Adjustments */
+[data-theme="light"] .nav-title-text,
+[data-theme="light"] .head,
+[data-theme="light"] .pm-kpi-value,
+[data-theme="light"] .pm-metric-val,
+[data-theme="light"] .foot-brand-name {
+  color: var(--hz-text) !important;
+}
+
+[data-theme="light"] .nav-hub-link,
+[data-theme="light"] .foot-brand-sub,
+[data-theme="light"] .pm-kpi-label,
+[data-theme="light"] .pm-metric-lbl {
+  color: var(--hz-text-2) !important;
+}
