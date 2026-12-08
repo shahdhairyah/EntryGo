@@ -113,7 +113,8 @@ function key(name, contact) {
 
 export function toCsv(rows) {
   return rows.map((r) => r.map((v) => {
-    const s = String(v ?? "");
+    let s = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }).join(",")).join("\r\n") + "\r\n";
 }

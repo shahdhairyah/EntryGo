@@ -393,7 +393,7 @@ $$;
 revoke all on function public.gp_new_code()                              from public, anon, authenticated;
 revoke all on function public.gp_new_token()                             from public, anon, authenticated;
 revoke all on function public.gp_counts(uuid)                            from public, anon, authenticated;
-revoke all on function public.gp_admit(uuid, uuid, text, text, text)     from public, anon, authenticated;
+revoke all on function public.gp_admit(uuid, uuid, text, text, text, text) from public, anon, authenticated;
 revoke all on function public.gp_pass(text)                              from public;
 revoke all on function public.gp_gate_join(text)                         from public;
 revoke all on function public.gp_scan(text, text, text, text)            from public;

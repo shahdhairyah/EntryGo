@@ -146,9 +146,7 @@ async function scanToken(token) {
   try {
     const res = await rpc("gp_scan", { p_code: S.code, p_token: token, p_gate: S.gate, p_device: S.device });
     if (res) {
-      // Apply local tier override if set by organiser
-      const localTier = localStorage.getItem(`gp_tier_${token}`);
-      if (localTier) res.tier = localTier;
+      // Trust server-returned tier in production
       showResult(res);
     } else {
       showResultOverlay("warn", "NOT A VALID PASS", "", null, "This pass could not be verified on the server.");
@@ -227,8 +225,7 @@ async function loadStats() {
     if (recentEl) {
       const last5 = st.recent.slice(0, 5);
       recentEl.innerHTML = last5.length ? last5.map((r) => {
-        const localTier = r.token ? localStorage.getItem(`gp_tier_${r.token}`) : null;
-        const tier = getTier(localTier ? { ...r, tier: localTier } : r);
+        const tier = getTier(r);
         return `
         <li>
           <span class="${r.is_first ? "r-ok" : "r-dup"}">${r.is_first ? I.check : I.x}</span>

@@ -2,7 +2,7 @@
 // Supabase → Project Settings → API: copy the Project URL and the anon / public key.
 // The anon key is meant to be public; Row Level Security in schema.sql protects the data.
 // Never put the service_role key here.
-window.GATEPASS = window.ENTRYGO = window.ZENTRYX = {
+window.GATEPASS = window.ENTRYGO = {
   supabaseUrl: "https://pzdjojumxynhlwrwgkbp.supabase.co",
   supabaseAnonKey: "sb_publishable_8kYROWQuDTwuHw13E7iBsw_TOLgAGAp",
 

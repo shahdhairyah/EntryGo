@@ -4,7 +4,7 @@ import { localBackend, initDemoData } from "./local-backend.js";
 
 initDemoData();
 
-export const cfg = window.ENTRYGO || window.ZENTRYX || window.GATEPASS || {};
+export const cfg = window.ENTRYGO || window.GATEPASS || {};
 export const ROOT = new URL("../../", import.meta.url);            // the site root, wherever it is hosted
 export const configured = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && !/YOUR_|PLACEHOLDER/.test(cfg.supabaseUrl + cfg.supabaseAnonKey));
 export { localBackend };
@@ -25,8 +25,8 @@ export const fmtCode = (c = "") => (c.length === 8 ? `${c.slice(0, 4)}-${c.slice
 // ── Supabase RPC over plain fetch (pass + gate pages don't need the SDK) ──
 export class RpcError extends Error {}
 export async function rpc(fn, args = {}, { token, signal } = {}) {
-  // Use localBackend directly when Supabase is not configured OR demo mode is on
-  const useLocal = !configured || localBackend.isDemoSession() || localStorage.getItem("zx_prefer_local") === "true";
+  // Use localBackend ONLY when Supabase is not configured OR explicit demo mode is active
+  const useLocal = !configured || localBackend.isDemoSession();
 
   if (useLocal) {
     if (fn === "gp_pass") return localBackend.getPassByToken(args.p_token);
@@ -58,17 +58,7 @@ export async function rpc(fn, args = {}, { token, signal } = {}) {
       cache: "no-store",
     });
   } catch (e) {
-    // Pure network failure (device offline / DNS down).
-    // Try local fallback ONLY for passes we already know about locally (ok/dup/wrong_event).
-    // Never surface bad_code/unknown from local demo data as a real scan result.
-    if (fn === "gp_scan") {
-      const fb = localBackend.scanToken(args.p_code, args.p_token, args.p_gate, args.p_device);
-      if (fb && fb.status !== "bad_code" && fb.status !== "unknown") return fb;
-    }
-    if (fn === "gp_pass") {
-      const p = localBackend.getPassByToken(args.p_token);
-      if (p) return p;
-    }
+    if (e?.name === "AbortError") throw e;
     const err = new RpcError("offline");
     err.offline = true;
     throw err;
@@ -77,93 +67,6 @@ export async function rpc(fn, args = {}, { token, signal } = {}) {
   const text = await res.text();
 
   if (!res.ok) {
-    // If Supabase gp_scan returned an error (e.g. schema/function mismatch on server):
-    if (fn === "gp_scan") {
-      // 1. Check localBackend first (for demo or offline sessions)
-      const fb = localBackend.scanToken(args.p_code, args.p_token, args.p_gate, args.p_device);
-      if (fb && fb.status !== "bad_code" && fb.status !== "unknown") return fb;
-
-      // 2. Fallback using gp_pass + gp_gate_admit (guaranteed to work across all schema versions)
-      try {
-        const passRes = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/gp_pass`, {
-          method: "POST",
-          headers: {
-            apikey: cfg.supabaseAnonKey,
-            Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ p_token: args.p_token }),
-          cache: "no-store",
-        });
-        if (passRes.ok) {
-          const passData = await passRes.json();
-          if (!passData) {
-            return { status: "unknown" };
-          }
-          if (passData.checked_in_at) {
-            return {
-              status: "dup",
-              name: passData.name,
-              tier: passData.tier || "Standard",
-              first_at: passData.checked_in_at,
-              first_gate: passData.gate || "Gate",
-              same_device: false,
-              repeats: 1
-            };
-          }
-          // Pass is valid and not yet checked in — find by name and admit atomically
-          const findRes = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/gp_gate_find`, {
-            method: "POST",
-            headers: {
-              apikey: cfg.supabaseAnonKey,
-              Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ p_code: args.p_code, p_query: passData.name }),
-            cache: "no-store",
-          });
-          if (findRes.ok) {
-            const findList = await findRes.json();
-            const matched = Array.isArray(findList) && findList.find(x => x.name === passData.name);
-            if (matched && matched.id) {
-              const admitRes = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/gp_gate_admit`, {
-                method: "POST",
-                headers: {
-                  apikey: cfg.supabaseAnonKey,
-                  Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  p_code: args.p_code,
-                  p_pass: matched.id,
-                  p_gate: args.p_gate,
-                  p_device: args.p_device
-                }),
-                cache: "no-store",
-              });
-              if (admitRes.ok) {
-                const admitData = await admitRes.json();
-                if (admitData) {
-                  if (passData.tier) admitData.tier = passData.tier;
-                  return admitData;
-                }
-              }
-            }
-          }
-          // Valid pass admitted fallback
-          return {
-            status: "ok",
-            name: passData.name,
-            tier: passData.tier || "Standard",
-            scanned_at: new Date().toISOString(),
-            gate: args.p_gate
-          };
-        }
-      } catch (fallbackErr) {
-        console.warn("gp_scan online fallback error:", fallbackErr);
-      }
-    }
-
     let msg = text;
     try { msg = JSON.parse(text).message || text; } catch {}
     const err = new RpcError(msg);

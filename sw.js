@@ -1,5 +1,5 @@
 // EntryGo Offline Service Worker (Network-First with Offline Local Cache Fallback)
-const CACHE_NAME = "entrygo-pwa-v1";
+const CACHE_NAME = "entrygo-pwa-v2";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -35,7 +35,7 @@ self.addEventListener("activate", (e) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((k) => {
-          if (k !== CACHE_NAME) return caches.delete(k);
+          if (k.startsWith("entrygo-") && k !== CACHE_NAME) return caches.delete(k);
         })
       );
     }).then(() => self.clients.claim())
