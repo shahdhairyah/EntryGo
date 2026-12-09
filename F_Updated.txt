@@ -1,0 +1,72 @@
+Excluding WhatsApp and email pass distribution, I recommend the following features.
+Phase 1 — Advanced event management
+Feature	Purpose	Priority
+Event duplication	Create new events using existing configurations	High
+Event lifecycle	Draft, upcoming, ongoing, completed and archived	High
+Event templates	Preconfigured hackathon, conference and college fest templates	Medium
+Multi-day events	Manage events running across multiple days	High
+Session management	Create individual sessions within an event	High
+Event capacity	Set maximum attendee limits	High
+Public registration	Allow attendees to register directly through EntryGo	High
+Custom registration forms	Collect event-specific attendee information	High
+
+Phase 2 — Advanced pass management
+Feature	Purpose	Priority
+Pass revocation	Cancel an issued pass	Critical
+Pass regeneration	Invalidate an old QR and issue a replacement	Critical
+QR activation schedule	Control when a pass becomes valid	High
+Pass expiry	Automatically expire passes after an event	High
+Bulk attendee editing	Modify multiple attendees simultaneously	High
+Duplicate detection	Identify repeated registrations	High
+Custom pass categories	Create categories beyond VIP, Standard and Volunteer	Medium
+Zone-based access	Restrict attendees to authorised areas	High
+Badge template designer	Customise printed credentials visually	Medium
+Apple and Google Wallet	Save passes in supported digital wallets	Medium
+
+Phase 3 — Advanced gate scanner
+Feature	Purpose
+Multi-gate management	Create and manage separate entry gates
+Entry and exit tracking	Calculate current occupancy
+Gate-specific permissions	Restrict which passes each gate accepts
+Scanner performance monitoring	Measure gate throughput
+Manual admission	Allow authorised staff to admit attendees manually
+Emergency gate lockdown	Temporarily suspend admissions
+Scan history	View accepted and rejected scan records
+Offline scanning	Limited offline operation with safe synchronisation and duplicate handling
+
+Phase 4 — Advanced analytics
+
+Phase 5 — Security and enterprise features
+Feature	Priority
+Role-based access control	Critical
+Multi-organiser collaboration	High
+Gate staff permissions	Critical
+Database RLS security audit	Critical
+QR replay protection audit	Critical
+API rate limiting	Critical
+Administrative activity logs	High
+Session and device management	High
+Automated backup and recovery	High
+Production error monitoring	High
+Automated end-to-end testing	Critical
+Data privacy controls	High
+
+Phase 6 — Platform expansion
+Introduce organisation workspaces, custom event domains, white-label branding, paid event registration, payment gateway integration, developer APIs, webhooks, subscription plans and a centralised super-admin dashboard.
+
+3. Recommended development roadmap
+1. EntryGo 2.0 — Reliability & Security
+   
+   Production testing, security auditing, pass revocation, expiry and error monitoring.
+2. EntryGo 2.1 — Event Intelligence
+   
+   Advanced analytics, event lifecycle and reporting.
+3. EntryGo 2.2 — Smart Access
+   
+   Multi-gate permissions, entry/exit tracking and session-based admission.
+4. EntryGo 3.0 — Enterprise Platform
+   
+   Multi-organiser workspaces, public registration, custom branding and developer APIs.
+5. EntryGo 4.0 — Commercial SaaS
+   
+   Paid events, payment integration, subscriptions and enterprise administration.
