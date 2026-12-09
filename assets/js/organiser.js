@@ -756,16 +756,39 @@ function renderEventPanels(state) {
   }
 }
 async function passManagementView(id, version = routeVersion) {
-  const state = await openEventState(id, version, "passes");
-  if (!state) return;
-  const {ev} = state;
-  state.pageSize = 20; state.shown = 20;
-  document.title = "Pass management · " + ev.name + " · EntryGo";
-  view.dataset.event=id; view.dataset.screen="passes";
-  view.innerHTML = `<div id="organiserMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div><div class="orbit-workspace">${orbitEventNav(id,"passes")}<div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">EVENT / ATTENDEES</p><h1>Pass management.</h1><p>${esc(ev.name)} · Search, dispatch and manage admission passes.</p></div><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}">+ Issue passes</a></div><div class="orbit-kpis">${["Total passes","Checked in","Pending entry","Admission rate"].map((l,i)=>orbitMetric(l,orbitCounts(state)[i],"orbitMetric"+i)).join("")}</div><section class="orbit-panel orbit-pass-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">ATTENDEE DIRECTORY</p><h2>All passes</h2></div><span id="pcount" class="orbit-count"></span></div><div id="passTools" class="stack"></div><div class="orbit-table-heading"><span>Attendee</span><span>Admission / contact</span><span>Actions</span></div><ul class="passlist pm-passlist orbit-passlist" id="plist"></ul><div class="more-row" id="more"></div></section></div></div>`;
-  renderPassTools(state);
-  renderList(state);
-  if (sb && !localBackend.isDemoSession()) startLive(state);
+  const state=await openEventState(id,version,"passes");
+  if(!state)return;
+  const {ev}=state;
+  Object.assign(state,{pageSize:20,page:1,sort:"recent",selected:new Set(),scope:"filtered",filterDispatch:"all"});
+  document.title="Pass management · "+ev.name+" · EntryGo";
+  view.dataset.event=id;view.dataset.screen="passes";
+  view.innerHTML=`<div id="organiserMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div><div class="orbit-workspace pm-studio">${orbitEventNav(id,"passes")}<main class="orbit-work-main pm-main"><header class="pm-hero"><div><a class="pm-back" href="#/e/${esc(id)}">← Event overview</a><p class="pm-overline">ENTRYGO / ATTENDEE OPERATIONS</p><h1>Pass management<span>.</span></h1><p class="pm-event-name">${esc(ev.name)}</p><p class="pm-subtitle">Manage every credential, from registration to admission.</p></div><div class="pm-hero-actions"><a class="orbit-btn" href="#/e/${esc(id)}">Event dashboard ↗</a><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}">+ Issue passes</a></div></header>
+  <section class="pm-metrics" aria-label="Admission summary">${[["Issued passes","All event credentials","ticket"],["Checked in","Admission recorded","check"],["Awaiting entry","Not yet admitted","clock"],["Admission rate","Event attendance","chart"]].map(([label,sub,ico],i)=>`<article class="pm-metric"><span class="pm-metric-icon">${pmIcon(ico)}</span><p>${label}</p><strong id="orbitMetric${i}">${esc(String(orbitCounts(state)[i]))}</strong><small>${sub}</small>${i===3?'<div class="pm-progress"><i id="pmProgress"></i></div>':""}</article>`).join("")}</section>
+  <section class="pm-directory orbit-panel"><div class="pm-directory-head"><div><p class="pm-overline">ATTENDEE DIRECTORY</p><h2>All credentials <span id="pcount"></span></h2><p>Search, organise and manage your passes.</p></div><button class="orbit-btn" type="button" id="pmRefresh">${pmIcon("refresh")} Refresh</button></div><div id="passTools"></div><div class="pm-table-wrap"><div class="pm-table-heading"><label class="pm-check"><input type="checkbox" id="pmSelectPage" aria-label="Select all attendees on this page"></label><span>Attendee</span><span>Pass type</span><span>Admission</span><span>Dispatch</span><span>Actions</span></div><ul class="passlist pm-passlist orbit-passlist pm-directory-list" id="plist"></ul></div><div class="pm-pagination" id="more"></div></section><p class="pm-note">${pmIcon("shield")} Pass links are private access credentials. Dispatch status is recorded on this device, not a delivery receipt.</p></main></div>`;
+  // Issue passes lives on the existing registration workspace.
+  view.querySelector("#pmRefresh").addEventListener("click",()=>route());
+  view.querySelector("#pmSelectPage").addEventListener("change",e=>{for(const p of state.visible||[])e.target.checked?state.selected.add(p.id):state.selected.delete(p.id);renderList(state);});
+  renderPassTools(state);renderList(state);
+  if(sb&&!localBackend.isDemoSession())startLive(state);
+}
+
+function pmIcon(name){
+  const paths={ticket:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M15 5v14M7 9h4M7 13h4"/>',check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',chart:'<path d="M4 19h16M7 15v-4m5 4V7m5 8V4"/>',refresh:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',shield:'<path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6z"/><path d="m9 12 2 2 4-4"/>'};
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||"")+'</svg>';
+}
+function pmActionList(state){
+  if(state.scope==="selected")return state.passes.filter(p=>state.selected.has(p.id));
+  if(state.scope==="all")return state.passes.slice();
+  return filteredPasses(state);
+}
+function pmSync(state){
+  if(view.dataset.event!==state.ev.id||view.dataset.screen!=="passes")return;
+  const total=state.passes.length,checked=state.first.size;
+  const progress=view.querySelector("#pmProgress");if(progress)progress.style.width=(total?Math.min(100,100*checked/total):0)+"%";
+  const selection=view.querySelector("#pmSelection");if(selection)selection.textContent=state.selected.size+" selected";
+  const summary=view.querySelector("#pmActionCount");if(summary)summary.textContent=plural(pmActionList(state).length,"pass","passes");
+  const buttons=view.querySelectorAll("#cpAll,#csv,#printBadgesBtn");buttons.forEach(b=>b.disabled=!pmActionList(state).length);
+  const select=view.querySelector("#pmSelectPage");if(select){const visible=state.visible||[],n=visible.filter(p=>state.selected.has(p.id)).length;select.checked=!!visible.length&&n===visible.length;select.indeterminate=n>0&&n<visible.length;select.disabled=!visible.length;}
 }
 
 // ── registrations: file / paste → preview → generate ──
@@ -1786,193 +1809,48 @@ function sendHref(state, p) {
 }
 
 function renderPassTools(state) {
-  const el = view.querySelector("#passTools");
+  const el=view.querySelector("#passTools");
   updateOrbitMetrics(state);
-  if (!el) return;
-  const total = state.passes.length;
-  const inCount = state.first.size;
-  const outCount = Math.max(0, total - inCount);
-
-  // Calculate live tier counts for filter pills
-  let vipC = 0, bkC = 0, volC = 0, stdC = 0;
-  for (const p of state.passes) {
-    const tr = getTier(p);
-    if (tr.id === "vip") vipC++;
-    else if (tr.id === "backstage") bkC++;
-    else if (tr.id === "volunteer") volC++;
-    else stdC++;
-  }
-
-  view.querySelector("#pcount").textContent = plural(total,"pass","passes");
-  if (!total) {
-    el.innerHTML = `<div class="empty"><h3>No passes yet</h3><p class="sub">Upload a registration sheet or create a single pass.</p><a class="orbit-btn orbit-primary" href="#/e/${esc(state.ev.id)}">Issue passes ↗</a></div>`;
-    return;
-  }
-  el.innerHTML = `
-    <!-- Bulk Send Pass Hero Row -->
-    <div class="orbit-dispatch">
-      <div>
-        <strong style="color:#F8FAFC;font-size:14px">Bulk Pass Dispatch</strong>
-        <div style="font-size:12px;color:#94A3B8">Send tickets via WhatsApp & Email in a step-by-step queue</div>
-      </div>
-      <button class="btn-primary compact" type="button" id="sendAllBtn" style="margin:0">
-        <span class="tix">${I.chat}</span>
-        <span class="label">Send all passes</span>
-        <span class="arrow">${I.arrow}</span>
-      </button>
-    </div>
-
-    <div class="tools" style="margin-top:4px">
-      <button class="btn small" type="button" id="cpAll">${I.copy}Copy all links</button>
-      <button class="btn small" type="button" id="csv">${I.download}Export CSV</button>
-      <button class="btn small" type="button" id="printBadgesBtn">Print Badges (4 / A4)</button>
-    </div>
-
-    <div class="pass-filters-wrap">
-      <div class="search">
-        <span>${I.search}</span>
-        <input class="input" id="filter" aria-label="Search attendee name or contact" placeholder="Search attendee name or contact" autocomplete="off" value="${esc(state.filter)}">
-      </div>
-      
-      <!-- Status Pills: All / Checked in / Not in -->
-      <div class="filter-pills-row">
-        <div class="status-pills" id="statusPills" role="group" aria-label="Pass status filter">
-          <button type="button" class="pill-btn ${state.filterStatus === "all" ? "active" : ""}" data-status="all">All <span class="pill-badge">${total}</span></button>
-          <button type="button" class="pill-btn pill-in ${state.filterStatus === "in" ? "active" : ""}" data-status="in">Checked in <span class="pill-badge">${inCount}</span></button>
-          <button type="button" class="pill-btn pill-out ${state.filterStatus === "out" ? "active" : ""}" data-status="out">Not in <span class="pill-badge">${outCount}</span></button>
-        </div>
-
-        <div class="page-size-pills" id="sizePills" aria-label="Items per page">
-          <span style="font-size:11px;color:#64748B;font-weight:600;padding-left:4px">Show:</span>
-          <button type="button" class="pill-btn ${state.pageSize === 10 ? "active" : ""}" data-size="10">10</button>
-          <button type="button" class="pill-btn ${state.pageSize === 20 ? "active" : ""}" data-size="20">20</button>
-          <button type="button" class="pill-btn ${state.pageSize === 30 ? "active" : ""}" data-size="30">30</button>
-          <button type="button" class="pill-btn ${state.pageSize === 9999 ? "active" : ""}" data-size="9999">All</button>
-        </div>
-      </div>
-
-      <!-- Tier Pills: All / VIP / Backstage / Volunteer / Standard -->
-      <div class="filter-pills-row" style="margin-top:6px">
-        <div class="status-pills" id="tierPills" role="group" aria-label="Tier filter">
-          <button type="button" class="pill-btn ${(!state.filterTier || state.filterTier === "all") ? "active" : ""}" data-tier="all">All Tiers <span class="pill-badge">${total}</span></button>
-          <button type="button" class="pill-btn ${state.filterTier === "vip" ? "active" : ""}" data-tier="vip" style="border-color:rgba(251,191,36,0.3)">⭐ VIP <span class="pill-badge">${vipC}</span></button>
-          <button type="button" class="pill-btn ${state.filterTier === "backstage" ? "active" : ""}" data-tier="backstage" style="border-color:rgba(192,132,252,0.3)">⚡ Backstage <span class="pill-badge">${bkC}</span></button>
-          <button type="button" class="pill-btn ${state.filterTier === "volunteer" ? "active" : ""}" data-tier="volunteer" style="border-color:rgba(52,211,153,0.3)">🤝 Volunteer <span class="pill-badge">${volC}</span></button>
-          <button type="button" class="pill-btn ${state.filterTier === "standard" ? "active" : ""}" data-tier="standard" style="border-color:rgba(148,163,184,0.3)">🎟️ Standard <span class="pill-badge">${stdC}</span></button>
-        </div>
-      </div>
-    </div>`;
-
-  el.querySelector("#cpAll").addEventListener("click", async () => {
-    const text = state.passes.map((p) => `${p.name}: ${passUrl(p.token)}`).join("\n");
-    (await copyText(text)) ? toast(`${plural(state.passes.length, "link")} copied`) : toast("Couldn't copy. Use Export CSV.", "x");
-  });
-  el.querySelector("#printBadgesBtn")?.addEventListener("click", () => {
-    const list = filteredPasses(state);
-    if (!list.length) return toast("No passes match the current filter.", "x");
-    printBadges(state, list);
-  });
-
-  el.querySelector("#csv").addEventListener("click", () => {
-    const rows = [["name", "contact", "pass_link", "checked_in_at", "gate"]].concat(state.passes.map((p) => {
-      const s = state.first.get(p.id);
-      return [p.name, p.contact, passUrl(p.token), s ? new Date(s.scanned_at).toISOString() : "", s ? s.gate : ""];
-    }));
-    const slug = state.ev.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "event";
-    download(`${slug}-passes.csv`, toCsv(rows));
-  });
-
-  let t;
-  el.querySelector("#filter").addEventListener("input", (e) => {
-    clearTimeout(t);
-    t = setTimeout(() => {
-      if(view.dataset.event!==state.ev.id || view.dataset.screen!=="passes")return;
-      state.filter = e.target.value;
-      state.shown = state.pageSize;
-      renderList(state);
-    }, 120);
-  });
-
-  el.querySelector("#statusPills").addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-status]");
-    if (!btn) return;
-    state.filterStatus = btn.dataset.status;
-    state.shown = state.pageSize;
-    renderPassTools(state);
-    renderList(state);
-  });
-
-  el.querySelector("#sizePills").addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-size]");
-    if (!btn) return;
-    state.pageSize = +btn.dataset.size;
-    state.shown = state.pageSize;
-    renderPassTools(state);
-    renderList(state);
-  });
-
-  el.querySelector("#tierPills")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-tier]");
-    if (!btn) return;
-    state.filterTier = btn.dataset.tier;
-    state.shown = state.pageSize;
-    renderPassTools(state);
-    renderList(state);
-  });
-
-  el.querySelector("#sendAllBtn")?.addEventListener("click", () => {
-    openSendQueue(state);
-  });
+  if(!el)return;
+  const total=state.passes.length,checked=state.first.size;
+  const opts=(items,value)=>items.map(([v,l])=>`<option value="${esc(v)}" ${String(value)===String(v)?"selected":""}>${esc(l)}</option>`).join("");
+  el.innerHTML=`<div class="pm-command"><div class="pm-action-scope"><label for="pmScope">Action scope</label><select id="pmScope" class="pm-select">${opts([["filtered","Filtered results"],["selected","Selected passes"],["all","All event passes"]],state.scope)}</select><span id="pmActionCount" class="pm-count"></span></div><div class="pm-command-buttons"><button class="orbit-btn" type="button" id="cpAll">${I.copy} Copy links</button><button class="orbit-btn" type="button" id="csv">${I.download} Export CSV</button><button class="orbit-btn" type="button" id="printBadgesBtn">${I.ticket} Print badges</button><button class="orbit-btn orbit-primary" type="button" id="sendAllBtn" title="Open the dispatch queue for all event passes" ${total?"":"disabled"}>${I.chat} Dispatch all</button></div></div>
+  <div class="pm-filterbar"><div class="pm-tabs" id="statusPills" role="group" aria-label="Admission filter">${[["all","All",total],["in","Checked in",checked],["out","Pending",Math.max(0,total-checked)]].map(([v,l,n])=>`<button type="button" data-status="${v}" class="pm-tab ${state.filterStatus===v?"active":""}" aria-pressed="${state.filterStatus===v}">${l} <span class="pill-badge">${n}</span></button>`).join("")}</div><span class="pm-selection" id="pmSelection"></span><button class="pm-text-btn" id="pmClearSelection" type="button">Clear selection</button></div>
+  <div class="pm-filters"><label class="pm-search"><span>${I.search}</span><input id="filter" type="search" placeholder="Search name, contact or tier" aria-label="Search attendees" value="${esc(state.filter)}" autocomplete="off"></label><label><span class="pm-label">Pass type</span><select id="pmTier" class="pm-select">${opts([["all","All tiers"],["vip","VIP"],["standard","Standard"],["volunteer","Volunteer"],["backstage","Backstage"]],state.filterTier)}</select></label><label><span class="pm-label">Dispatch</span><select id="pmDispatch" class="pm-select">${opts([["all","Any status"],["sent","Marked sent"],["unsent","Not marked"]],state.filterDispatch)}</select></label><label><span class="pm-label">Sort by</span><select id="pmSort" class="pm-select">${opts([["recent","Newest first"],["old","Oldest first"],["name","Name A–Z"],["nameDesc","Name Z–A"]],state.sort)}</select></label><button class="pm-text-btn" type="button" id="pmReset">Reset filters</button></div>`;
+  const bind=(id,fn,event="click")=>el.querySelector("#"+id).addEventListener(event,fn);
+  const resetPage=()=>{state.page=1;renderList(state);};
+  bind("pmScope",e=>{state.scope=e.target.value;pmSync(state);},"change");
+  bind("cpAll",async()=>{const list=pmActionList(state).filter(p=>p.token);if(!list.length)return toast("No valid links in this selection.","x");(await copyText(list.map(p=>p.name+": "+passUrl(p.token)).join("\n")))?toast(plural(list.length,"link")+" copied"):toast("Couldn't copy links.","x");});
+  bind("csv",()=>{const list=pmActionList(state);if(!list.length)return;const safe=v=>/^[=+@\-\t\r]/.test(String(v??""))?"'"+v:String(v??"");const rows=[["name","contact","tier","pass_link","checked_in_at","gate"],...list.map(p=>{const scan=state.first.get(p.id);return [safe(p.name),safe(p.contact),safe(p.tier),p.token?passUrl(p.token):"",scan?.scanned_at||"",safe(scan?.gate)];})];const slug=state.ev.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event";download(slug+"-passes.csv",toCsv(rows));});
+  bind("printBadgesBtn",()=>printBadges(state,pmActionList(state)));
+  bind("sendAllBtn",()=>openSendQueue(state)); // Existing queue deliberately covers the whole event.
+  bind("filter",e=>{state.filter=e.target.value;resetPage();},"input");
+  bind("statusPills",e=>{const b=e.target.closest("[data-status]");if(!b)return;state.filterStatus=b.dataset.status;el.querySelectorAll("[data-status]").forEach(x=>{const active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-pressed",String(active));});resetPage();});
+  bind("pmTier",e=>{state.filterTier=e.target.value;resetPage();},"change");
+  bind("pmDispatch",e=>{state.filterDispatch=e.target.value;resetPage();},"change");
+  bind("pmSort",e=>{state.sort=e.target.value;resetPage();},"change");
+  bind("pmReset",()=>{Object.assign(state,{filter:"",filterStatus:"all",filterTier:"all",filterDispatch:"all",sort:"recent",page:1});renderPassTools(state);renderList(state);});
+  bind("pmClearSelection",()=>{state.selected.clear();renderList(state);});
+  pmSync(state);
 }
 
-function rowHtml(state, p) {
-  const s = state.first.get(p.id);
-  const send = sendHref(state, p);
-  const tier = getTier(p);
-  const curTier = p.tier || (tier.shortLabel === "VIP" ? "VIP" : tier.shortLabel === "VOLUNTEER" ? "Volunteer" : tier.shortLabel === "BACKSTAGE" ? "Backstage" : "Standard");
-  
-  const sentTime = getSentStatus(p.id);
-  const sentBadge = sentTime 
-    ? `<span class="sent-status-badge sent-status-sent" title="Dispatched at ${esc(fmtTime(sentTime))}">✓ Sent ${esc(fmtTime(sentTime))}</span>` 
-    : `<span class="sent-status-badge sent-status-unsent">Not sent</span>`;
-
-  return `
-    <li data-id="${p.id}">
-      <div class="pl-name"><span class="orbit-person"><span class="orbit-person-avatar" aria-hidden="true">${esc((p.name||"?").trim().slice(0,1).toUpperCase())}</span><strong>${esc(p.name)}</strong></span><div class="orbit-person-details">
-        <select class="tier-select-inline ${tier.cssClass}" data-change-tier="${p.id}" aria-label="Change attendee tier" title="Change attendee tier">
-          ${!["Standard","VIP","Volunteer","Backstage"].includes(curTier)?`<option value="${esc(curTier)}" selected>${esc(curTier)}</option>`:""}
-          <option value="Standard" ${curTier === "Standard" ? "selected" : ""}>🎟️ Standard</option>
-          <option value="VIP" ${curTier === "VIP" ? "selected" : ""}>⭐ VIP</option>
-          <option value="Volunteer" ${curTier === "Volunteer" ? "selected" : ""}>🤝 Volunteer</option>
-          <option value="Backstage" ${curTier === "Backstage" ? "selected" : ""}>⚡ Backstage</option>
-        </select>
-        ${sentBadge}
-      </div></div>
-      <p class="pl-meta">${s ? `<span class="in">✓ In ${esc(fmtTime(s.scanned_at))} · ${esc(s.gate || "Gate 1")}</span> · ` : `<span class="orbit-pending">Pending entry</span> · `}<span style="font-family:monospace">${esc(maskContact(p.contact))}</span></p>
-      <div class="pl-actions">
-        ${send && send.label === "Email" ? `<button class="icon-btn" type="button" data-preview-mail="${p.id}" aria-label="Preview and send email" title="Preview email">${send.icon}</button>` : (send ? `<a class="icon-btn" href="${esc(send.href)}" target="_blank" rel="noopener" data-mark-sent="${p.id}" aria-label="${send.label} ${esc(p.name)} their pass" title="${send.label}">${send.icon}</a>` : "")}
-        <button class="icon-btn" type="button" data-copy="${esc(p.token)}" aria-label="Copy ${esc(p.name)}'s pass link" title="Copy link">${I.copy}</button>
-        <a class="icon-btn" href="${esc(passUrl(p.token))}" target="_blank" rel="noopener" aria-label="Open ${esc(p.name)}'s pass" title="Open pass">${I.open}</a>
-      </div>
-    </li>`;
+function rowHtml(state,p){
+  const scan=state.first.get(p.id),tier=getTier(p),send=p.token?sendHref(state,p):null,sent=getSentStatus(p.id);
+  const cur=p.tier||({vip:"VIP",volunteer:"Volunteer",backstage:"Backstage"}[tier.id]||"Standard");
+  const initials=(p.name||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
+  return `<li data-id="${esc(p.id)}" class="${state.selected.has(p.id)?"pm-row-selected":""}"><label class="pm-check"><input type="checkbox" data-pm-select="${esc(p.id)}" ${state.selected.has(p.id)?"checked":""} aria-label="Select ${esc(p.name)}"></label><div class="pm-person"><span class="pm-avatar" aria-hidden="true">${esc(initials||"?")}</span><div><strong>${esc(p.name)}</strong><small>${esc(maskContact(p.contact))}</small></div></div><div class="pm-tier-cell"><span class="pm-mobile-label">Pass type</span><select class="pm-tier pm-tier-${esc(tier.id)}" data-change-tier="${esc(p.id)}" aria-label="Change tier for ${esc(p.name)}">${([...new Set([cur,"Standard","VIP","Volunteer","Backstage"])]).map(v=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(v)}</option>`).join("")}</select></div><div class="pm-admission"><span class="pm-mobile-label">Admission</span><span class="pm-state ${scan?"pm-in":"pm-out"}"><i></i>${scan?"Checked in":"Pending"}</span>${scan?`<small>${esc(fmtTime(scan.scanned_at))} · ${esc(scan.gate||"Gate 1")}</small>`:""}</div><div class="pm-dispatch"><span class="pm-mobile-label">Dispatch</span><span class="pm-dispatch-state ${sent?"marked":""}">${sent?"Marked sent":"Not marked"}</span>${sent?`<small>${esc(fmtTime(sent))}</small>`:""}</div><div class="pm-row-actions">${send&&send.label==="Email"?`<button class="pm-icon-btn" type="button" data-preview-mail="${esc(p.id)}" title="Preview email" aria-label="Preview email">${send.icon}</button>`:send?`<a class="pm-icon-btn" href="${esc(send.href)}" target="_blank" rel="noopener noreferrer" data-mark-sent="${esc(p.id)}" title="${esc(send.label)}" aria-label="${esc(send.label)}">${send.icon}</a>`:""}${p.token?`<button class="pm-icon-btn" type="button" data-copy="${esc(p.token)}" title="Copy pass link" aria-label="Copy pass link">${I.copy}</button><a class="pm-icon-btn" href="${esc(passUrl(p.token))}" target="_blank" rel="noopener noreferrer" title="Open digital pass" aria-label="Open digital pass">${I.open}</a>`:"<span class='pm-muted'>No QR</span>"}</div></li>`;
 }
 
-function filteredPasses(state) {
-  const q = (state.filter || "").toLowerCase().trim();
-  const fStat = state.filterStatus || "all";
-  const fTier = state.filterTier || "all";
-  return state.passes.filter((p) => {
-    const isChecked = state.first.has(p.id);
-    if (["in","checked"].includes(fStat) && !isChecked) return false;
-    if (["out","pending"].includes(fStat) && isChecked) return false;
-    const t = getTier(p);
-    if (fTier !== "all" && t.id !== fTier) return false;
-    if (q) {
-      const hay = `${p.name || ""} ${p.contact || ""} ${t.shortLabel || ""}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
+function filteredPasses(state){
+  const q=String(state.filter||"").toLowerCase().trim(),status=state.filterStatus||"all",tier=state.filterTier||"all",dispatch=state.filterDispatch||"all";
+  return state.passes.filter(p=>{
+    const checked=state.first.has(p.id),t=getTier(p);
+    if(["in","checked"].includes(status)&&!checked)return false;
+    if(["out","pending"].includes(status)&&checked)return false;
+    if(tier!=="all"&&t.id!==tier)return false;
+    if(dispatch!=="all"&&(!!getSentStatus(p.id)!==(dispatch==="sent")))return false;
+    return !q||[p.name,p.contact,p.tier,t.shortLabel].some(v=>String(v||"").toLowerCase().includes(q));
+  }).sort((a,b)=>state.sort==="name"?String(a.name).localeCompare(String(b.name)):state.sort==="nameDesc"?String(b.name).localeCompare(String(a.name)):state.sort==="old"?String(a.created_at||"").localeCompare(String(b.created_at||"")):String(b.created_at||"").localeCompare(String(a.created_at||"")));
 }
 
 function printBadges(state, list) {
@@ -2075,44 +1953,19 @@ body.ink-save .badge-mast{background:white;color:#101925;border-bottom:.3mm soli
   }
 }
 
-function renderList(state) {
-  const ul = view.querySelector("#plist"), more = view.querySelector("#more");
-  if (!ul || !more) return;
-  const f = String(state.filter||"").trim().toLowerCase();
-
-  let list = state.passes;
-  // Apply Search
-  if (f) {
-    list = list.filter((p) => p.name.toLowerCase().includes(f) || (p.contact || "").toLowerCase().includes(f));
-  }
-  // Apply Check-in / Not in status filter
-  if (state.filterStatus === "in") {
-    list = list.filter((p) => state.first.has(p.id));
-  } else if (state.filterStatus === "out") {
-    list = list.filter((p) => !state.first.has(p.id));
-  }
-
-  // Apply Tier filter
-  if (state.filterTier && state.filterTier !== "all") {
-    list = list.filter((p) => {
-      const tr = getTier(p);
-      return tr.id === state.filterTier;
-    });
-  }
-
-  const visible = list.slice(0, state.shown);
-  ul.innerHTML = visible.map((p) => rowHtml(state, p)).join("") || (state.passes.length ? `<li><p class="pl-meta" style="text-align:center;padding:16px">No passes match the current filters.</p></li>` : "");
-  ul.style.borderTop = ul.innerHTML ? "" : "0";
-
-  const remaining = list.length - state.shown;
-  more.innerHTML = remaining > 0 ? `<button class="btn small" type="button" id="moreBtn">Show next ${Math.min(state.pageSize, remaining)} of ${remaining} more</button>` : (list.length > 0 && state.pageSize !== 9999 ? `<p class="fine" style="text-align:center;margin:6px 0 0;color:#64748B">Showing all ${list.length} passes</p>` : "");
-
-  more.querySelector("#moreBtn")?.addEventListener("click", () => {
-    state.shown += state.pageSize;
-    renderList(state);
-  });
-
+function renderList(state){
+  const ul=view.querySelector("#plist"),more=view.querySelector("#more");if(!ul||!more)return;
+  const list=filteredPasses(state),pages=Math.max(1,Math.ceil(list.length/state.pageSize));
+  state.page=Math.max(1,Math.min(pages,state.page||1));
+  const start=(state.page-1)*state.pageSize,visible=list.slice(start,start+state.pageSize);state.visible=visible;
+  ul.innerHTML=visible.map(p=>rowHtml(state,p)).join("")||`<li class="pm-empty"><span>${pmIcon("ticket")}</span><h3>${state.passes.length?"No matching attendees":"No passes issued yet"}</h3><p>${state.passes.length?"Try a different search or reset your filters.":"Upload a registration sheet or issue a single pass from your event."}</p>${state.passes.length?'<button class="orbit-btn" data-pm-reset type="button">Reset filters</button>':`<a class="orbit-btn orbit-primary" href="#/e/${esc(state.ev.id)}">Issue passes ↗</a>`}</li>`;
+  more.innerHTML=`<span>Showing ${list.length?start+1:0}–${Math.min(start+state.pageSize,list.length)} of ${list.length}</span><div class="pm-page-controls"><label>Rows <select id="pmSize" class="pm-select">${[10,20,30,50,100].map(n=>`<option ${n===state.pageSize?"selected":""}>${n}</option>`).join("")}</select></label><button class="orbit-btn" type="button" id="pmPrev" ${state.page===1?"disabled":""}>←</button><span>Page ${state.page} / ${pages}</span><button class="orbit-btn" type="button" id="pmNext" ${state.page===pages?"disabled":""}>→</button></div>`;
+  more.querySelector("#pmSize").addEventListener("change",e=>{state.pageSize=Number(e.target.value);state.page=1;renderList(state);});
+  more.querySelector("#pmPrev").addEventListener("click",()=>{if(state.page>1){state.page--;renderList(state);}});
+  more.querySelector("#pmNext").addEventListener("click",()=>{if(state.page<pages){state.page++;renderList(state);}});
+  pmSync(state);
   ul.onclick = async (e) => {
+    if(e.target.closest("[data-pm-reset]")){view.querySelector("#pmReset")?.click();return;}
     const markSentBtn = e.target.closest("[data-mark-sent]");
     if (markSentBtn) {
       const pId = markSentBtn.dataset.markSent;
@@ -2120,6 +1973,7 @@ function renderList(state) {
       const li = ul.querySelector(`li[data-id="${pId}"]`);
       const p = state.passes.find(x => x.id === pId);
       if (li && p) li.outerHTML = rowHtml(state, p);
+      renderList(state);
     }
     const mailBtn = e.target.closest("[data-preview-mail]");
     if (mailBtn) {
@@ -2133,6 +1987,7 @@ function renderList(state) {
   };
 
   ul.onchange = async (e) => {
+    const selection=e.target.closest("[data-pm-select]");if(selection){selection.checked?state.selected.add(selection.dataset.pmSelect):state.selected.delete(selection.dataset.pmSelect);selection.closest("li")?.classList.toggle("pm-row-selected",selection.checked);pmSync(state);return;}
     const sel = e.target.closest("[data-change-tier]");
     if (!sel) return;
     const passId = sel.dataset.changeTier;
@@ -2157,6 +2012,8 @@ function renderList(state) {
   };
 }
 
+
+
 // ── live updates ──
 function startLive(state) {
   stopLive();
@@ -2168,6 +2025,7 @@ function startLive(state) {
     updateOrbitMetrics(state);
     try {renderStat(state,true);renderAnalytics(state);} catch(error){console.error("EntryGo live panel update failed",error);}
     if(view.dataset.screen==="passes"){
+      pmSync(state);
       const statusButtons=view.querySelectorAll("#statusPills [data-status]");
       const counts={all:state.passes.length,in:state.first.size,out:Math.max(0,state.passes.length-state.first.size)};
       statusButtons.forEach(b=>{const badge=b.querySelector(".pill-badge");if(badge)badge.textContent=counts[b.dataset.status];});

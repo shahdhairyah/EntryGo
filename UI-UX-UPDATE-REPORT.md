@@ -79,3 +79,8 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 ## EntryGo brand identity refresh
 - Replaced the legacy logo with a transparent cropped mark from the selected generated portal-arrow design; refreshed the favicon and Apple touch icon on all three pages, plus the manifest icon. A simplified matching SVG is provided for scalable usage and printed badges.
 - Kept the website's responsive text wordmark, existing layout and workflows. Updated PWA cache version and logo URL to refresh cached branding. No database changes.
+
+## Pass Management Studio
+- Rebuilt the attendee workspace with event context, admission metrics, responsive directory, explicit action scope, multi-selection, page navigation, search, tier/dispatch/admission filters and date/name sorting.
+- Copy links, CSV export and four-up PDF printing now use selected, filtered or all passes explicitly. The existing all-event dispatch queue and individual email/WhatsApp handlers are retained. Dispatch markers are described as local, not verified delivery. Missing QR tokens no longer render unusable pass links in rows. CSV text fields receive spreadsheet formula-injection mitigation.
+- No database changes. Browser layout, actual delivery and authenticated production actions remain to be verified.
