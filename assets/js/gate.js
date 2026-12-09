@@ -61,7 +61,7 @@ const sounds = {
 };
 
 // ── full-screen result overlay (auto-dismiss in 3.2s or tap) ──
-let overlayTimer = null;
+let overlayTimer = null, retryToken = null;
 const overlay = $("resultOverlay");
 const resIcon = $("resIcon"), resTitle = $("resTitle"), resName = $("resName");
 const resTierBanner = $("resTierBanner"), rtbIcon = $("rtbIcon"), rtbText = $("rtbText");
@@ -70,15 +70,18 @@ const resSub = $("resSub");
 function dismissResult() {
   clearTimeout(overlayTimer);
   overlay.hidden = true;
+  $("gtRetry").hidden = true; retryToken=null;
   overlay.className = "result-overlay";
 }
 
-overlay.addEventListener("click", dismissResult);
+overlay.addEventListener("click", e=>{if(e.target===overlay)dismissResult();});
+$("gtRetry").addEventListener("click",()=>{const token=retryToken;if(!token||S.busy||!S.code)return;dismissResult();scanToken(token);});
 $("egDismiss").addEventListener("click", dismissResult);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !overlay.hidden) dismissResult(); });
 
 function showResultOverlay(type, title, name, tier, subText) {
   clearTimeout(overlayTimer);
+  $("gtRetry").hidden=true; retryToken=null;
   overlay.className = `result-overlay res-${type}`;
   
   // Icon setup
@@ -111,8 +114,7 @@ function showResultOverlay(type, title, name, tier, subText) {
   resSub.innerHTML = subText;
   overlay.hidden = false;
 
-  // Auto-dismiss after 3.2 seconds
-  overlayTimer = setTimeout(dismissResult, 3200);
+  if(type==="ok"||type==="dup")overlayTimer = setTimeout(dismissResult, 3200);
 }
 
 function setCounts(c) {
@@ -192,11 +194,12 @@ async function scanToken(token) {
         connDot.title = "No Server Connection";
       }
       showResultOverlay("offline", "NO CONNECTION", "", null,
-        `Nobody is admitted offline to prevent duplicate pass fraud.<br><button class="btn small" type="button" style="margin-top:10px;background:#38BDF8;color:#000;font-weight:700" onclick="scanToken('${token}')">Try again</button>`);
+         "Nobody is admitted offline. Reconnect and retry verification.");
     } else {
       showResultOverlay("warn", "SCAN ERROR", "", null,
-        `${esc(e.message || "Couldn't verify this pass.")}<br><button class="btn small" type="button" style="margin-top:10px;background:#38BDF8;color:#000;font-weight:700" onclick="scanToken('${token}')">Try again</button>`);
+        esc(e.message || "Could not verify this pass."));
     }
+    retryToken=token; $("gtRetry").hidden=false;
     S.last.token = null; // allow an immediate retry
   } finally {
     S.busy = false;
@@ -225,6 +228,7 @@ window.GatePassGate = window.EntryGoGate = window.ZentryXGate = { handleText }; 
 let statsBusy = false;
 async function loadStats() {
   if (!S.code || statsBusy) return;
+  $("gtRefresh").disabled=true;
   const requestedCode = S.code;
   statsBusy = true;
   try {
@@ -232,6 +236,7 @@ async function loadStats() {
     if (S.code !== requestedCode) return;
     if (!st) return leave("The organiser changed this gate's code. Ask them for the new one.");
     setCounts(st.counts);
+    $("gtUpdated").textContent="Updated "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
 
     // Dynamic Tier Count Breakdown
     let vipC = 0, bkC = 0, volC = 0, stdC = 0;
@@ -271,9 +276,10 @@ async function loadStats() {
     }
   } catch {
     if (S.code === requestedCode) { $("connDot").className = "conn-dot offline"; $("connDot").title = "Unable to refresh"; $("egConnection").textContent = "Connection uncertain"; }
-  } finally { statsBusy = false; }
+  } finally { statsBusy = false; $("gtRefresh").disabled=false; }
 }
 
+$("gtRefresh").addEventListener("click",loadStats);
 // ── camera ──
 const cam = new Camera($("video"));
 const camMsg = $("camMsg"), viewport = $("viewport"), browserHint = $("browserHint");
@@ -285,15 +291,21 @@ function camMessage(title, body, action) {
   camMsg.querySelector("#camAct")?.addEventListener("click", () => { unlockAudio(); startCamera(); });
 }
 
+let cameraRequest=0;
+function updateCameraToggle(starting=false){const b=$("gtCameraToggle");b.disabled=starting;b.textContent=starting?"Starting…":cam.running?"Pause camera":"Start camera";b.setAttribute("aria-pressed",String(cam.running));}
+function pauseCamera(){cameraRequest++;cam.stop();viewport.classList.remove("hunting");renderCamTools();updateCameraToggle();camMessage("Camera paused","Start the camera again, or use Find attendee / Scan photo.",null);}
+$("gtCameraToggle").addEventListener("click",()=>{unlockAudio();if(cam.running)pauseCamera();else startCamera();});
 async function startCamera() {
-  if (scanEl.hidden || !S.code) return;
+  if (scanEl.hidden || !S.code || $("gtCameraToggle").disabled) return;
+  const request=++cameraRequest;updateCameraToggle(true);
   camMsg.hidden = true;
   $("egCameraState").textContent = "Starting camera";
   browserHint.hidden = true;
   try {
     await cam.start();
   } catch (e) {
-    if(scanEl.hidden || !S.code)return;
+    if(request!==cameraRequest||scanEl.hidden || !S.code)return;
+    updateCameraToggle();
     viewport.classList.remove("hunting");
     renderCamTools();
     browserHint.hidden = false;
@@ -302,7 +314,9 @@ async function startCamera() {
     if (e.kind === "unsupported") return camMessage("Camera unavailable", "Open directly in Chrome or Safari (not inside Instagram/WhatsApp).", null);
     return camMessage("Camera didn't start", esc(e.message), "Try again");
   }
-  if(scanEl.hidden || !S.code){cam.stop();return;}
+  if(request!==cameraRequest)return;
+  if(scanEl.hidden || !S.code){cam.stop();updateCameraToggle();return;}
+  updateCameraToggle();
   viewport.classList.add("hunting");
   $("egCameraState").textContent = "Camera active";
   renderCamTools();
@@ -335,10 +349,10 @@ $("torchBtn").addEventListener("click", async (e) => {
 });
 
 $("flipBtn").addEventListener("click", async () => {
- const btn=$("flipBtn");if(btn.disabled||scanEl.hidden)return;btn.disabled=true;
+ const btn=$("flipBtn");if(btn.disabled||scanEl.hidden)return;btn.disabled=true;updateCameraToggle(true);
  try{await cam.flip();if(scanEl.hidden||!S.code){cam.stop();return;}renderCamTools();loop();}
  catch(e){if(!scanEl.hidden){viewport.classList.remove("hunting");renderCamTools();camMessage("Camera unavailable","Could not switch camera. Try again or use a photo.","Try again");}}
- finally{btn.disabled=false;}
+ finally{btn.disabled=false;updateCameraToggle();}
 });
 async function loop() {
   if (S.loopOn) return;
@@ -363,6 +377,7 @@ async function loop() {
 
 // ── photo fallback ──
 $("photo").addEventListener("change", async (e) => {
+  const sessionCode=S.code;
   const f = e.target.files?.[0];
   e.target.value = "";
   if (!f) return;
@@ -373,15 +388,17 @@ $("photo").addEventListener("change", async (e) => {
       if(!source){url=URL.createObjectURL(f);source=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;});}
       text=await decode(source,{maxSide:1400});
     } finally {source?.close?.();if(url)URL.revokeObjectURL(url);}
-    if(scanEl.hidden||!S.code)return;
+    if(scanEl.hidden||!S.code||S.code!==sessionCode)return;
     if (text) { S.last.token = null; await handleText(text); }
     else { sounds.warn(); showResultOverlay("warn", "No QR Found", "", null, "Get closer so the QR fills most of the picture."); }
-  } catch { showResultOverlay("warn", "Photo Error", "", null, "Couldn't read that photo. Try another one."); }
+  } catch { if(!scanEl.hidden&&S.code===sessionCode)showResultOverlay("warn", "Photo Error", "", null, "Couldn't read that photo. Try another one."); }
 });
 
 // ── find by name ──
 $("findBtn").addEventListener("click", openFind);
 function openFind() {
+  if(document.querySelector(".sheet-bg")||scanEl.hidden)return;
+  const searchCode=S.code;
   const bg = document.createElement("div");
   bg.className = "sheet-bg";
   bg.innerHTML = `
@@ -428,7 +445,7 @@ function openFind() {
 
   list.addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-id]");
-    if (!b) return;
+    if (!b||S.code!==searchCode||scanEl.hidden||S.busy) return;
 
     // Two-step confirmation: "Admit" -> "Check ID, then admit"
     if (!b.dataset.armed) {
@@ -445,25 +462,26 @@ function openFind() {
       return;
     }
 
-    b.disabled = true;
+    b.disabled = true;S.busy=true;
     close();
     try { 
-      showResult(await rpc("gp_gate_admit", { p_code: S.code, p_pass: b.dataset.id, p_gate: S.gate, p_device: S.device })); 
+      const result=await rpc("gp_gate_admit",{p_code:searchCode,p_pass:b.dataset.id,p_gate:S.gate,p_device:S.device});if(S.code===searchCode&&!scanEl.hidden)showResult(result); 
     } catch (err) { 
-      showResultOverlay("warn", "COULDN'T ADMIT", b.dataset.name, null, err.offline ? "No connection. Connect and try again." : esc(err.message));
-    }
+      if(S.code===searchCode&&!scanEl.hidden)showResultOverlay("warn", "COULDN'T ADMIT", b.dataset.name, null, err.offline ? "No connection. Connect and try again." : esc(err.message));
+    }finally{S.busy=false;}
   });
 }
 
 // ── join / leave ──
 function showJoin(msg = "") {
   scanEl.hidden = true; joinEl.hidden = false;
+  document.title="Gate Scanner · EntryGo";
   const err = $("joinErr");
   err.textContent = msg; err.hidden = !msg;
   if (msg && codeIn) codeIn.focus({ preventScroll: true });
 }
 function leave(msg = "") {
-  cam.stop(); renderCamTools(); clearInterval(S.statsTimer);
+  cameraRequest++;cam.stop(); renderCamTools();updateCameraToggle();clearInterval(S.statsTimer);
   viewport.classList.remove("hunting");
   $("egCameraState").textContent = "Camera inactive";
   dismissResult();
@@ -482,6 +500,8 @@ $("leaveBtn").addEventListener("click", (e) => {
 
 function showScanner() {
   joinEl.hidden = true; scanEl.hidden = false;
+  $("gtUpdated").textContent="Not refreshed yet";$("egAdmissionCount").textContent="—";$("egRemainingCount").textContent="—";$("egAdmissionProgress").value=0;$("egAdmissionPct").textContent="Waiting for event counts";$("cNum").textContent="— / —";$("egConnection").textContent="Checking connection";$("connDot").className="conn-dot";
+  S.last={token:null,seen:0,text:null,textSeen:0};updateCameraToggle();camMessage("Ready","Start the camera or use another verification method.",null);
   $("evName").textContent = typo(S.event.name);
   $("gateName").textContent = S.gate;
   document.title = `${S.gate} · ${typo(S.event.name)} · EntryGo`;

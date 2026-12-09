@@ -115,3 +115,6 @@ Removed redundant section navigation and standalone completion card; moved progr
 
 ## Responsive Gate Scanner
 - Added gate-only responsive CSS, compact mobile join form, tablet/desktop scanner grid, short-landscape mode, safe-area spacing, contained video, labelled controls outside camera, scrollable result/search panels, keyboard focus and reduced motion. Capability-based flashlight/camera switching, image-element photo fallback and cancellation of late camera streams. Existing RPCs unchanged. Physical-device/browser visual tests outstanding.
+
+## Gate Terminal 2.0
+Replaced the complete gate body with a standalone dark terminal layout, new join form, scanner camera panel, manual fallback tools, event activity, result screen and minimal header/footer. Dedicated CSS replaces all legacy gate styles on this page. Added explicit camera pause/resume, manual count refresh and working event-bound scan retry without inline handlers. Offline admission remains blocked by existing RPC flow. Source syntax and required DOM hooks verified; real browsers and hardware not tested.

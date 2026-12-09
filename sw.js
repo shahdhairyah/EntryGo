@@ -1,5 +1,5 @@
 // EntryGo Offline Service Worker (Network-First with Offline Local Cache Fallback)
-const CACHE_NAME = "entrygo-pwa-gate-responsive-19";
+const CACHE_NAME = "entrygo-pwa-terminal-20";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -15,6 +15,7 @@ const ASSETS_TO_CACHE = [
   "./assets/css/orbit.css",
   "./assets/css/experience.css",
   "./assets/css/gate-responsive.css",
+  "./assets/css/gate-terminal.css",
   "./assets/js/experience.js",
   "./assets/art/crowd.jpg",
   "./assets/img/logo.png",

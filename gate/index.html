@@ -32,16 +32,8 @@
   <link rel="alternate icon" href="../assets/img/icon.svg?v=qr-2026" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../assets/img/logo.png?v=qr-2026">
   <link rel="preload" href="../assets/fonts/oswald-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../assets/css/tokens.css">
-  <link rel="stylesheet" href="../assets/css/base.css">
-  <link rel="stylesheet" href="../assets/css/components.css">
-  <link rel="stylesheet" href="../assets/css/gatepass.css">
-  <link rel="stylesheet" href="../assets/css/next.css">
-  <link rel="stylesheet" href="../assets/css/studio.css">
-  <link rel="stylesheet" href="../assets/css/noir.css">
-  <link rel="stylesheet" href="../assets/css/orbit.css">
   <link rel="stylesheet" href="../assets/css/experience.css">
-  <link rel="stylesheet" href="../assets/css/gate-responsive.css">
+  <link rel="stylesheet" href="../assets/css/gate-terminal.css">
   <script defer src="../config.js"></script>
   <script type="module" src="../assets/js/gate.js"></script>
 
@@ -72,131 +64,67 @@
   </script>
 </head>
 
-<body class="gate-portal eg-studio-gate eg-gate-responsive">
-  <button class="eg-skip" type="button" onclick="document.getElementById('main-content').focus()">Skip to content</button>
-  <main class="app" id="main-content" tabindex="-1">
-    <!-- Cyber Masthead -->
-        <header class="orbit-nav eg-shell-header"><a class="orbit-brand" href="../" ><img src="../assets/img/logo.png?v=qr-2026" width="36" height="36" alt=""><span><strong>EntryGo<span>.</span></strong><small>SCAN · CHECK IN · DONE</small></span></a><nav class="orbit-nav-links" aria-label="Main navigation"><a href="../" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></svg><span>Home</span></a><a href="../gate/" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M4 12h16"/></svg><span>Gate scanner</span></a><a href="../p/" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM15 6v12"/></svg><span>Digital pass</span></a></nav><div class="orbit-nav-actions" ><span class="orbit-nav-tag"><i aria-hidden="true"></i>Staff portal</span></div></header>
-
-    <!-- Join Section (Redesigned Cyber Glass Console) -->
-    <section id="join" class="stack studio-gate-join" hidden>
-      <div class="studio-gate-intro"><div class="studio-eyebrow">ENTRYGO / GATE OPERATIONS</div><h1>Ready for the first <em>arrival.</em></h1><p>Join your event’s gate and turn this device into an admission scanner.</p><div class="studio-gate-graphic" aria-hidden="true"><div class="studio-gate-target"><i></i><i></i><i></i><i></i><span></span><b>SCAN FRAME</b></div></div><div class="studio-gate-benefits"><span>01 / Enter your gate code</span><span>02 / Choose your position</span><span>03 / Verify each admission</span></div></div><div class="studio-gate-form">
-      <div class="gate-hero-badge">
-        <span class="pulse-dot"></span>
-        <span>VOLUNTEER &amp; STAFF GATE ACCESS</span>
-      </div>
-
-      <div class="gate-title-wrap">
-        <h2 class="head">Connect to your gate.</h2>
-        <p class="sub">Enter the 8-character event code provided by the organizer. No staff account required.</p>
-      </div>
-
-      <form id="joinForm" class="stack" novalidate>
-        <label class="field">
-          <span class="field-label">Gate Access Code</span>
-          <div class="code-input-wrapper">
-            <input class="input code-input" id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" maxlength="9" placeholder="ABCD-2345" aria-describedby="joinErr" required>
-          </div>
-        </label>
-
-        <fieldset class="field" style="border:0;margin:0;padding:0">
-          <legend class="field-label">Select gate position</legend>
-          <div class="chips gate-chips-grid" id="gateChips">
-            <label class="chip"><input type="radio" name="gate" value="Gate 1" checked><span>Gate 1</span></label>
-            <label class="chip"><input type="radio" name="gate" value="Gate 2"><span>Gate 2</span></label>
-            <label class="chip"><input type="radio" name="gate" value="Gate 3"><span>Gate 3</span></label>
-            <label class="chip"><input type="radio" name="gate" value="Desk"><span>Desk</span></label>
-            <label class="chip chip-custom"><input type="radio" name="gate" value="Custom" id="gateCustomRadio"><span>Custom</span></label>
-          </div>
-          <div id="customGateBox" style="margin-top:8px" hidden>
-            <input class="input" aria-label="Custom gate name" id="customGateInput" placeholder="Enter custom gate name (e.g. North Gate, VIP Lounge)" maxlength="30" autocomplete="off">
-          </div>
-        </fieldset>
-
-        <p class="err" id="joinErr" role="alert" hidden></p>
-
-        <button class="btn-primary compact btn-start-scanning" id="joinBtn" type="submit">
-          <span class="label">Connect &amp; start scanning</span>
-          <span class="arrow" data-i="arrow"></span>
-        </button>
-      </form>
-
-      <div class="join-portal-footer">
-        <p class="fine">Event Organizer? <a href="../">Sign in to manage passes</a>.</p>
-      </div>
-      </div>
-    </section>
-
-    <!-- Scanner HUD Section (Optical Camera Feed & Realtime Validation) -->
-    <section id="scan" class="eg-scanner studio-scan-workspace" hidden>
-      <!-- Top Bar: Event name, gate name, checked in counter, connection dot -->
-      <div class="gate-top-bar" id="gateTopBar">
-        <div class="top-bar-left">
-          <span class="conn-dot" id="connDot" title="Checking connection"></span>
-          <div class="top-bar-titles">
-            <p class="studio-eyebrow">EVENT OPERATIONS</p><h1 class="top-ev-name" id="evName">Loading Event…</h1>
-            <div class="top-gate-sub">
-              <span class="top-gate-chip" id="gateName">Gate 1</span>
-              <span class="top-counter-badge" id="cNum">— / —</span><span id="egConnection" class="eg-muted" role="status">Checking connection</span>
-            </div>
-          </div>
-        </div>
-        <button class="leave top-leave-btn" type="button" id="leaveBtn" title="Switch event or gate">End session</button>
-      </div>
-
-      <!-- Camera Optical HUD Viewport -->
-      <div class="studio-camera-panel"><div class="studio-panel-heading"><div><p class="studio-eyebrow">01 / VERIFICATION</p><h2>Scan a pass</h2></div><span>QR</span></div><div class="viewport" id="viewport">
-        <div class="hud-tag">
-          <span class="live-dot"></span>
-          <span id="egCameraState" role="status">Camera inactive</span>
-        </div>
-        <video id="video" playsinline muted autoplay></video>
-        <div class="brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="laser-scanner" aria-hidden="true"></div>
-
-        <!-- Camera Controls HUD Bar (All tap targets >= 48px) -->
-        
-
-        <div class="cam-msg" id="camMsg" hidden></div>
-      </div>
-
-      <div class="cam-tools-dock eg-device-tools" id="camToolsDock" role="group" aria-label="Scanner tools">
-<button class="action-dock-btn" type="button" id="torchBtn" aria-label="Toggle flashlight" aria-pressed="false" hidden><span id="egTorchIcon"></span><span>Light</span></button>
-<button class="action-dock-btn" type="button" id="flipBtn" aria-label="Switch camera" hidden><span id="egFlipIcon"></span><span>Switch</span></button>
-<button class="action-dock-btn" type="button" id="findBtn" aria-label="Find attendee by name"><span id="egFindIcon"></span><span>Find</span></button>
-<label class="action-dock-btn photo-dock-btn" title="Scan QR from photo"><input type="file" accept="image/*" id="photo" class="sr" aria-label="Upload pass photo"><span id="photoLbl"></span><span>Photo</span></label>
-</div><div class="studio-scan-tip"><b>Position the QR inside the frame.</b><span>Wait for a confirmed result before admitting the attendee.</span></div><div class="studio-tool-settings"><button id="egSound" type="button" aria-pressed="true">Sound on</button><button id="egVibrate" type="button" aria-pressed="true" hidden>Vibration on</button></div></div>
-      <aside class="eg-gate-side"><p class="eg-kicker">GATE OPERATIONS</p><h2>Admission activity</h2><div class="studio-admission-meter"><div><span>Checked in</span><strong id="egAdmissionCount">—</strong></div><div><span>Remaining</span><strong id="egRemainingCount">—</strong></div><progress id="egAdmissionProgress" max="100" value="0" aria-label="Admission progress"></progress><small id="egAdmissionPct">Waiting for event counts</small></div><p>Only admit a guest after the scanner confirms entry.</p><div class="eg-verdict-key"><span>● Entry accepted</span><span>● Already scanned</span><span>● Check required</span></div><h3>Recent scans</h3><ul id="recent" class="eg-recent"><li>Waiting for event activity…</li></ul><p class="eg-muted">Use camera, gallery or attendee search from the scanner controls.</p></aside>
-      <!-- Hint shown when camera is blocked or in Instagram/WhatsApp browser -->
-      <div class="browser-warning-box" id="browserHint" hidden>
-        ⚠️ <strong>Camera access blocked?</strong> Please open this page directly in <b>Google Chrome</b> or <b>Apple Safari</b>, not inside Instagram or WhatsApp in-app browser.
-      </div>
-    </section>
-
-    <!-- Full-Screen Result Overlay (Auto-dismisses in 3s or on tap) -->
-    <div id="resultOverlay" class="result-overlay" hidden role="alert" aria-live="assertive">
-      <div class="result-card" id="resultCard">
-        <div class="result-icon-circle" id="resIcon"></div>
-        <div class="result-verdict-title" id="resTitle">ENTRY OK</div>
-        <div class="result-attendee-name" id="resName">Attendee Name</div>
-        <p id="resWelcome" class="experience-welcome" hidden></p>
-        
-        <!-- Large Tier Banner: Full Width, Readable from 1 Metre Away -->
-        <div class="result-tier-banner" id="resTierBanner">
-          <span class="rtb-icon" id="rtbIcon">⭐</span>
-          <span class="rtb-text" id="rtbText">VIP PASS</span>
-        </div>
-
-        <div class="result-sub-detail" id="resSub">First scan at Gate 1 · 7:15 PM</div>
-        <button class="eg-result-dismiss" type="button" id="egDismiss">Dismiss result</button>
-      </div>
+<body class="gate-terminal">
+<a class="gt-skip" href="#main-content">Skip to content</a>
+<header class="gt-header">
+  <div class="gt-header-inner">
+    <a class="gt-brand" href="../"><img src="../assets/img/logo.png?v=qr-2026" width="38" height="38" alt=""><span><strong>EntryGo<span>.</span></strong><small>GATE TERMINAL</small></span></a>
+    <nav aria-label="Main navigation"><a href="../">Organiser</a><span aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M4 12h16"/></svg> Scanner</span></nav>
+    <span class="gt-role"><i></i> Staff access</span>
+  </div>
+</header>
+<main id="main-content" tabindex="-1" class="gt-main">
+  <section id="join" class="gt-join" hidden>
+    <div class="gt-hero">
+      <div class="gt-kicker"><span class="gt-dot"></span> EVENT ADMISSION / 01</div>
+      <h1>Great events<br>start at <em>the gate.</em></h1>
+      <p>A dedicated check-in terminal for your event team. Connect your gate and verify each attendee in seconds.</p>
+      <div class="gt-demo" aria-hidden="true"><div class="gt-demo-grid"></div><div class="gt-demo-top"><span>ENTRYGO / TERMINAL</span><span>ILLUSTRATION</span></div><div class="gt-demo-reticle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M4 12h16"/></svg><i></i></div><div class="gt-demo-bottom"><span>01 / CHECK THE PASS</span><span>02 / CONFIRM ENTRY</span></div></div>
+      <div class="gt-features"><span>Camera or photo</span><span>Duplicate detection</span><span>Attendee search</span></div>
     </div>
-
-    <div id="gateMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div>
-    <!-- Footer -->
-        <footer class="orbit-footer eg-shell-footer"><div class="eg-footer-accent" aria-hidden="true"></div><div class="orbit-footer-top"><div class="eg-footer-identity"><a class="orbit-footer-brand" href="../"><img src="../assets/img/logo.png?v=qr-2026" alt="" width="34" height="34"><span><strong>EntryGo<span>.</span></strong><small>Scan. Check in. Done.</small></span></a><p>Event entry, simplified.</p></div><nav aria-label="Footer navigation"><a href="../">Home</a><a href="../gate/">Gate scanner</a><a href="../p/">Digital pass</a></nav><div class="eg-footer-support"><a href="mailto:entrygo@shahdhairyah.in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-1 .5-1 1-1 2M12 16h.01"/></svg><span>Contact support</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></div></div><div class="orbit-footer-bottom"><span>© 2026 EntryGo. All rights reserved.</span><span>Designed &amp; engineered by <a href="https://www.shahdhairyah.in/" target="_blank" rel="noopener noreferrer">Shah Dhairya <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></span></div></footer>
-    
-  </main>
+    <div class="gt-connect">
+      <div class="gt-kicker">STAFF WORKSPACE</div>
+      <h2>Connect to a gate</h2>
+      <p>Use the 8-character code from your event organiser.</p>
+      <form id="joinForm" novalidate>
+        <label class="gt-field"><span>Gate access code</span><input class="input code-input" id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="ABCD-2345" aria-describedby="joinErr" required></label>
+        <fieldset class="gt-field"><legend>Gate position</legend><div id="gateChips" class="gt-positions">
+          <label><input type="radio" name="gate" value="Gate 1" checked><span>Gate 1</span></label>
+          <label><input type="radio" name="gate" value="Gate 2"><span>Gate 2</span></label>
+          <label><input type="radio" name="gate" value="Gate 3"><span>Gate 3</span></label>
+          <label><input type="radio" name="gate" value="Desk"><span>Desk</span></label>
+          <label><input type="radio" name="gate" value="Custom" id="gateCustomRadio"><span>Custom</span></label>
+        </div><div id="customGateBox" hidden><input class="input" id="customGateInput" aria-label="Custom gate name" placeholder="e.g. North gate" maxlength="30" autocomplete="off"></div></fieldset>
+        <p id="joinErr" class="err" role="alert" hidden></p>
+        <button id="joinBtn" class="gt-primary" type="submit"><span class="label">Connect &amp; start scanning</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+      </form>
+      <div class="gt-connect-note"><span>No staff account required.</span><a href="../">Organiser sign-in ↗</a></div>
+    </div>
+  </section>
+  <section id="scan" class="gt-workspace" hidden>
+    <div class="gt-session" id="gateTopBar"><div class="gt-session-info"><p class="gt-kicker">CONNECTED EVENT</p><h1 id="evName">Loading event…</h1><div class="gt-session-tags"><span id="gateName" class="gt-chip">Gate 1</span><span id="cNum" class="gt-chip">— / —</span><span class="gt-connection"><i class="conn-dot" id="connDot" title="Checking connection"></i><span id="egConnection" role="status">Checking connection</span></span></div></div><button class="gt-secondary" type="button" id="leaveBtn">End session</button></div>
+    <div class="gt-camera-card"><div class="gt-card-head"><div><p class="gt-kicker">01 / VERIFY</p><h2>Scan a pass</h2></div><button class="gt-secondary" id="gtCameraToggle" type="button" aria-pressed="false">Start camera</button></div>
+      <div class="viewport" id="viewport"><video id="video" playsinline muted autoplay></video><div class="gt-camera-tag"><span class="gt-camera-dot"></span><span id="egCameraState" role="status">Camera inactive</span></div><div class="brackets" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="laser-scanner"></span></div><div class="cam-msg" id="camMsg" hidden></div></div>
+      <div id="camToolsDock" class="gt-tools" role="group" aria-label="Scanner tools">
+        <button type="button" id="torchBtn" aria-label="Toggle flashlight" aria-pressed="false" hidden><span id="egTorchIcon"></span><span>Light</span></button>
+        <button type="button" id="flipBtn" aria-label="Switch camera" hidden><span id="egFlipIcon"></span><span>Switch</span></button>
+        <button type="button" id="findBtn" aria-label="Find attendee by name"><span id="egFindIcon"></span><span>Find attendee</span></button>
+        <label class="gt-photo"><input type="file" accept="image/*" id="photo" class="sr" aria-label="Scan a pass photo"><span id="photoLbl"></span><span>Scan photo</span></label>
+      </div>
+      <div class="gt-camera-bottom"><p>Align the QR code with the frame. Wait for the admission result.</p><div class="gt-feedback"><button id="egSound" type="button" aria-pressed="true">Sound on</button><button id="egVibrate" type="button" aria-pressed="true" hidden>Vibration on</button></div></div>
+      <p class="gt-warning" id="browserHint" hidden>Camera not available? Open this page in a supported browser, allow camera access, or use attendee search / photo scanning.</p>
+    </div>
+    <aside class="gt-activity"><div class="gt-card-head"><div><p class="gt-kicker">02 / MONITOR</p><h2>Admission activity</h2></div><button id="gtRefresh" type="button" class="gt-secondary" aria-label="Refresh admission activity">Refresh</button></div>
+      <div class="gt-metrics"><div><span>Checked in</span><strong id="egAdmissionCount">—</strong></div><div><span>Remaining</span><strong id="egRemainingCount">—</strong></div></div>
+      <progress id="egAdmissionProgress" max="100" value="0" aria-label="Admission progress"></progress><p id="egAdmissionPct" class="gt-muted">Waiting for event counts</p>
+      <div class="gt-divider"></div><div class="gt-card-head"><h3>Recent scans</h3><span class="gt-muted" id="gtUpdated">Not refreshed yet</span></div><ul id="recent" class="gt-recent"><li>Waiting for event activity…</li></ul>
+      <div class="gt-legend"><span><i></i> Accepted</span><span><i></i> Already scanned</span><span><i></i> Check required</span></div><p class="gt-warning">Only admit a guest after a confirmed entry result.</p>
+    </aside>
+  </section>
+  <noscript><p class="gt-warning">Enable JavaScript to use the gate terminal.</p></noscript>
+</main>
+<div id="resultOverlay" class="result-overlay" hidden role="alert" aria-live="assertive"><div class="result-card" id="resultCard"><div class="result-icon-circle" id="resIcon"></div><div class="result-verdict-title" id="resTitle"></div><div class="result-attendee-name" id="resName"></div><p id="resWelcome" class="experience-welcome" hidden></p><div class="result-tier-banner" id="resTierBanner" hidden><span class="rtb-icon" id="rtbIcon"></span><span id="rtbText"></span></div><div class="result-sub-detail" id="resSub"></div><button id="gtRetry" class="gt-primary" type="button" hidden>Retry verification</button><button class="gt-secondary" type="button" id="egDismiss">Continue scanning</button></div></div>
+<div id="gateMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div>
+<footer class="gt-footer"><span>© 2026 EntryGo · Scan. Check in. Done.</span><span><a href="../">Organiser portal</a><a href="https://www.shahdhairyah.in/" target="_blank" rel="noopener noreferrer">By Shah Dhairya ↗</a></span></footer>
 </body>
-
 </html>
