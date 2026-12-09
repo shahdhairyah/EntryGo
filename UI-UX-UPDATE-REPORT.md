@@ -88,3 +88,7 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 ## User-selected QR ribbon branding
 - Replaced the arrow identity with a square, resized crop of the uploaded QR-ribbon emblem, retaining its original dark background and teal/blue/violet palette. Added a resized full artwork for public social preview images and updated the navbar tagline, favicons, manifest and printed badge mark. PNG and JPEG Git blob hashes match the prepared assets. Actual attendee QR payloads and workflows are untouched.
 - Updated cache version to refresh branding. The favicon is an optimized 128px raster and the social artwork a compressed 360×240 JPEG, not the original-resolution image. Live rendering remains unverified.
+
+## Event Overview — Command Centre
+- Rebuilt the event opening view with a photographic header, clear primary actions, four admission metrics, registration and staff gate panels, attendance ring, tier breakdown, volume bars, gate distribution, recent scan history, and a clearly qualified repeat-pattern audit. Event information is grouped in an expandable panel; destructive controls are separated.
+- Existing registration/import, gate sharing/rotation, pass management, edit and delete handlers remain. Missing gate codes disable the scanner shortcut. Counts distinguish issued-pass admissions from scan records; zero and empty states are explicit. Refresh reloads records. No database changes or fake live indicators. Browser and authenticated production validation are outstanding.

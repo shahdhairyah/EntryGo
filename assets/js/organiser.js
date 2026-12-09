@@ -382,14 +382,15 @@ async function listView(version = routeVersion) {
 }
 function orbitMetric(label,value,id="") { return `<div class="orbit-metric"><span>${esc(label)}</span><strong ${id?'id="'+id+'"':""}>${esc(String(value))}</strong></div>`; }
 function orbitEventNav(id,screen) { return `<aside class="orbit-sidebar"><p class="orbit-kicker">EVENT WORKSPACE</p><a href="#">← All events</a><a href="#/e/${esc(id)}" ${screen==="event"?'aria-current="page"':""}>Overview</a><a href="#/e/${esc(id)}/passes" ${screen==="passes"?'aria-current="page"':""}>Passes &amp; attendees</a><a href="#/e/${esc(id)}/edit" ${screen==="edit"?'aria-current="page"':""}>Event settings</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside>`; }
-function orbitCounts(state) { const t=state.passes.length,c=state.first.size; return [t,c,Math.max(0,t-c),t?Math.round(100*c/t)+"%":"—"]; }
+function orbitCounts(state) { const t=state.passes.length,c=state.passes.filter(p=>state.first.has(p.id)).length; return [t,c,Math.max(0,t-c),t?Math.round(100*c/t)+"%":"—"]; }
 function updateOrbitMetrics(state) {
   if (view.dataset.event!==state.ev.id) return;
   const milestone = observeMilestone(organiserMilestones, state.ev.id, state.first.size);
   if (milestone) celebrateMilestone(view.querySelector("#organiserMilestone"), milestone);
   orbitCounts(state).forEach((v,i)=>{const e=view.querySelector("#orbitMetric"+i);if(e)e.textContent=v;});
   const count=view.querySelector("#pcount");if(count)count.textContent=plural(state.passes.length,"pass","passes");
-  const gate=view.querySelector("#orbitOpenGate");if(gate)gate.href=gateUrl(state.ev.gate_code);
+  const gate=view.querySelector("#orbitOpenGate");if(gate){if(state.ev.gate_code){gate.href=gateUrl(state.ev.gate_code);gate.removeAttribute("aria-disabled");}else{gate.removeAttribute("href");gate.setAttribute("aria-disabled","true");}}
+  const bar=view.querySelector("#eoProgress");if(bar)bar.style.width=(state.passes.length?100*state.passes.filter(p=>state.first.has(p.id)).length/state.passes.length:0)+"%";
 }
 // ─────────────────────────────────────────────── create / edit event
 
@@ -720,8 +721,20 @@ async function eventView(id, version = routeVersion) {
   const {ev} = state;
   document.title = ev.name + " · EntryGo";
   view.dataset.event=id; view.dataset.screen="event";
-  view.innerHTML = `<div id="organiserMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div><div class="orbit-workspace">${orbitEventNav(id,"event")}<div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">EVENT / OVERVIEW</p><h1>${esc(ev.name)}</h1><p>${esc(fmtWhen(ev.starts_at))}${ev.venue?" · "+esc(ev.venue):""}</p></div><div class="orbit-actions"><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit event</a><a class="orbit-btn orbit-primary" id="orbitOpenGate" href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener noreferrer">Open gate ↗</a></div></div><div class="orbit-event-banner"><div class="orbit-event-banner-art" id="poster"></div><div><p class="orbit-kicker">${esc(ev.club||"EVENT OPERATIONS")}</p><h2>Everything in control.</h2><p>Issue passes, share gate access and monitor admissions.</p><a class="orbit-btn" href="#/e/${esc(id)}/passes">Manage attendees ↗</a></div></div><div class="orbit-kpis">${["Issued passes","Checked in","Remaining","Admission rate"].map((l,i)=>orbitMetric(l,orbitCounts(state)[i],"orbitMetric"+i)).join("")}</div><section class="orbit-panel orbit-event-details"><div class="orbit-panel-title"><div><p class="orbit-kicker">EVENT INFORMATION</p><h2>Event details</h2></div><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit details ↗</a></div><dl class="orbit-details-grid"><div><dt>Event name</dt><dd>${esc(ev.name)}</dd></div><div><dt>Organiser / host</dt><dd>${esc(ev.club||"Not specified")}</dd></div><div><dt>Date &amp; time</dt><dd>${esc(ev.starts_at&&Number.isFinite(new Date(ev.starts_at).getTime())?fmtWhen(ev.starts_at):"Not specified")}</dd></div><div><dt>Venue</dt><dd>${esc(ev.venue||"Not specified")}</dd></div><div><dt>Event ID</dt><dd class="orbit-id">${esc(id)}</dd></div><div><dt>Gate setup</dt><dd>${ev.gate_code?"Gate code configured":"No gate code configured"}</dd></div></dl></section><div class="orbit-detail-grid"><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">01 / REGISTRATIONS</p><h2>Issue digital passes</h2></div></div><div id="regSlot" class="stack"></div></section><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">02 / STAFF ACCESS</p><h2>Gate access</h2></div></div><div class="gatebox" id="gatebox"></div></section><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">03 / ADMISSION</p><h2>Check-in performance</h2></div></div><div id="stat"></div></section><section class="orbit-panel orbit-pass-launch"><p class="orbit-kicker">04 / ATTENDEES</p><h2>Pass management</h2><p>Search, filter, update tiers, dispatch links and export the event's passes.</p><strong id="pcount">${plural(state.passes.length,"pass","passes")}</strong><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/passes">Open pass workspace ↗</a></section><section class="orbit-panel orbit-full"><div class="orbit-panel-title"><div><p class="orbit-kicker">05 / ANALYTICS</p><h2>Gate activity</h2></div></div><div id="analyticsSlot"></div></section></div><section class="orbit-danger"><span>Event ID · ${esc(id.slice(0,8))}</span><button class="orbit-btn orbit-danger-btn" type="button" id="del">${I.trash}Delete event</button></section></div></div>`;
-  view.querySelector("#poster").style.backgroundImage = "url("+JSON.stringify(artUrl(ev.art))+")";
+  const date=ev.starts_at&&Number.isFinite(new Date(ev.starts_at).getTime())?fmtWhen(ev.starts_at):"Date not specified";
+  view.innerHTML=`<div id="organiserMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div><div class="orbit-workspace eo-workspace">${orbitEventNav(id,"event")}<main class="orbit-work-main eo-main">
+  <header class="eo-hero"><div class="eo-hero-art" id="poster" aria-hidden="true"></div><div class="eo-hero-content"><a href="#" class="eo-back">← All events</a><p class="eo-overline">ENTRYGO / EVENT COMMAND CENTRE</p><h1>${esc(ev.name)}<span>.</span></h1><p class="eo-host">${esc(ev.club||"Your event workspace")}</p><div class="eo-hero-meta"><span>${pmIcon("clock")} ${esc(date)}</span><span>${esc(ev.venue||"Venue not specified")}</span></div><div class="eo-hero-actions"><a class="orbit-btn orbit-primary" id="orbitOpenGate" ${ev.gate_code?`href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener noreferrer"`:'aria-disabled="true"'}>Open gate scanner ↗</a><a class="orbit-btn" href="#/e/${esc(id)}/passes">Manage passes ↗</a><a class="eo-link" href="#/e/${esc(id)}/edit">Edit event</a></div></div><div class="eo-hero-side"><img src="assets/img/logo.png?v=qr-2026" alt="" width="40" height="40"><span>EVENT OPERATIONS</span><strong>Ready to organise.</strong><small>${localBackend.isDemoSession()?"Local demo workspace":"Authenticated workspace"}</small></div></header>
+  <section class="eo-metrics" aria-label="Event statistics">${[["Issued passes","Total credentials","ticket"],["Checked in","Recorded admissions","check"],["Awaiting entry","Not yet admitted","clock"],["Admission rate","Share checked in","chart"]].map(([label,sub,ico],i)=>`<article class="eo-metric"><span class="eo-metric-icon">${pmIcon(ico)}</span><p>${label}</p><strong id="orbitMetric${i}">${esc(String(orbitCounts(state)[i]))}</strong><small>${sub}</small>${i===3?'<div class="eo-mini-track"><i id="eoProgress"></i></div>':""}</article>`).join("")}</section>
+  <div class="eo-section-head"><div><p class="eo-overline">01 / EVENT OPERATIONS</p><h2>Run your event</h2></div><button id="eoRefresh" class="orbit-btn" type="button">${pmIcon("refresh")} Refresh data</button></div>
+  <div class="eo-operations"><section class="orbit-panel eo-panel eo-registration"><div class="eo-panel-head"><span class="eo-panel-icon">${pmIcon("ticket")}</span><div><h3>Issue digital passes</h3><p>Import registrations or add attendees individually.</p></div></div><div id="regSlot" class="stack"></div><div class="eo-directory-link"><div><strong id="pcount">${esc(plural(state.passes.length,"pass","passes"))}</strong><small>Manage, filter and print your credentials.</small></div><a class="orbit-btn" href="#/e/${esc(id)}/passes">Pass management ↗</a></div></section>
+  <section class="orbit-panel eo-panel eo-gate"><div class="eo-panel-head"><span class="eo-panel-icon">${pmIcon("shield")}</span><div><h3>Staff gate access</h3><p>Share only with authorised gate staff.</p></div></div><div class="gatebox" id="gatebox"></div></section></div>
+  <div class="eo-section-head"><div><p class="eo-overline">02 / ADMISSION INTELLIGENCE</p><h2>Attendance &amp; activity</h2></div><span class="eo-context">${localBackend.isDemoSession()?"Demo records":"Recorded scan data"}</span></div>
+  <section class="orbit-panel eo-panel"><div id="stat"></div></section>
+  <section class="orbit-panel eo-panel"><div id="analyticsSlot"></div></section>
+  <details class="orbit-panel eo-panel eo-details"><summary><div><p class="eo-overline">03 / CONFIGURATION</p><h3>Event information</h3><p>Host, schedule, location and identifier</p></div><span class="eo-link">View details</span></summary><dl class="orbit-details-grid"><div><dt>Event name</dt><dd>${esc(ev.name)}</dd></div><div><dt>Organiser / host</dt><dd>${esc(ev.club||"Not specified")}</dd></div><div><dt>Date &amp; time</dt><dd>${esc(date)}</dd></div><div><dt>Venue</dt><dd>${esc(ev.venue||"Not specified")}</dd></div><div><dt>Event ID</dt><dd class="orbit-id">${esc(id)}</dd></div><div><dt>Gate setup</dt><dd>${ev.gate_code?"Gate code configured":"No gate code configured"}</dd></div></dl><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit event details ↗</a></details>
+  <section class="eo-danger"><div><strong>Delete event</strong><p>Permanent removal of the event and its associated data.</p></div><button class="orbit-btn orbit-danger-btn" type="button" id="del">${I.trash}Delete event</button></section></main></div>`;
+  view.querySelector("#poster").style.backgroundImage="url("+JSON.stringify(artUrl(ev.art))+")";
+  view.querySelector("#eoRefresh").addEventListener("click",()=>route());
   renderEventPanels(state);
 
   const del = view.querySelector("#del");
@@ -751,7 +764,7 @@ function renderEventPanels(state) {
     catch(error) {
       console.error("EntryGo panel failed:",selector,error);
       const el=view.querySelector(selector);
-      if(el){el.innerHTML='<p class="orbit-panel-error" role="alert">This section could not be displayed. <button class="orbit-btn" type="button">Retry section</button></p>';el.querySelector("button").addEventListener("click",()=>renderEventPanels(state));}
+      if(el){el.innerHTML='<p class="orbit-panel-error" role="alert">This section could not be displayed. <button class="orbit-btn" type="button">Retry section</button></p>';el.querySelector("button").addEventListener("click",()=>{try{render(state);}catch(e){console.error("Panel retry failed",e);toast("Section could not be loaded. Refresh the event.","x");}});}
     }
   }
 }
@@ -906,7 +919,7 @@ function renderReg(state) {
       if (res.data) state.passes.push(...res.data);
 
       toast(`Created ${tierIn} pass for ${nameIn}`);
-      renderReg(state); renderStat(state); renderPassTools(state); renderList(state);
+      renderReg(state); renderStat(state); renderAnalytics(state); renderPassTools(state); renderList(state);
     });
 
     slot.querySelector("#pasteUse").addEventListener("click", () => {
@@ -1111,7 +1124,7 @@ async function generate(state) {
   state.upload = null;
   if (failed) toast(`Stopped after ${done}: ${failed.message}`, "x");
   else toast(`${plural(done, "pass", "passes")} ready`);
-  renderReg(state); renderStat(state); renderPassTools(state); renderList(state);
+  renderReg(state); renderStat(state); renderAnalytics(state); renderPassTools(state); renderList(state);
 }
 
 
@@ -1151,216 +1164,27 @@ function detectFraudAlerts(state) {
 }
 
 // ── gate analytics & peak rush charts ──
-function renderAnalytics(state) {
-  const slot = view.querySelector("#analyticsSlot");
-  if (!slot) return;
-  const scans = Array.from(state.first.values());
-  const totalChecked = scans.length;
-  const totalBounced = state.bounced || 0;
-
-  // Gate breakdown calculation
-  const gateCounts = Object.create(null);
-  scans.forEach(s => {
-    const g = s.gate || "Gate 1";
-    gateCounts[g] = (gateCounts[g] || 0) + 1;
-  });
-
-  // Calculate live scan velocity (scans in last 10 minutes)
-  const now = Date.now();
-  const recentScans = scans.filter(s => (now - new Date(s.scanned_at).getTime()) >= 0 && (now - new Date(s.scanned_at).getTime()) <= 10 * 60 * 1000).length;
-  const velocityPerMin = (recentScans / 10).toFixed(1);
-
-  // Time-slice buckets (e.g. 5 intervals)
-  const buckets = [0, 0, 0, 0, 0];
-  const labels = ["T-40m", "T-30m", "T-20m", "T-10m", "Now"];
-  scans.forEach(s => {
-    const diffMins = Math.floor((now - new Date(s.scanned_at).getTime()) / (10 * 60 * 1000));
-    if (diffMins >= 0 && diffMins < 5) {
-      buckets[4 - diffMins]++;
-    }
-  });
-  const peak = Math.max(...buckets), maxBucket = Math.max(peak,1);
-
-  slot.innerHTML = `
-    <div class="analytics-section">
-      <div class="analytics-head">
-        <h3 class="analytics-title">
-          <span>📊</span>
-          <span>Live Gate Analytics & Rush Velocity</span>
-        </h3>
-        <span style="font-size:11px;color:#38BDF8;font-family:monospace;letter-spacing:0.05em">REALTIME TELEMETRY</span>
-      </div>
-
-      <div class="analytics-grid">
-        <div class="stat-kpi-card">
-          <div class="kpi-label">Scan Velocity</div>
-          <div class="kpi-value">${velocityPerMin} <small style="font-size:12px;color:#94A3B8;font-weight:normal">/ min</small></div>
-        </div>
-        <div class="stat-kpi-card">
-          <div class="kpi-label">Gates with admissions</div>
-          <div class="kpi-value">${Object.keys(gateCounts).length} <small style="font-size:12px;color:#94A3B8;font-weight:normal">recorded</small></div>
-        </div>
-        <div class="stat-kpi-card">
-          <div class="kpi-label">Repeat scans</div>
-          <div class="kpi-value" style="color:${totalBounced ? "#FB7185" : "#34D399"}">${totalBounced} <small style="font-size:12px;color:#94A3B8;font-weight:normal">intercepted</small></div>
-        </div>
-      </div>
-
-      <!-- Velocity Bar Chart -->
-      <div class="velocity-chart-wrap">
-        <div style="font-size:11px;color:#94A3B8;margin-bottom:6px;display:flex;justify-content:space-between">
-          <span>Check-in volume (last 50 min)</span>
-          <span style="color:#38BDF8">Peak: ${peak} scans</span>
-        </div>
-        <div class="chart-bars-row">
-          ${buckets.map((b, i) => `
-            <div class="chart-col">
-              <div class="chart-bar-fill" style="height:${(b / maxBucket) * 100}%" title="${b} scans"></div>
-              <span class="chart-bar-label">${labels[i]}</span>
-            </div>
-          `).join("")}
-        </div>
-      </div>
-
-      <!-- Gate Comparison Split -->
-      <div class="gate-bars-wrap">
-        <div style="font-size:11px;color:#94A3B8;margin-top:4px">Gate Throughput Breakdown</div>
-        ${Object.entries(gateCounts).length ? Object.entries(gateCounts).map(([gate, count]) => `
-          <div class="gate-split-row">
-            <span class="gate-split-name">${esc(gate)}</span>
-            <div class="gate-split-track">
-              <div class="gate-split-bar" style="width:${totalChecked ? (count / totalChecked) * 100 : 0}%"></div>
-            </div>
-            <span class="gate-split-count">${count}</span>
-          </div>
-        `).join("") : `
-          <div style="font-size:12px;color:#64748B;padding:8px 0">Waiting for gate staff to start scanning...</div>
-        `}
-      </div>
-    </div>
-
-    ${(() => {
-      const alerts = detectFraudAlerts(state);
-      return `
-        <div class="audit-alert-card ${alerts.length ? "has-alerts" : ""}">
-          <div class="audit-alert-head">
-            <div style="display:flex;align-items:center;gap:8px">
-              <span>${alerts.length ? "🚨" : "🛡️"}</span>
-              <strong>Multi-Gate Audit &amp; Fraud Alerts</strong>
-            </div>
-            <span class="audit-badge ${alerts.length ? "warn" : "ok"}">${alerts.length ? `${alerts.length} Flagged` : "No patterns flagged"}</span>
-          </div>
-          ${alerts.length ? `
-            <ul class="audit-alert-list">
-              ${alerts.map(a => `
-                <li>
-                  <div class="audit-row-top">
-                    <strong>${esc(a.name)}</strong>
-                    <span class="audit-tag">${a.crossGate ? "Cross-Gate" : "Rapid Repeat"} · ${a.count}x</span>
-                  </div>
-                  <div class="audit-row-sub">${esc(a.gates.join(" → "))} · Last: ${esc(fmtTime(a.lastAt))}</div>
-                </li>
-              `).join("")}
-            </ul>
-          ` : `<p class="audit-empty">No suspicious cross-gate or rapid repeat scans detected.</p>`}
-        </div>
-      `;
-    })()}
-  `;
+function renderAnalytics(state){
+  const slot=view.querySelector("#analyticsSlot");if(!slot)return;
+  const now=Date.now(),scans=[...state.first.values()],gates=new Map(),buckets=[0,0,0,0,0];
+  for(const scan of scans){const g=scan.gate||"Gate 1";gates.set(g,(gates.get(g)||0)+1);const age=now-new Date(scan.scanned_at).getTime();if(age>=0&&age<3000000)buckets[4-Math.floor(age/600000)]++;}
+  const peak=Math.max(...buckets),max=Math.max(peak,1),velocity=(buckets[4]/10).toFixed(1);
+  const names=new Map(state.passes.map(p=>[p.id,p.name]));
+  const recent=state.scans.slice().filter(x=>Number.isFinite(new Date(x.scanned_at).getTime())).sort((a,b)=>new Date(b.scanned_at)-new Date(a.scanned_at)).slice(0,8);
+  const alerts=detectFraudAlerts(state);
+  slot.innerHTML=`<div class="eo-analytics-head"><div><p class="eo-overline">SCAN TELEMETRY</p><h3>Gate activity</h3><p>Recorded admissions, recent activity and repeat-scan patterns.</p></div><span class="eo-context">Last 50 minutes</span></div><div class="eo-analytics-kpis"><div><span>Admissions / min</span><strong>${velocity}</strong><small>Last 10 minutes</small></div><div><span>Gates with admissions</span><strong>${gates.size}</strong><small>Recorded, not online status</small></div><div><span>Repeat scans</span><strong>${state.bounced||0}</strong><small>Not unique attendees</small></div></div><div class="eo-analytics-grid"><div class="eo-chart-card"><div class="eo-chart-title"><h4>Admission volume</h4><span>Peak ${peak}</span></div><div class="eo-chart" role="img" aria-label="Admissions over five ten-minute intervals: ${buckets.join(", ")}">${buckets.map((n,i)=>`<div class="eo-chart-col"><strong>${n}</strong><div class="eo-bar-space"><i style="height:${100*n/max}%"></i></div><span>${["50–40m","40–30m","30–20m","20–10m","0–10m"][i]}</span></div>`).join("")}</div></div><div class="eo-chart-card"><div class="eo-chart-title"><h4>Gate distribution</h4><span>${scans.length} admissions</span></div>${gates.size?[...gates.entries()].sort((a,b)=>b[1]-a[1]).map(([g,n])=>`<div class="eo-gate-row"><div><strong>${esc(g)}</strong><span>${n}</span></div><div class="eo-track"><i style="width:${100*n/scans.length}%"></i></div></div>`).join(""):'<p class="eo-empty">No admissions recorded yet.</p>'}</div></div><div class="eo-activity-grid"><section class="eo-chart-card"><div class="eo-chart-title"><h4>Recent scan activity</h4><span>Latest ${recent.length}</span></div>${recent.length?`<ul class="eo-activity">${recent.map(r=>`<li><span class="eo-scan-icon ${r.is_first?"accepted":"repeat"}">${pmIcon(r.is_first?"check":"clock")}</span><div><strong>${esc(names.get(r.pass_id)||"Unknown attendee")}</strong><small>${esc(r.gate||"Gate 1")} · ${esc(fmtTime(r.scanned_at))}</small></div><span class="${r.is_first?"eo-accepted":"eo-repeated"}">${r.is_first?"Admitted":"Repeat"}</span></li>`).join("")}</ul>`:'<p class="eo-empty">Scan activity appears here after the first recorded check-in.</p>'}</section><section class="eo-chart-card"><div class="eo-chart-title"><h4>Admission audit</h4><span class="${alerts.length?"eo-repeated":"eo-accepted"}">${alerts.length?alerts.length+" flagged":"No patterns flagged"}</span></div><p class="eo-audit-note">Potential cross-gate or rapid repeat patterns. These are signals for review, not proof of fraud.</p>${alerts.length?`<ul class="eo-activity">${alerts.map(r=>`<li><div><strong>${esc(r.name)}</strong><small>${esc(r.gates.join(" → "))} · ${esc(fmtTime(r.lastAt))}</small></div><span class="eo-repeated">${r.crossGate?"Cross-gate":"Rapid repeat"} · ${r.count}×</span></li>`).join("")}</ul>`:'<p class="eo-empty">No suspicious patterns identified in the current records.</p>'}</section></div>`;
 }
 
 // ── checked-in counter & live event statistics ──
-function renderStat(state, bump = false) {
-  const total = state.passes.length, checked = state.first.size;
-  const notIn = Math.max(0, total - checked);
-  const pct = total ? Math.min(100, Math.round((checked / total) * 100)) : 0;
-  const el = view.querySelector("#stat");
+function renderStat(state,bump=false){
   updateOrbitMetrics(state);
-  if (!el) return;
-
-  // Breakdown counts by tier
-  let vipCount = 0, backstageCount = 0, volunteerCount = 0, standardCount = 0;
-  for (const p of state.passes) {
-    const tr = getTier(p);
-    if (tr.id === "vip") vipCount++;
-    else if (tr.id === "backstage") backstageCount++;
-    else if (tr.id === "volunteer") volunteerCount++;
-    else standardCount++;
-  }
-
-  el.innerHTML = `
-    <!-- Top Header: Icon + Title + Admitted Pill -->
-    <div class="stat-top-header">
-      <div class="stat-top-title-wrap">
-        <div class="stat-icon-disc">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="20 6 9 17 4 12"></polyline>
-          </svg>
-        </div>
-        <div>
-          <h3 class="stat-main-headline">Live Gate Check-in</h3>
-          <p class="stat-main-subtext">Realtime admission telemetry</p>
-        </div>
-      </div>
-      <div class="stat-admitted-pct-pill">${pct}% Admitted</div>
-    </div>
-
-    <!-- Big Numbers Display (5 / 101) -->
-    <div class="stat-score-row">
-      <div class="stat-big-numbers" id="snum">
-        ${checked} <span class="total-denom">/ ${total}</span>
-      </div>
-      <span style="font-size:12px;color:#94A3B8;font-weight:600">Attendees inside</span>
-    </div>
-
-    <!-- Horizontal Progress Bar -->
-    <div class="stat-progressbar-container">
-      <div class="stat-progressbar-fill" style="width:${pct}%"></div>
-    </div>
-
-    <!-- 4 Clean Metric Tiles Row (Total, Checked In, Not In, Bounced) -->
-    <div class="stat-kpi-quad">
-      <div class="kpi-tile kpi-tile-total">
-        <div class="kpi-tile-val">${total}</div>
-        <div class="kpi-tile-label">Total</div>
-      </div>
-      <div class="kpi-tile kpi-tile-in">
-        <div class="kpi-tile-val">${checked}</div>
-        <div class="kpi-tile-label">Checked In</div>
-      </div>
-      <div class="kpi-tile kpi-tile-out">
-        <div class="kpi-tile-val">${notIn}</div>
-        <div class="kpi-tile-label">Not In</div>
-      </div>
-      <div class="kpi-tile kpi-tile-bounced">
-        <div class="kpi-tile-val">${state.bounced}</div>
-        <div class="kpi-tile-label">Bounced</div>
-      </div>
-    </div>
-
-    <!-- Tier Badges Row -->
-    <div class="stat-tier-badges-row">
-      <span style="font-size:11px;color:#64748B;font-weight:700;margin-right:2px">TIERS:</span>
-      <span class="tier-badge-pill vip">⭐ VIP: ${vipCount}</span>
-      <span class="tier-badge-pill backstage">⚡ BACKSTAGE: ${backstageCount}</span>
-      <span class="tier-badge-pill volunteer">🤝 VOLUNTEER: ${volunteerCount}</span>
-      <span class="tier-badge-pill standard">🎟️ STANDARD: ${standardCount}</span>
-    </div>
-
-    <!-- Intercepted Repeat Scans Alert -->
-    ${state.bounced ? `
-      <div class="stat-bounced-alert">
-        <span>⚠️</span>
-        <span><b>${state.bounced}</b> repeat scan${state.bounced === 1 ? "" : "s"} intercepted & bounced at the gate</span>
-      </div>
-    ` : ""}
-  `;
-
-  el.setAttribute("aria-label", `Checked in ${checked} of ${total}`);
-  if (bump && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const n = el.querySelector("#snum");
-    n?.animate?.([{ transform: "scale(1.06)", color: "#38BDF8" }, { transform: "scale(1)" }], { duration: 450, easing: "cubic-bezier(.16,1,.3,1)" });
-  }
+  const el=view.querySelector("#stat");if(!el)return;
+  const total=state.passes.length,checked=state.passes.filter(p=>state.first.has(p.id)).length,pending=total-checked,pct=total?Math.round(checked/total*100):0;
+  const categories=new Map();
+  for(const p of state.passes){const tier=getTier(p),key=tier.id||"standard";const row=categories.get(key)||{label:tier.shortLabel||"Standard",total:0,checked:0};row.total++;if(state.first.has(p.id))row.checked++;categories.set(key,row);}
+  el.innerHTML=`<div class="eo-attendance"><div class="eo-attendance-primary"><p class="eo-overline">ADMISSION PROGRESS</p><h3>Check-in performance</h3><div class="eo-ring" role="img" aria-label="${pct}% checked in" style="--eo-pct:${pct}%"><div><strong id="snum">${pct}%</strong><small>admitted</small></div></div><p><strong>${checked.toLocaleString()}</strong> of ${total.toLocaleString()} passes checked in</p><div class="eo-ring-legend"><span><i></i> Admitted · ${checked}</span><span><i></i> Pending · ${pending}</span></div></div><div class="eo-tier-breakdown"><p class="eo-overline">CATEGORY BREAKDOWN</p><h3>Attendance by pass type</h3>${categories.size?[...categories.entries()].map(([key,row])=>`<div class="eo-tier-row"><div><span class="eo-tier-dot eo-tier-${esc(key)}"></span><strong>${esc(row.label)}</strong><span>${row.checked} / ${row.total}</span></div><div class="eo-track"><i class="eo-tier-${esc(key)}" style="width:${row.total?100*row.checked/row.total:0}%"></i></div></div>`).join(""):'<p class="eo-empty">Issue passes to see the category breakdown.</p>'}<div class="eo-repeat"><span>${pmIcon("shield")} Repeat scans recorded</span><strong>${state.bounced||0}</strong></div></div></div>`;
+  el.setAttribute("aria-label","Checked in "+checked+" of "+total);
+  if(bump&&!matchMedia("(prefers-reduced-motion: reduce)").matches)el.querySelector("#snum")?.animate?.([{opacity:.65},{opacity:1}],{duration:350});
 }
 
 // ── gate code & links ──
@@ -2023,7 +1847,8 @@ function startLive(state) {
   const refresh=()=>{
     if(!current())return;
     updateOrbitMetrics(state);
-    try {renderStat(state,true);renderAnalytics(state);} catch(error){console.error("EntryGo live panel update failed",error);}
+    try {renderStat(state,true);} catch(error){console.error("EntryGo live statistics failed",error);}
+    try {renderAnalytics(state);} catch(error){console.error("EntryGo live analytics failed",error);}
     if(view.dataset.screen==="passes"){
       pmSync(state);
       const statusButtons=view.querySelectorAll("#statusPills [data-status]");
