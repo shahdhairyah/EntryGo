@@ -102,3 +102,6 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 
 ## Account Centre V2
 - Redesigned profile cover, identity card, section navigation, saved-profile completeness meter, unsaved-change indicator, responsive form and account panels. Existing auth persistence and activity queries retained. Completion is based on four optional saved fields, not security verification. Source checks only; browser and production auth testing outstanding.
+
+## Compact organiser profile
+Removed decorative cover, reduced avatar and header size, tightened form and account panels while retaining existing profile controls and responsive layout. Source syntax checked; live browser verification outstanding.
