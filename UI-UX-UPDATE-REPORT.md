@@ -62,3 +62,8 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 - Print preview now explicitly groups selected passes into four per A4 portrait sheet (2 × 2), with 10 mm page margins and 4 mm gutters. Final partial sheet contains only remaining passes.
 - Premium ink-friendly white badge, event accent, attendee name/tier, event details, masked pass reference, cut boundaries, and 37 mm black-on-white QR with four-module quiet zone. Full contact details are omitted from printed badges for privacy. Browser Print / Save as PDF is available from the preview.
 - Fixed checked-in/pending filter mismatch in printable selection. No QR payload or database changes. Physical printing and browser-specific page layout still need verification.
+
+## Signature ticket print refinement
+- New three-zone badge: dark event masthead with orbit motif, attendee-focused typography and tier-specific colour strip, perforation-style QR admission stub, masked reference and single-entry footer.
+- Four passes per A4 portrait sheet retained; physical dimensions unchanged (93 × 136 mm). QR increased to 38 mm with black foreground, white background and four-module quiet zone. Existing QR payload, current status and filtering are preserved.
+- Print preview offers optional ink-saver mode; no external images/fonts. Fixed-size fields adapt text sizes, with very long content subject to clipping. No attendee contact printed. Browser print and physical scans remain to be tested.

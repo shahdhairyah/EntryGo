@@ -1981,7 +1981,13 @@ function printBadges(state, list) {
   const title = String(ev.name || "Event");
   const date = ev.starts_at && Number.isFinite(new Date(ev.starts_at).getTime()) ? fmtWhen(ev.starts_at) : "Date to be announced";
   const pageCount = Math.ceil(list.length / 4);
-  const tierColors = {vip:"#765115",standard:"#345b45",volunteer:"#255783",backstage:"#5c4385",custom:"#5c4385"};
+  const palettes = {
+    vip: ["#765115","#ead19a","VIP"],
+    standard: ["#345b45","#c9e8c3","STANDARD"],
+    volunteer: ["#255783","#c5ddf4","VOLUNTEER"],
+    backstage: ["#5c4385","#ded0f5","BACKSTAGE"],
+    custom: ["#5c4385","#ded0f5","ACCESS"]
+  };
   const card = (p, index) => {
     const tier = getTier(p);
     const name = String(p.name || "Unnamed attendee");
@@ -1990,14 +1996,24 @@ function printBadges(state, list) {
     const ref = token ? token.slice(0,6) + "…" + token.slice(-4) : "Unavailable";
     const qr = token ? qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"Entry QR for " + name}) : "";
     const nameSize = name.length > 72 ? "longest" : name.length > 36 ? "long" : "";
+    const [tierColor,tierTint,tierMark] = palettes[tier.id] || palettes.custom;
     const eventSize = title.length > 75 ? "longest" : title.length > 42 ? "long" : "";
-    return `<article class="print-badge" style="--event-accent:${accent};--tier-color:${tierColors[tier.id] || tierColors.custom}">
-      <header class="badge-top"><span class="print-brand">EntryGo<span>.</span></span><span class="serial">PASS ${String(index+1).padStart(4,"0")}</span></header>
-      <div class="badge-event"><p class="eyebrow">EVENT ACCESS / SINGLE ENTRY</p><h2 class="${eventSize}">${esc(title)}</h2><p class="event-host">${esc(ev.club || "Official event admission")}</p></div>
-      <div class="badge-holder"><span class="tier-label">${esc(tier.label || tier.shortLabel || "STANDARD PASS")}</span><p class="eyebrow">ATTENDEE</p><h3 class="${nameSize}">${esc(name)}</h3></div>
-      <dl class="badge-details"><div><dt>DATE &amp; TIME</dt><dd>${esc(date)}</dd></div><div><dt>VENUE</dt><dd>${esc(ev.venue || "Ask your organiser")}</dd></div></dl>
-      <div class="badge-scan"><div class="badge-qr">${qr || '<span class="no-qr">QR unavailable</span>'}</div><div class="scan-copy"><strong>${used?"Already checked in":"Scan at entrance"}</strong><span>${used?"Admission recorded at print time.":"Present this QR to gate staff."}</span><span>Single-entry verification.</span></div></div>
-      <footer class="badge-bottom"><div><b>PASS REF</b><span>${esc(ref)}</span></div><span class="badge-tagline">${esc(tagline || "Great events. Seamless entry.")}</span></footer>
+    return `<article class="print-badge" style="--event-accent:${accent};--tier-color:${tierColor};--tier-tint:${tierTint}">
+      <header class="badge-mast">
+        <div class="mast-art" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="badge-top"><span class="print-brand">EntryGo<span>.</span></span><span class="serial">NO. ${String(index+1).padStart(4,"0")}</span></div>
+        <div class="badge-event"><p class="eyebrow">EVENT / ADMISSION PASS</p><h2 class="${eventSize}">${esc(title)}</h2><p class="event-host">${esc(ev.club || "Official event admission")}</p></div>
+      </header>
+      <div class="badge-body">
+        <div class="tier-line"><span class="tier-label"><span aria-hidden="true">◆</span> ${esc(tier.label || tier.shortLabel || "STANDARD PASS")}</span><span class="tier-mark" aria-hidden="true">${tierMark}</span></div>
+        <div class="badge-holder"><p class="eyebrow">ATTENDEE NAME</p><h3 class="${nameSize}">${esc(name)}</h3></div>
+        <dl class="badge-details"><div><dt>DATE &amp; TIME</dt><dd>${esc(date)}</dd></div><div><dt>VENUE</dt><dd>${esc(ev.venue || "Ask your organiser")}</dd></div></dl>
+      </div>
+      <section class="badge-stub" aria-label="Admission QR">
+        <div class="stub-perf" aria-hidden="true"></div>
+        <div class="badge-scan"><div class="badge-qr">${qr || '<span class="no-qr">QR unavailable</span>'}</div><div class="scan-copy"><p class="eyebrow">01 / ACCESS CONTROL</p><strong>${!token?"QR unavailable":used?"Already checked in":"Scan to enter."}</strong><span>${!token?"Contact the organiser for a valid pass.":used?"Admission recorded at print time.":"Present this QR at the entrance."}</span><span class="ref-label">PASS REF</span><span class="ref-value">${esc(ref)}</span></div></div>
+        <footer class="badge-bottom"><span class="badge-security">SINGLE ENTRY</span><span class="badge-tagline">${esc(tagline || "Great events. Seamless entry.")}</span></footer>
+      </section>
     </article>`;
   };
   const win = window.open("", "_blank", "width=1000,height=850");
@@ -2021,20 +2037,21 @@ body{margin:0}
 .toolbar strong{display:block;font-size:18px;letter-spacing:-.03em}.toolbar p{margin:4px 0 0;color:#aab9c8;font-size:12px}.toolbar-actions{display:flex;gap:8px;flex-wrap:wrap}.toolbar button{cursor:pointer;border-radius:8px;min-height:42px;padding:10px 16px;font:700 13px system-ui;background:#192936;border:1px solid #405365;color:#f4f7fb}.toolbar .print-action{background:#b8f579;color:#142219;border-color:#b8f579}
 .preview{padding:18px;overflow-x:auto}
 .badge-sheet{width:190mm;height:276mm;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;margin:0 auto 18px;background:#fff;outline:1px solid #405365;box-shadow:0 16px 48px #0005}
-.print-badge{height:136mm;min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:2mm;padding:4mm;border:0.3mm dashed #94a3b8;border-top:1.6mm solid var(--event-accent);background:#fff;color:#101925;break-inside:avoid;page-break-inside:avoid}
-.badge-top{display:flex;align-items:center;justify-content:space-between;gap:2mm;padding-bottom:2mm;border-bottom:.25mm solid #d7dfe4}
-.print-brand{font-size:17pt;font-weight:850;letter-spacing:-.075em;line-height:1}.print-brand span{color:var(--event-accent)}.serial{font:700 7pt ui-monospace,monospace;color:#475569;letter-spacing:.05em}
-.eyebrow{font-size:7pt;font-weight:750;letter-spacing:.09em;color:#526174;margin:0 0 1mm;text-transform:uppercase}
-.badge-event{padding:2.5mm 0 1mm;min-height:22mm}
-.badge-event h2{font-size:16pt;line-height:1.07;letter-spacing:-.04em;margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.badge-event h2.long{font-size:13pt}.badge-event h2.longest{font-size:11pt}
-.event-host{font-size:8pt;color:#475569;margin:1mm 0 0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
-.badge-holder{border-top:.25mm solid #d7dfe4;padding-top:2mm;min-height:25mm}
-.tier-label{display:inline-block;font-size:7.5pt;font-weight:800;letter-spacing:.04em;color:var(--tier-color);border:.3mm solid currentColor;border-radius:1.4mm;padding:1mm 2mm;margin-bottom:1.5mm;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.badge-holder h3{font-size:21pt;line-height:1.05;letter-spacing:-.045em;margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.badge-holder h3.long{font-size:15pt}.badge-holder h3.longest{font-size:12pt}
-.badge-details{display:grid;grid-template-columns:1fr 1fr;gap:2mm;margin:0;padding:2mm 0;border-top:.25mm solid #d7dfe4;border-bottom:.25mm solid #d7dfe4;min-height:15mm}
-.badge-details div{min-width:0}.badge-details dt{font-size:6.5pt;font-weight:800;letter-spacing:.06em;color:#526174}.badge-details dd{font-size:8pt;line-height:1.2;font-weight:650;margin:1mm 0 0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.badge-scan{display:grid;grid-template-columns:37mm minmax(0,1fr);gap:3mm;align-items:center;margin-top:auto;min-height:37mm}.badge-qr{width:37mm;height:37mm;background:#fff;display:grid;place-items:center;flex-shrink:0}.badge-qr svg{display:block;width:100%;height:100%}.no-qr{font-size:9pt;text-align:center;color:#a33}.scan-copy{display:grid;gap:1.5mm;overflow-wrap:anywhere}.scan-copy strong{font-size:10pt;line-height:1.2}.scan-copy span{font-size:7.5pt;line-height:1.35;color:#475569}
-.badge-bottom{display:flex;align-items:center;justify-content:space-between;gap:2mm;border-top:.25mm dashed #94a3b8;padding-top:1.5mm;font-size:7pt;color:#526174;min-height:7mm}.badge-bottom>div{display:grid;gap:.3mm;flex:none}.badge-bottom b{font-size:6pt;letter-spacing:.05em}.badge-bottom>div span{font-family:ui-monospace,monospace}.badge-tagline{text-align:right;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.print-badge{height:136mm;min-width:0;overflow:hidden;display:grid;grid-template-rows:36mm 47mm minmax(0,1fr);border:.3mm solid #8999a3;border-radius:2mm;background:white;color:#101925;break-inside:avoid;page-break-inside:avoid}
+.badge-mast{position:relative;isolation:isolate;overflow:hidden;background:#14231e;color:#fff;border-top:1.8mm solid var(--event-accent);padding:3mm 4mm 2mm;display:grid;grid-template-rows:auto minmax(0,1fr);gap:2mm}
+.mast-art{position:absolute;z-index:-1;right:-13mm;top:-19mm;width:57mm;height:57mm;border:.45mm solid #9bc5a240;border-radius:50%;display:grid;place-items:center;transform:rotate(-15deg)}.mast-art i{position:absolute;inset:5mm;border:.4mm solid #9bc5a240;border-radius:50%}.mast-art i:nth-child(2){inset:10mm}.mast-art i:nth-child(3){inset:15mm}
+.badge-top{display:flex;align-items:center;justify-content:space-between;gap:2mm}
+.print-brand{font-size:17pt;font-weight:850;letter-spacing:-.07em;line-height:1}.print-brand span{color:#c6eaa8}.serial{font:700 7pt ui-monospace,monospace;color:#d4e4db;letter-spacing:.06em}
+.eyebrow{font-size:7pt;font-weight:750;letter-spacing:.09em;color:#526174;margin:0 0 1mm;text-transform:uppercase}.badge-mast .eyebrow{color:#c6eaa8}
+.badge-event{min-width:0;overflow:hidden}.badge-event h2{font-size:17pt;line-height:1.02;letter-spacing:-.045em;margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.badge-event h2.long{font-size:13pt}.badge-event h2.longest{font-size:10.5pt}.event-host{font-size:7.5pt;color:#d4e4db;margin:1mm 0 0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.badge-body{padding:3mm 4mm 2.5mm;display:grid;grid-template-rows:7mm minmax(0,1fr) 14mm;gap:2mm;min-height:0}.tier-line{display:flex;align-items:center;justify-content:space-between;gap:2mm;min-width:0}.tier-label{background:var(--tier-tint);color:var(--tier-color);border:.25mm solid var(--tier-color);font-weight:850;font-size:8pt;letter-spacing:.035em;padding:1mm 2mm;border-radius:1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:68mm}.tier-mark{font:800 7pt ui-monospace,monospace;color:var(--tier-color);letter-spacing:.05em}
+.badge-holder{min-height:0;overflow:hidden;align-self:center}.badge-holder h3{font-size:23pt;line-height:1.02;letter-spacing:-.05em;margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.badge-holder h3.long{font-size:16pt}.badge-holder h3.longest{font-size:12pt;-webkit-line-clamp:3}
+.badge-details{display:grid;grid-template-columns:1fr 1fr;gap:2mm;margin:0;padding-top:2mm;border-top:.25mm solid #d7dfe4;min-height:0}.badge-details div{min-width:0}.badge-details dt{font-size:6.5pt;font-weight:800;letter-spacing:.06em;color:#526174}.badge-details dd{font-size:8pt;line-height:1.2;font-weight:650;margin:1mm 0 0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.badge-stub{position:relative;min-height:0;background:#f5f8f6;padding:2.5mm 4mm 2mm;display:grid;grid-template-rows:minmax(0,1fr) 6mm;gap:1mm}.stub-perf{position:absolute;top:0;left:0;right:0;border-top:.4mm dashed #8999a3}.stub-perf:before,.stub-perf:after{content:"";position:absolute;top:-2.5mm;width:4.6mm;height:4.6mm;border:.25mm solid #8999a3;background:white;border-radius:50%}.stub-perf:before{left:-2.6mm}.stub-perf:after{right:-2.6mm}
+.badge-scan{display:grid;grid-template-columns:38mm minmax(0,1fr);gap:3mm;align-items:center;min-height:0}.badge-qr{width:38mm;height:38mm;background:#fff;display:grid;place-items:center;flex-shrink:0;border:.25mm solid #c8d1d0}.badge-qr svg{display:block;width:100%;height:100%}.no-qr{font-size:9pt;text-align:center;color:#a33}
+.scan-copy{display:grid;gap:1.3mm;overflow-wrap:anywhere;min-width:0}.scan-copy .eyebrow{font-size:6pt;margin:0;color:#526174}.scan-copy strong{font-size:14pt;letter-spacing:-.045em;line-height:1.06}.scan-copy span{font-size:7.5pt;line-height:1.25;color:#475569}.scan-copy .ref-label{font-size:6pt;font-weight:800;letter-spacing:.08em;margin-top:1mm}.scan-copy .ref-value{font:650 7pt ui-monospace,monospace;color:#101925}
+.badge-bottom{display:flex;align-items:center;justify-content:space-between;gap:2mm;border-top:.25mm solid #c8d1d0;padding-top:1mm;font-size:6.5pt;color:#526174;min-height:0}.badge-security{font-size:6.5pt;font-weight:800;letter-spacing:.06em;white-space:nowrap;color:var(--tier-color)}.badge-tagline{text-align:right;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body.ink-save .badge-mast{background:white;color:#101925;border-bottom:.3mm solid #8999a3}.ink-save .mast-art{display:none}.ink-save .badge-mast .eyebrow,.ink-save .print-brand span{color:var(--tier-color)}.ink-save .serial,.ink-save .event-host{color:#475569}.ink-save .badge-stub,.ink-save .tier-label{background:white}.ink-save .tier-label{color:var(--tier-color)}
 @page{size:A4 portrait;margin:10mm}
 @media print{
  :root,body{background:#fff!important;margin:0!important;padding:0!important}
@@ -2045,7 +2062,7 @@ body{margin:0}
 }
 @media(max-width:760px){.toolbar{padding:12px}.preview{padding:10px}}
 </style></head>
-<body><header class="toolbar"><div><strong>Print badges · ${esc(title)}</strong><p>${list.length} passes · ${pageCount} A4 sheet${pageCount===1?"":"s"} · 4 passes per sheet (2 × 2) · Scale 100%, headers/footers off</p></div><div class="toolbar-actions"><button type="button" onclick="window.close()">Close</button><button class="print-action" type="button" onclick="window.print()">Print / Save as PDF</button></div></header><main class="preview">${sheets.join("")}</main></body></html>`);
+<body><header class="toolbar"><div><strong>Print badges · ${esc(title)}</strong><p>${list.length} passes · ${pageCount} A4 sheet${pageCount===1?"":"s"} · 4 passes per sheet (2 × 2) · Scale 100% · Headers/footers off · Background graphics on for colour mode</p></div><div class="toolbar-actions"><button id="inkToggle" type="button" aria-pressed="false" onclick="const on=document.body.classList.toggle(\'ink-save\');this.setAttribute(\'aria-pressed\',String(on));this.textContent=on?\'Colour mode\':\'Ink saver\'">Ink saver</button><button type="button" onclick="window.close()">Close</button><button class="print-action" type="button" onclick="window.print()">Print / Save as PDF</button></div></header><main class="preview">${sheets.join("")}</main></body></html>`);
     win.document.close();
   } catch (error) {
     win.close();
