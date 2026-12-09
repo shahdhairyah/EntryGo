@@ -196,6 +196,7 @@ function route() {
   if (route.last !== undefined && route.last !== h) window.scrollTo(0, 0);
   route.last = h;
   if (!session) return signInView();
+  document.body.classList.remove("eg-public");
   const emailStr = session?.user?.email || "organiser";
   const userInit = (emailStr[0] || "O").toUpperCase();
   const isDemo = localBackend.isDemoSession();
@@ -254,26 +255,79 @@ function fail(e) {
 // ─────────────────────────────────────────────── sign in
 
 function signInView(errMsg = "") {
-  roleEl.textContent = "Organiser Portal";
+  document.body.classList.add("eg-public");
+  roleEl.innerHTML = '<button type="button" class="eg-nav-cta" id="egNavLogin">Sign in <span aria-hidden="true">↗</span></button>';
   document.title = "EntryGo · Free QR passes for your club event";
   view.innerHTML = `
-    <div class="eg-landing">
-      <section class="eg-hero"><div class="eg-hero-copy"><p class="eg-kicker"><span class="eg-signal"></span> THE EVENT ACCESS PLATFORM</p><h1>Every event.<br><em>One seamless entry.</em></h1><p class="eg-lead">Create individual QR passes from your registration sheet. Turn any supported smartphone into a gate scanner and manage admissions from one workspace.</p><div class="eg-actions"><button class="eg-primary" id="egGetStarted" type="button">Get started ↗</button><a class="eg-secondary" href="gate/">Open gate scanner →</a></div><div class="eg-trust"><span>192-bit pass tokens</span><span>Browser-based</span><span>Single-entry verification</span></div></div>
-      <div class="eg-showcase" aria-label="Illustration of EntryGo admission workflow"><div class="eg-show-meta"><span>ENTRYGO / ACCESS</span><span>PRODUCT PREVIEW</span></div><div class="eg-demo-ticket"><p>EVENT ACCESS / 01</p><strong>THE<br>MAIN EVENT.</strong><small>ILLUSTRATIVE PASS</small></div><div class="eg-demo-verdict"><span aria-hidden="true">✓</span><div><strong>Entry accepted</strong><small>Example scanner response</small></div></div><div class="eg-show-meta"><span>ISSUE → SCAN → ADMIT</span><span>01 / 03</span></div></div></section>
-      <section class="eg-access"><div><p class="eg-kicker">ORGANISER WORKSPACE</p><h2>From guest list<br>to the front gate.</h2><p class="eg-lead">Upload a CSV, issue passes and share them through your own messaging channels.</p><ol class="eg-steps"><li><b>01</b><div><strong>Create your event</strong><span>Set the venue and schedule.</span></div></li><li><b>02</b><div><strong>Issue individual passes</strong><span>Import registrations and share links.</span></div></li><li><b>03</b><div><strong>Verify at the gate</strong><span>Check admissions and repeat scans.</span></div></li></ol></div>
-      <div class="hero-auth-console eg-auth" id="egAuth" tabindex="-1"><p class="eg-kicker">GET STARTED</p><h2>Organiser sign in</h2><p class="eg-muted">Access your events and admission tools.</p><p class="err" id="sErr" role="alert" ${errMsg ? "" : "hidden"}>${esc(errMsg)}</p>
-      ${(!sb || cfg.googleSignIn !== false) ? `<button class="google-auth-btn" type="button" id="google"><span class="gdisc">${sb ? I.google : I.arrow}</span><span>${sb ? "Continue with Google" : "Open local demo"}</span></button>` : ""}
-      ${sb && cfg.emailSignIn ? `<form id="signin" class="stack" novalidate><label for="email">Email address</label><input class="input" type="email" id="email" placeholder="you@example.com" autocomplete="email" required><button class="btn" type="submit" id="sendBtn"><span class="label">Send sign-in link</span></button></form>` : ""}
-      ${sb && cfg.googleSignIn === false && !cfg.emailSignIn ? '<p class="err">Sign-in methods are disabled. Contact your administrator.</p>' : ""}
-      <p class="eg-muted">${sb ? "Staff can join without an organiser account." : "Demo data stays in this browser. Do not use it for real admission."}</p><a class="eg-secondary" href="gate/">I’m gate staff →</a></div></section>
-      <section><p class="eg-kicker">BUILT FOR THE ENTIRE EVENT</p><h2>One platform. Three experiences.</h2><div class="eg-features"><article><span>01 / ORGANISE</span><h3>Event control</h3><p>Registration import, pass generation and admission tracking.</p></article><article><span>02 / VERIFY</span><h3>Gate operations</h3><p>Camera scanning, photo decoding and attendee search.</p></article><article><span>03 / ATTEND</span><h3>Digital passes</h3><p>A mobile ticket with event details and a QR for gate verification.</p></article></div></section>
-      <section class="eg-faq"><h2>Common questions</h2><details><summary>Does gate staff need an account?</summary><p>No. Staff use the organiser-provided gate code.</p></details><details><summary>Can I share a screenshot?</summary><p>A screenshot can be presented, but a production pass is accepted only once. Keep your link private.</p></details><details><summary>What happens without connectivity?</summary><p>Previously loaded passes may be visible from cache. Production admissions require server verification.</p></details></section>
+    <div class="studio-landing">
+      <section class="studio-hero">
+        <div class="studio-hero-content">
+          <div class="studio-eyebrow"><span class="studio-live-mark"></span> THE FUTURE OF EVENT ACCESS</div>
+          <h1>Good events<br>start at the<br><em>front door.</em></h1>
+          <p>Turn your guest list into individual QR passes. Give every gate a smarter way to check in, and every guest a better arrival.</p>
+          <div class="studio-hero-actions"><button id="egGetStarted" class="studio-button studio-primary" type="button">Create your event <span aria-hidden="true">↗</span></button><a class="studio-button studio-outline" href="gate/">Open gate scanner <span aria-hidden="true">→</span></a></div>
+          <div class="studio-trust"><span>✓ Browser-based</span><span>✓ Open source</span><span>✓ No staff account</span></div>
+        </div>
+        <div class="studio-hero-visual" aria-label="Illustrative product preview">
+          <div class="studio-visual-top"><span>ENTRYGO® / EXPERIENCE</span><span>01 — 03</span></div>
+          <div class="studio-event-photo" role="img" aria-label="Event crowd"></div>
+          <div class="studio-orbit" aria-hidden="true"></div>
+          <div class="studio-ticket-mock"><span>ENTRYGO / ACCESS</span><strong>THE<br>MAIN<br>EVENT.</strong><div class="studio-ticket-cut"></div><small>ADMIT ONE · SAMPLE PASS</small><div class="studio-barcode" aria-hidden="true"></div></div>
+          <div class="studio-scan-mock"><div class="studio-mock-check">✓</div><div><b>Entry accepted</b><small>Illustrative scanner result</small></div></div>
+          <div class="studio-visual-bottom">DESIGNED FOR THE MOMENT THAT MATTERS.</div>
+        </div>
+      </section>
+      <div class="studio-usecases"><span>MADE FOR REAL EVENTS</span><strong>College fests</strong><strong>Hackathons</strong><strong>Conferences</strong><strong>Live shows</strong></div>
+      <section class="studio-product" id="studioProduct">
+        <div class="studio-section-heading"><div><p class="studio-eyebrow">01 / THE PLATFORM</p><h2>Everything you need.<br>Nothing in your way.</h2></div><p>Three connected experiences. One simple event workflow, from registration to admission.</p></div>
+        <div class="studio-tour">
+          <div class="studio-tour-controls" aria-label="Product walkthrough">
+            <button class="studio-tour-button" type="button" data-tour="0" aria-pressed="true"><span>01</span><div><b>Organise</b><small>Build your guest list</small></div><span aria-hidden="true">↗</span></button>
+            <button class="studio-tour-button" type="button" data-tour="1" aria-pressed="false"><span>02</span><div><b>Issue</b><small>Share digital passes</small></div><span aria-hidden="true">↗</span></button>
+            <button class="studio-tour-button" type="button" data-tour="2" aria-pressed="false"><span>03</span><div><b>Admit</b><small>Verify at any gate</small></div><span aria-hidden="true">↗</span></button>
+          </div>
+          <div class="studio-tour-display" id="studioTourDisplay" aria-live="polite"></div>
+        </div>
+      </section>
+      <section class="studio-bento">
+        <article class="studio-bento-wide"><p class="studio-eyebrow">02 / BUILT FOR THE FLOOR</p><h2>Speed at the gate.<br>Clarity at the desk.</h2><p>Camera scanning, photo decoding and name lookup give your team several ways to verify an attendee.</p><a class="studio-text-link" href="gate/">Explore the gate scanner →</a><div class="studio-bento-art" aria-hidden="true"><div></div><div></div><div></div><div></div><span></span></div></article>
+        <article><div class="studio-feature-icon" aria-hidden="true">01</div><h3>Single-entry verification.</h3><p>Each production pass is checked against the event. Repeat admissions are flagged across connected gates.</p></article>
+        <article><div class="studio-feature-icon" aria-hidden="true">CSV</div><h3>Your list. Your workflow.</h3><p>Import registrations, create individual passes and distribute them using your existing messaging tools.</p></article>
+      </section>
+      <section class="studio-access">
+        <div><p class="studio-eyebrow">03 / GET STARTED</p><h2>Make your next<br>event flow.</h2><p>Bring your registrations, set up your gates, and get ready for the first arrival.</p><a class="studio-text-link" href="gate/">Already have a gate code? →</a></div>
+        <div class="hero-auth-console studio-auth" id="egAuth" tabindex="-1"><p class="studio-eyebrow">ORGANISER WORKSPACE</p><h3>Sign in to EntryGo</h3><p class="studio-muted">Create events and manage digital passes.</p><p class="err" id="sErr" role="alert" ${errMsg ? "" : "hidden"}>${esc(errMsg)}</p>
+        ${(!sb || cfg.googleSignIn !== false) ? `<button class="google-auth-btn" type="button" id="google"><span class="gdisc">${sb ? I.google : I.arrow}</span><span>${sb ? "Continue with Google" : "Open local demo"}</span></button>` : ""}
+        ${sb && cfg.emailSignIn ? `<form id="signin" class="stack" novalidate><label for="email">Email address</label><input class="input" type="email" id="email" placeholder="you@example.com" autocomplete="email" required><button class="btn" type="submit" id="sendBtn"><span class="label">Send sign-in link</span></button></form>` : ""}
+        ${sb && cfg.googleSignIn === false && !cfg.emailSignIn ? '<p class="err">Sign-in methods are disabled. Contact your administrator.</p>' : ""}
+        <p class="studio-muted">${sb ? "Gate staff can join without an organiser account." : "Local demo only. Do not use demo data for real admission."}</p></div>
+      </section>
+      <section class="studio-faq"><div><p class="studio-eyebrow">04 / GOOD TO KNOW</p><h2>A few answers.</h2><p>Need more help? <a href="mailto:entrygo@shahdhairyah.in">Contact us.</a></p></div><div>
+        <details><summary>Do guests need to install an app?</summary><p>No. Guests open their individual pass link in a browser and show the QR at the gate.</p></details>
+        <details><summary>Does gate staff need an account?</summary><p>No. Staff enter the organiser-provided gate code and choose their gate position.</p></details>
+        <details><summary>Can someone reuse a screenshot?</summary><p>A production pass can be admitted only once. Keep your private pass link safe.</p></details>
+        <details><summary>Does the scanner work offline?</summary><p>Production admissions need a server connection. A previously cached attendee pass may still be displayed, but the gate must verify it online.</p></details></div></section>
     </div>`;
-  view.querySelector("#egGetStarted").addEventListener("click", () => {
+  const goAuth = () => {
     const target = view.querySelector("#egAuth");
     target.focus({ preventScroll: true });
     target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-  });
+  };
+  view.querySelector("#egGetStarted").addEventListener("click", goAuth);
+  roleEl.querySelector("#egNavLogin").addEventListener("click", goAuth);
+  const previews = [
+    '<div class="studio-preview-header"><span>EVENT WORKSPACE</span><span>ILLUSTRATION</span></div><h3>Guests, in one place.</h3><div class="studio-preview-table"><div><b>Registration sheet</b><span>CSV</span></div><div><span>Guest name</span><span>Pass tier</span></div><div><span>Sample attendee A</span><span>Standard</span></div><div><span>Sample attendee B</span><span>VIP</span></div></div><div class="studio-preview-note">Import → Generate → Share</div>',
+    '<div class="studio-preview-header"><span>DIGITAL PASS</span><span>ILLUSTRATION</span></div><h3>One guest. One pass.</h3><div class="studio-preview-pass"><b>THE MAIN EVENT.</b><span>Sample attendee</span><div class="studio-fake-code" aria-hidden="true">✳</div><small>Illustration only · not a scannable QR</small></div><div class="studio-preview-note">Copy links or share using your own apps.</div>',
+    '<div class="studio-preview-header"><span>GATE WORKSPACE</span><span>ILLUSTRATION</span></div><h3>A clear decision.</h3><div class="studio-preview-result"><b>✓ Entry accepted</b><span>Sample first admission</span></div><div class="studio-preview-result studio-preview-duplicate"><b>× Already scanned</b><span>Sample repeat admission</span></div><div class="studio-preview-note">Production verdicts come from server verification.</div>'
+  ];
+  const panel = view.querySelector("#studioTourDisplay");
+  const controls = [...view.querySelectorAll("[data-tour]")];
+  function showPreview(index) {
+    controls.forEach((el, i) => el.setAttribute("aria-pressed", String(i === index)));
+    panel.innerHTML = previews[index];
+  }
+  controls.forEach((el, i) => el.addEventListener("click", () => showPreview(i)));
+  showPreview(0);
   const redirectTarget = location.hostname === "localhost" || location.hostname === "127.0.0.1"
     ? location.origin + location.pathname
     : "https://entrygo.live/";
@@ -385,7 +439,7 @@ async function listView() {
   const overallPct = totalPassesAll ? Math.min(100, Math.round((totalCheckedAll / totalPassesAll) * 100)) : 0;
 
   view.innerHTML = `
-    <section class="stack eg-dashboard" style="margin:0 auto;width:100%">
+    <section class="stack eg-dashboard studio-dashboard" style="margin:0 auto;width:100%">
       <!-- Header Row -->
       <div class="head-row" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
         <div>

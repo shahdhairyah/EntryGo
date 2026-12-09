@@ -1,5 +1,5 @@
 // Gate scanner. Staff hold the event's gate code; every call is a code-checked RPC.
-import { configured, rpc, esc, typo, fmtTime, fmtCode, store, I, paintIcons, plural, PAUSED_MSG, getTier } from "./core.js";
+import { configured, rpc, esc, typo, fmtTime, fmtCode, store, I, paintIcons, plural, PAUSED_MSG, getTier, toast, localBackend } from "./core.js";
 import { Camera, decode, tokenFrom } from "./scanner.js";
 
 const $ = (id) => document.getElementById(id);
@@ -13,6 +13,17 @@ const S = {
   vibrateOn: store.get("gp.vibrate") !== false,
 };
 store.set("gp.device", S.device);
+const isLocalGate = !configured || localBackend.isDemoSession();
+function updateFeedbackControls() {
+  $("egSound").textContent = S.soundOn ? "Sound on" : "Sound off";
+  $("egSound").setAttribute("aria-pressed", String(S.soundOn));
+  $("egVibrate").hidden = !navigator.vibrate;
+  $("egVibrate").textContent = S.vibrateOn ? "Vibration on" : "Vibration off";
+  $("egVibrate").setAttribute("aria-pressed", String(S.vibrateOn));
+}
+$("egSound").addEventListener("click", () => { S.soundOn = !S.soundOn; store.set("gp.sound", S.soundOn); updateFeedbackControls(); });
+$("egVibrate").addEventListener("click", () => { S.vibrateOn = !S.vibrateOn; store.set("gp.vibrate", S.vibrateOn); updateFeedbackControls(); });
+updateFeedbackControls();
 paintIcons();
 $("torchBtn").innerHTML = I.torch;
 $("flipBtn").innerHTML = I.flip;
@@ -103,12 +114,18 @@ function showResultOverlay(type, title, name, tier, subText) {
 function setCounts(c) {
   if (!c) return;
   const checked = c.checked ?? c.checked_in ?? 0;
-  $("cNum").textContent = `${checked} / ${c.total}`;
+  const total = Number(c.total) || 0;
+  const pct = total > 0 ? Math.max(0, Math.min(100, Math.round(100 * checked / total))) : 0;
+  $("cNum").textContent = `${checked} / ${total}`;
+  $("egAdmissionCount").textContent = String(checked);
+  $("egRemainingCount").textContent = String(Math.max(0, total - checked));
+  $("egAdmissionProgress").value = pct;
+  $("egAdmissionPct").textContent = total ? `${pct}% of ${total} registered passes` : "No registered passes";
   const onlineDot = $("connDot");
   if (onlineDot) {
     onlineDot.className = "conn-dot online";
     onlineDot.title = "Latest server response received";
-    $("egConnection").textContent = "Connected";
+    $("egConnection").textContent = isLocalGate ? "Local demo · not for real admission" : "Connected";
   }
 }
 
@@ -311,7 +328,7 @@ async function loop() {
   const video = $("video");
   while (cam.running && !scanEl.hidden) {
     // Battery optimization: only process frame when app is in foreground and scanner is not displaying an overlay
-    if (document.visibilityState === "visible" && video.readyState >= 2 && !S.busy) {
+    if (document.visibilityState === "visible" && video.readyState >= 2 && !S.busy && overlay.hidden && !document.querySelector(".sheet-bg")) {
       try {
         const text = await decode(video);
         if (text) await handleText(text);
@@ -333,7 +350,8 @@ $("photo").addEventListener("change", async (e) => {
   if (!f) return;
   try {
     const bmp = await createImageBitmap(f);
-    const text = await decode(bmp, { maxSide: 1400 });
+    let text;
+    try { text = await decode(bmp, { maxSide: 1400 }); } finally { bmp.close?.(); }
     if (text) { S.last.token = null; await handleText(text); }
     else { sounds.warn(); showResultOverlay("warn", "No QR Found", "", null, "Get closer so the QR fills most of the picture."); }
   } catch { showResultOverlay("warn", "Photo Error", "", null, "Couldn't read that photo. Try another one."); }
@@ -420,12 +438,13 @@ function showJoin(msg = "") {
   scanEl.hidden = true; joinEl.hidden = false;
   const err = $("joinErr");
   err.textContent = msg; err.hidden = !msg;
-  if (!msg && codeIn) {
-    codeIn.focus();
-  }
+  if (msg && codeIn) codeIn.focus({ preventScroll: true });
 }
 function leave(msg = "") {
   cam.stop(); clearInterval(S.statsTimer);
+  viewport.classList.remove("hunting");
+  $("egCameraState").textContent = "Camera inactive";
+  dismissResult();
   S.code = null; store.del("gp.gate");
   if (location.hash) {
     history.replaceState(null, "", location.pathname);
@@ -452,6 +471,10 @@ function showScanner() {
 async function join(code, gate, { auto = false } = {}) {
   const btn = $("joinBtn");
   btn.disabled = true;
+  const label = btn.querySelector(".label");
+  const previousLabel = label.textContent;
+  label.textContent = "Connecting…";
+  btn.setAttribute("aria-busy", "true");
   try {
     const ev = await rpc("gp_gate_join", { p_code: code });
     if (!ev) { if (auto) store.del("gp.gate"); return showJoin(auto ? "" : "No event has that code. Check it with the organiser; they may have made a new one."); }
@@ -465,6 +488,8 @@ async function join(code, gate, { auto = false } = {}) {
     showJoin(e.offline ? "No connection. Connect and try again." : e.paused ? PAUSED_MSG : e.message);
   } finally {
     btn.disabled = false;
+    label.textContent = previousLabel;
+    btn.removeAttribute("aria-busy");
   }
 }
 

@@ -25,3 +25,12 @@ Midnight navy, mint accents, restrained animation, high-contrast type, consisten
 
 ## Limits and rollback
 No database migrations, secrets or admission RPC changes. Browser execution, production credentials, real camera and deployment require separate verification. Legacy CSS retained as an additive design migration. The illustrated landing ticket is not a credential. Local caching and demo behavior remain subject to existing privacy and security assumptions. Revert the redesign commit to roll back.
+
+
+## Studio refinement — Home and gate
+- Editorial cream/forest public homepage; existing event imagery, animated illustrative ticket, interactive three-stage product walkthrough, feature sections, sign-in CTA and FAQs.
+- Staff-only gate layout with connection panel, admission progress, remaining count, camera workspace and persisted sound/vibration settings.
+- Responsive layouts, keyboard controls, reduced-motion rules and shared compact footer.
+- Fixed missing toast import, camera scan loop while verdict/search is visible, photo bitmap disposal and join loading feedback.
+- No backend, database, or attendee-pass source changes. The public previews are illustrative; no fake live usage metrics or credentials.
+- Browser/device and production deployment checks remain required. The Studio CSS is loaded only by home and gate routes.
