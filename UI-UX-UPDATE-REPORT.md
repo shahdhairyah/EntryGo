@@ -75,3 +75,7 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 - Gate and organiser workspaces celebrate confirmed admission-count crossings at 100, 500 and 1,000. Initial counts establish a baseline; repeated or older counts cannot replay a milestone in the same view session. Separate devices may celebrate independently; if several thresholds are crossed at once, the highest is displayed.
 - No SQL migration: existing gp_pass, gp_scan, gp_gate_admit and gp_gate_stats supply all required fields. No new data or admission rules.
 - Static syntax and helper regression checks performed; authenticated production/browser/camera tests remain unverified.
+
+## EntryGo brand identity refresh
+- Replaced the legacy logo with a transparent cropped mark from the selected generated portal-arrow design; refreshed the favicon and Apple touch icon on all three pages, plus the manifest icon. A simplified matching SVG is provided for scalable usage and printed badges.
+- Kept the website's responsive text wordmark, existing layout and workflows. Updated PWA cache version and logo URL to refresh cached branding. No database changes.

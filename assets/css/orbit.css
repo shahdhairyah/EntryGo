@@ -34,3 +34,6 @@ body.eg-studio-home .app{max-width:1440px!important;padding-inline:clamp(12px,3v
 .orbit-details-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}.orbit-details-grid>div{padding:13px;background:#0d1722;border:1px solid #2b3b4b;border-radius:8px;min-width:0}.orbit-details-grid dt{font-size:11px;color:#aab9c8;margin-bottom:4px}.orbit-details-grid dd{color:#f4f7fb;font-size:14px;font-weight:650;margin:0;overflow-wrap:anywhere}.orbit-details-grid .orbit-id{font:500 11px/1.5 ui-monospace,monospace;color:#b9c8d5}.orbit-panel-error{color:#e8c57f;font-size:13px;display:grid;gap:10px;justify-items:start}
 @media(max-width:700px){.orbit-details-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.orbit-footer-top{align-items:flex-start;flex-direction:column}.orbit-footer nav{gap:14px}.orbit-footer-bottom{gap:6px}}
 @media(max-width:360px){.orbit-details-grid{grid-template-columns:1fr}}@media(prefers-reduced-motion:reduce){.orbit-loader{animation:none}}@media print{.orbit-footer{display:none!important}}
+
+/* EntryGo portal-arrow identity: use the extracted mark with live wordmark text. */
+.orbit-brand img,.orbit-footer-brand img{object-fit:contain;border-radius:0;flex:none}.orbit-brand strong,.orbit-footer-brand strong{letter-spacing:-.065em}.orbit-brand strong span,.orbit-footer-brand strong span{color:#00e99b}
