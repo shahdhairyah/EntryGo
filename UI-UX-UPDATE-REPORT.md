@@ -108,3 +108,7 @@ Removed decorative cover, reduced avatar and header size, tightened form and acc
 
 ## Minimal profile workspace
 Removed redundant section navigation and standalone completion card; moved progress into editor, paired short fields, consolidated activity metrics and simplified account header. Existing save, reset, authentication and activity logic retained. Source checks only.
+
+## Aurora shared header and footer
+- Refined header navigation across organiser, scanner and pass shells; preserved organiser account mount and dynamic Home/Workspace label, added icon-led active navigation and compact portal tags. The attendee pass's current nav item is not a link, so it cannot drop the active credential token by self-navigation.
+- New compact footer with gradient signature, existing support email, author credit and responsive layout. Print hides the shared shell. No new tracking, claims of live status or backend changes. Source checks completed; browser deployment validation outstanding.

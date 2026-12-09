@@ -256,7 +256,7 @@ function route() {
   route.last = h;
   if (!session) { if (/^#\/e\/[a-zA-Z0-9-]{1,80}(\/edit|\/passes)?$/.test(h)) { try { sessionStorage.setItem("eg_return_route",h); } catch {} } return signInView(); }
   document.body.classList.remove("eg-public");
-  document.querySelector(".orbit-nav-links a:first-child").textContent = "Workspace";
+  document.querySelector(".orbit-nav-links a:first-child span").textContent = "Workspace";
   const emailStr = session?.user?.email || "organiser";
   const userInit = (emailStr[0] || "O").toUpperCase();
   const isDemo = localBackend.isDemoSession();
@@ -311,7 +311,7 @@ function fail(e) {
 
 function signInView(errMsg = "") {
   document.body.classList.add("eg-public");
-  document.querySelector(".orbit-nav-links a:first-child").textContent = "Home";
+  document.querySelector(".orbit-nav-links a:first-child span").textContent = "Home";
   roleEl.innerHTML = '<button type="button" class="eg-nav-cta" id="egNavLogin">Sign in <span aria-hidden="true">↗</span></button>';
   document.title = "EntryGo · Free QR passes for your club event";
   view.innerHTML = `
