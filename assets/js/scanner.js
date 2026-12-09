@@ -71,10 +71,12 @@ export class Camera {
     this.deviceIndex = -1;
     this.torchOn = false;
     this.running = false;
+    this.generation = 0;
   }
 
   async start(deviceId) {
     this.stop();
+    const generation=this.generation;
     if (!navigator.mediaDevices?.getUserMedia) {
       const e = new Error("This browser can't open the camera here.");
       e.kind = "unsupported";
@@ -85,7 +87,9 @@ export class Camera {
       ? { deviceId: { exact: deviceId }, width: { ideal: 960, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 24, max: 30 } }
       : { facingMode: { ideal: "environment" }, width: { ideal: 960, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 24, max: 30 } };
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      const stream=await navigator.mediaDevices.getUserMedia({video,audio:false});
+      if(generation!==this.generation){stream.getTracks().forEach(t=>t.stop());throw new Error("Camera request cancelled");}
+      this.stream=stream;
     } catch (err) {
       const e = new Error(err.message);
       e.kind = err.name === "NotAllowedError" || err.name === "SecurityError" ? "denied" : err.name === "NotFoundError" || err.name === "OverconstrainedError" ? "none" : "other";
@@ -95,6 +99,7 @@ export class Camera {
     this.video.setAttribute("playsinline", "");
     this.video.muted = true;
     await this.video.play().catch(() => {});
+    if(generation!==this.generation)throw new Error("Camera request cancelled");
     this.running = true;
     try {
       this.devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
@@ -140,9 +145,11 @@ export class Camera {
   }
 
   stop() {
+    this.generation++;
     this.running = false;
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
+    this.video.srcObject=null;
     this.torchOn = false;
   }
 }

@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Gate Scanner · EntryGo Mobile Event Check-in</title>
-  <meta name="description" content="Turn any mobile device into a high-speed, cryptographic QR gate scanner for events. Real-time pass verification with zero app downloads.">
+  <meta name="description" content="Turn a compatible mobile device into a high-speed, cryptographic QR gate scanner for events. Real-time pass verification with zero app downloads.">
   <meta name="keywords" content="event gate scanner, QR check-in, ticket scanner mobile, QR pass verifier, volunteer ticket scanner">
   <meta name="author" content="Shah Dhairya">
   <meta name="robots" content="index, follow">
@@ -15,7 +15,7 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://entrygo.live/gate/">
   <meta property="og:title" content="Gate Scanner · EntryGo High-Velocity Admission">
-  <meta property="og:description" content="Instant camera-based QR pass scanning for event gates and staff. Fast, zero install, works in any browser.">
+  <meta property="og:description" content="Instant camera-based QR pass scanning for event gates and staff. Fast, zero install, works in supported browsers.">
   <meta property="og:image" content="https://entrygo.live/assets/img/entrygo-brand.jpg">
   <meta property="og:site_name" content="EntryGo">
 
@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="../assets/css/noir.css">
   <link rel="stylesheet" href="../assets/css/orbit.css">
   <link rel="stylesheet" href="../assets/css/experience.css">
+  <link rel="stylesheet" href="../assets/css/gate-responsive.css">
   <script defer src="../config.js"></script>
   <script type="module" src="../assets/js/gate.js"></script>
 
@@ -71,7 +72,7 @@
   </script>
 </head>
 
-<body class="gate-portal eg-studio-gate">
+<body class="gate-portal eg-studio-gate eg-gate-responsive">
   <button class="eg-skip" type="button" onclick="document.getElementById('main-content').focus()">Skip to content</button>
   <main class="app" id="main-content" tabindex="-1">
     <!-- Cyber Masthead -->
@@ -79,7 +80,7 @@
 
     <!-- Join Section (Redesigned Cyber Glass Console) -->
     <section id="join" class="stack studio-gate-join" hidden>
-      <div class="studio-gate-intro"><div class="studio-eyebrow">ENTRYGO / GATE OPERATIONS</div><h1>Ready for<br>the first<br><em>arrival.</em></h1><p>Join your event’s gate and turn this device into an admission scanner.</p><div class="studio-gate-graphic" aria-hidden="true"><div class="studio-gate-target"><i></i><i></i><i></i><i></i><span></span><b>SCAN FRAME</b></div></div><div class="studio-gate-benefits"><span>01 / Enter your gate code</span><span>02 / Choose your position</span><span>03 / Verify each admission</span></div></div><div class="studio-gate-form">
+      <div class="studio-gate-intro"><div class="studio-eyebrow">ENTRYGO / GATE OPERATIONS</div><h1>Ready for the first <em>arrival.</em></h1><p>Join your event’s gate and turn this device into an admission scanner.</p><div class="studio-gate-graphic" aria-hidden="true"><div class="studio-gate-target"><i></i><i></i><i></i><i></i><span></span><b>SCAN FRAME</b></div></div><div class="studio-gate-benefits"><span>01 / Enter your gate code</span><span>02 / Choose your position</span><span>03 / Verify each admission</span></div></div><div class="studio-gate-form">
       <div class="gate-hero-badge">
         <span class="pulse-dot"></span>
         <span>VOLUNTEER &amp; STAFF GATE ACCESS</span>
@@ -94,7 +95,7 @@
         <label class="field">
           <span class="field-label">Gate Access Code</span>
           <div class="code-input-wrapper">
-            <input class="input code-input" id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" maxlength="9" placeholder="ABCD-2345" aria-describedby="joinErr" required autofocus>
+            <input class="input code-input" id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" maxlength="9" placeholder="ABCD-2345" aria-describedby="joinErr" required>
           </div>
         </label>
 
@@ -147,27 +148,24 @@
       <div class="studio-camera-panel"><div class="studio-panel-heading"><div><p class="studio-eyebrow">01 / VERIFICATION</p><h2>Scan a pass</h2></div><span>QR</span></div><div class="viewport" id="viewport">
         <div class="hud-tag">
           <span class="live-dot"></span>
-          <span id="egCameraState">Camera inactive</span>
+          <span id="egCameraState" role="status">Camera inactive</span>
         </div>
-        <video id="video" playsinline muted></video>
+        <video id="video" playsinline muted autoplay></video>
         <div class="brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="laser-scanner" aria-hidden="true"></div>
 
         <!-- Camera Controls HUD Bar (All tap targets >= 48px) -->
-        <div class="cam-tools-dock" id="camToolsDock">
-          <button class="action-dock-btn" type="button" id="torchBtn" aria-label="Toggle Torch"></button>
-          <button class="action-dock-btn" type="button" id="flipBtn" aria-label="Switch Camera"></button>
-          <button class="action-dock-btn" type="button" id="findBtn" aria-label="Find attendee by name" title="Find attendee by name"></button>
-          <label class="action-dock-btn photo-dock-btn" title="Scan QR from photo / gallery">
-            <input type="file" accept="image/*" id="photo" class="sr" aria-label="Upload pass photo">
-            <span id="photoLbl"></span>
-          </label>
-        </div>
+        
 
-        <div class="cam-msg" id="camMsg"></div>
+        <div class="cam-msg" id="camMsg" hidden></div>
       </div>
 
-      <div class="studio-scan-tip"><b>Position the QR inside the frame.</b><span>Wait for a confirmed result before admitting the attendee.</span></div><div class="studio-tool-settings"><button id="egSound" type="button" aria-pressed="true">Sound on</button><button id="egVibrate" type="button" aria-pressed="true">Vibration on</button></div></div>
+      <div class="cam-tools-dock eg-device-tools" id="camToolsDock" role="group" aria-label="Scanner tools">
+<button class="action-dock-btn" type="button" id="torchBtn" aria-label="Toggle flashlight" aria-pressed="false" hidden><span id="egTorchIcon"></span><span>Light</span></button>
+<button class="action-dock-btn" type="button" id="flipBtn" aria-label="Switch camera" hidden><span id="egFlipIcon"></span><span>Switch</span></button>
+<button class="action-dock-btn" type="button" id="findBtn" aria-label="Find attendee by name"><span id="egFindIcon"></span><span>Find</span></button>
+<label class="action-dock-btn photo-dock-btn" title="Scan QR from photo"><input type="file" accept="image/*" id="photo" class="sr" aria-label="Upload pass photo"><span id="photoLbl"></span><span>Photo</span></label>
+</div><div class="studio-scan-tip"><b>Position the QR inside the frame.</b><span>Wait for a confirmed result before admitting the attendee.</span></div><div class="studio-tool-settings"><button id="egSound" type="button" aria-pressed="true">Sound on</button><button id="egVibrate" type="button" aria-pressed="true" hidden>Vibration on</button></div></div>
       <aside class="eg-gate-side"><p class="eg-kicker">GATE OPERATIONS</p><h2>Admission activity</h2><div class="studio-admission-meter"><div><span>Checked in</span><strong id="egAdmissionCount">—</strong></div><div><span>Remaining</span><strong id="egRemainingCount">—</strong></div><progress id="egAdmissionProgress" max="100" value="0" aria-label="Admission progress"></progress><small id="egAdmissionPct">Waiting for event counts</small></div><p>Only admit a guest after the scanner confirms entry.</p><div class="eg-verdict-key"><span>● Entry accepted</span><span>● Already scanned</span><span>● Check required</span></div><h3>Recent scans</h3><ul id="recent" class="eg-recent"><li>Waiting for event activity…</li></ul><p class="eg-muted">Use camera, gallery or attendee search from the scanner controls.</p></aside>
       <!-- Hint shown when camera is blocked or in Instagram/WhatsApp browser -->
       <div class="browser-warning-box" id="browserHint" hidden>

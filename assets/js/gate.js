@@ -27,9 +27,9 @@ $("egSound").addEventListener("click", () => { S.soundOn = !S.soundOn; store.set
 $("egVibrate").addEventListener("click", () => { S.vibrateOn = !S.vibrateOn; store.set("gp.vibrate", S.vibrateOn); updateFeedbackControls(); });
 updateFeedbackControls();
 paintIcons();
-$("torchBtn").innerHTML = I.torch;
-$("flipBtn").innerHTML = I.flip;
-$("findBtn").innerHTML = I.search;
+$("egTorchIcon").innerHTML = I.torch;
+$("egFlipIcon").innerHTML = I.flip;
+$("egFindIcon").innerHTML = I.search;
 $("photoLbl").innerHTML = I.camera;
 document.querySelectorAll(".fine").forEach((p) => { p.innerHTML = p.innerHTML.replace("${search}", `<span style="display:inline-block;width:16px;height:16px;vertical-align:-3px">${I.search}</span>`).replace("${camera}", `<span style="display:inline-block;width:16px;height:16px;vertical-align:-3px">${I.camera}</span>`); });
 
@@ -286,19 +286,23 @@ function camMessage(title, body, action) {
 }
 
 async function startCamera() {
+  if (scanEl.hidden || !S.code) return;
   camMsg.hidden = true;
   $("egCameraState").textContent = "Starting camera";
   browserHint.hidden = true;
   try {
     await cam.start();
   } catch (e) {
+    if(scanEl.hidden || !S.code)return;
     viewport.classList.remove("hunting");
+    renderCamTools();
     browserHint.hidden = false;
     if (e.kind === "denied") return camMessage("Camera blocked", "Allow camera access in browser settings, then tap Try again.", "Try again");
     if (e.kind === "none") return camMessage("No camera found", "Use Find by name or scan a photo from gallery.", "Try again");
     if (e.kind === "unsupported") return camMessage("Camera unavailable", "Open directly in Chrome or Safari (not inside Instagram/WhatsApp).", null);
     return camMessage("Camera didn't start", esc(e.message), "Try again");
   }
+  if(scanEl.hidden || !S.code){cam.stop();return;}
   viewport.classList.add("hunting");
   $("egCameraState").textContent = "Camera active";
   renderCamTools();
@@ -306,11 +310,12 @@ async function startCamera() {
 }
 
 function renderCamTools() {
-  // Always display Torch button on mobile devices so user can trigger flash even if capabilities report late
-  const hasTorch = cam.canTorch || (navigator.userAgent && /android|iphone|ipad/i.test(navigator.userAgent));
+  const hasTorch = cam.running && cam.canTorch;
   $("torchBtn").hidden = !hasTorch;
   $("torchBtn").title = cam.torchOn ? "Turn Torch Off" : "Turn Torch On (Night Mode)";
-  $("flipBtn").hidden = !cam.canFlip;
+  $("flipBtn").hidden = !cam.running || !cam.canFlip;
+  $("torchBtn").setAttribute("aria-pressed", String(cam.torchOn));
+  $("torchBtn").classList.toggle("active",cam.torchOn);
 }
 
 $("torchBtn").addEventListener("click", async (e) => {
@@ -330,8 +335,10 @@ $("torchBtn").addEventListener("click", async (e) => {
 });
 
 $("flipBtn").addEventListener("click", async () => {
-  await cam.flip();
-  renderCamTools();
+ const btn=$("flipBtn");if(btn.disabled||scanEl.hidden)return;btn.disabled=true;
+ try{await cam.flip();if(scanEl.hidden||!S.code){cam.stop();return;}renderCamTools();loop();}
+ catch(e){if(!scanEl.hidden){viewport.classList.remove("hunting");renderCamTools();camMessage("Camera unavailable","Could not switch camera. Try again or use a photo.","Try again");}}
+ finally{btn.disabled=false;}
 });
 async function loop() {
   if (S.loopOn) return;
@@ -360,9 +367,13 @@ $("photo").addEventListener("change", async (e) => {
   e.target.value = "";
   if (!f) return;
   try {
-    const bmp = await createImageBitmap(f);
-    let text;
-    try { text = await decode(bmp, { maxSide: 1400 }); } finally { bmp.close?.(); }
+    let source,url,text;
+    try {
+      if(typeof createImageBitmap==="function"){try{source=await createImageBitmap(f);}catch{}}
+      if(!source){url=URL.createObjectURL(f);source=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;});}
+      text=await decode(source,{maxSide:1400});
+    } finally {source?.close?.();if(url)URL.revokeObjectURL(url);}
+    if(scanEl.hidden||!S.code)return;
     if (text) { S.last.token = null; await handleText(text); }
     else { sounds.warn(); showResultOverlay("warn", "No QR Found", "", null, "Get closer so the QR fills most of the picture."); }
   } catch { showResultOverlay("warn", "Photo Error", "", null, "Couldn't read that photo. Try another one."); }
@@ -382,7 +393,7 @@ function openFind() {
       <ul class="passlist" id="found" style="margin-top:12px"></ul>
     </div>`;
   document.body.append(bg);
-  const close = () => { bg.remove(); document.removeEventListener("keydown", onKey); };
+  const close = () => { bg.remove(); document.removeEventListener("keydown", onKey); if(!scanEl.hidden)$("findBtn").focus(); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
   bg.addEventListener("click", (e) => { if (e.target === bg) close(); });
@@ -452,7 +463,7 @@ function showJoin(msg = "") {
   if (msg && codeIn) codeIn.focus({ preventScroll: true });
 }
 function leave(msg = "") {
-  cam.stop(); clearInterval(S.statsTimer);
+  cam.stop(); renderCamTools(); clearInterval(S.statsTimer);
   viewport.classList.remove("hunting");
   $("egCameraState").textContent = "Camera inactive";
   dismissResult();
@@ -494,7 +505,8 @@ async function join(code, gate, { auto = false } = {}) {
     S.code = code.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); S.gate = gate; S.event = ev;
     store.set("gp.gate", { code: S.code, gate });
     showScanner();
-    const perm = await navigator.permissions?.query?.({ name: "camera" }).catch(() => null);
+    let perm=null;try{perm=await navigator.permissions?.query?.({name:"camera"});}catch{}
+    if(scanEl.hidden||!S.code)return;
     if (!auto || perm?.state === "granted") startCamera();
     else camMessage("Ready", "Tap to turn on the camera.", "Start camera");
   } catch (e) {
