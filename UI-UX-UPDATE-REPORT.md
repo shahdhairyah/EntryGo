@@ -96,3 +96,6 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 ## Create / Edit Event — Setup Studio
 - Four labelled form sections, completion progress, schedule/time-zone context, live illustrative pass preview, dual-colour presets and aspect-preserving logo uploads. Includes cancel, busy/error states, validation, duplicate-submit protection and route guards.
 - Existing authenticated create/update fields retained. Branding remains browser-local; preview is not a real QR credential. No database migration. Production browser rendering and authenticated save tests remain outstanding.
+
+## Organiser Account Centre
+- Added authenticated #/profile route, account menu and workspace navigation. Editable display name, organisation, HTTPS website and bio use Supabase Auth user metadata (demo uses local storage). Read-only authentication details, sign-out and event activity totals use existing access controls. No schema migration or public profile exposure. Production authentication and browser rendering require verification.

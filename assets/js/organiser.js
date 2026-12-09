@@ -194,6 +194,55 @@ async function boot() {
   route();
 }
 
+
+function organiserProfileData(user,demo){
+  let m=user?.user_metadata||{};
+  if(demo){try{m=JSON.parse(localStorage.getItem("eg_demo_profile")||"{}")||{};}catch{}}
+  const clean=(v,max)=>typeof v==="string"?v.trim().slice(0,max):"";
+  return {name:clean(m.full_name||m.name,80),organisation:clean(m.organisation,100),bio:clean(m.bio,240),email:clean(user?.email,254),website:clean(m.website,200)};
+}
+function organiserWebsite(v){
+  if(!v)return "";
+  try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}
+}
+async function organiserProfile(version=routeVersion){
+  if(!session||!routeCurrent(version))return;
+  const user=session.user,demo=localBackend.isDemoSession(),p=organiserProfileData(user,demo);
+  document.title="Organiser profile · EntryGo";view.dataset.screen="profile";
+  const initials=(p.name||p.email||"Organiser").split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
+  const field=(label,key,value,max,placeholder)=>'<label class="op-field"><span>'+label+'</span><input class="input" name="'+key+'" maxlength="'+max+'" value="'+esc(value)+'" placeholder="'+esc(placeholder)+'"></label>';
+  view.innerHTML=`<div class="orbit-workspace op-workspace"><aside class="orbit-sidebar"><p class="orbit-kicker">WORKSPACE</p><a href="#">Overview</a><a href="#/new">Create event</a><a href="#/profile" aria-current="page">My profile</a><a href="gate/">Gate scanner ↗</a></aside><main class="orbit-work-main op-main"><header class="op-heading"><p class="orbit-kicker">ORGANISER / ACCOUNT CENTRE</p><h1>My profile<span>.</span></h1><p>Manage your organiser identity and account preferences.</p></header><section class="op-hero"><div class="op-avatar" id="opAvatar">${esc(initials)}</div><div class="op-identity"><p class="orbit-kicker">ORGANISER ACCOUNT ${demo?"· DEMO":""}</p><h2 id="opName">${esc(p.name||"Your organiser profile")}</h2><p>${esc(p.email||"Email unavailable")}</p><span id="opOrg">${esc(p.organisation||"Add your organisation")}</span></div><a href="#/new" class="orbit-btn orbit-primary">+ Create event</a></section><div class="op-grid"><section class="orbit-panel op-panel"><p class="orbit-kicker">01 / PERSONAL INFORMATION</p><h2>Profile details</h2><p class="op-muted">Your profile is private to your signed-in account. It does not change event ownership or public pass details.</p><form id="opForm" novalidate>${field("Display name","full_name",p.name,80,"Your full name")}${field("Organisation / institution","organisation",p.organisation,100,"Your organisation")}${field("Website","website",p.website,200,"https://example.com")}<label class="op-field"><span>About you <small id="opCount">${p.bio.length}/240</small></span><textarea class="input" name="bio" maxlength="240" rows="4" placeholder="Tell us about your work">${esc(p.bio)}</textarea></label><p id="opError" role="alert" class="op-error" hidden></p><p id="opStatus" role="status" class="op-status"></p><div class="op-actions"><button type="button" class="orbit-btn" id="opReset">Reset changes</button><button type="submit" class="orbit-btn orbit-primary" id="opSave">Save profile</button></div></form></section><aside class="op-side"><section class="orbit-panel op-panel"><p class="orbit-kicker">02 / ACCOUNT &amp; SECURITY</p><h2>Account details</h2><dl class="op-details"><dt>Email address</dt><dd>${esc(p.email||"Unavailable")}</dd><dt>Account type</dt><dd>${demo?"Local demo":"Signed-in organiser"}</dd><dt>Sign-in provider</dt><dd>${esc(demo?"Demo":String(user?.app_metadata?.provider||"Account authentication"))}</dd><dt>Email confirmation</dt><dd>${demo?"Not applicable":user?.email_confirmed_at?"Confirmed":"Not confirmed"}</dd></dl><p class="op-muted">Authentication email and provider are managed by your sign-in service.</p><button class="orbit-btn" id="opSignout" type="button">Sign out</button></section><section class="orbit-panel op-panel"><p class="orbit-kicker">03 / WORKSPACE</p><h2>Event activity</h2><div id="opStats" class="op-stats" aria-live="polite">Loading event activity…</div><a href="#" class="orbit-btn">View all events ↗</a></section></aside></div></main></div>`;
+  const form=view.querySelector("#opForm"),btn=view.querySelector("#opSave"),err=view.querySelector("#opError"),status=view.querySelector("#opStatus");
+  const active=()=>routeCurrent(version)&&form.isConnected;
+  const get=k=>form.elements.namedItem(k);
+  let original={full_name:p.name,organisation:p.organisation,website:p.website,bio:p.bio},saving=false;
+  const values=()=>Object.fromEntries(Object.keys(original).map(k=>[k,get(k).value.trim()]));
+  const refresh=()=>{const v=values();view.querySelector("#opCount").textContent=get("bio").value.length+"/240";btn.disabled=saving||Object.keys(v).every(k=>v[k]===original[k]);};
+  form.addEventListener("input",()=>{err.hidden=true;status.textContent="";refresh();});
+  view.querySelector("#opReset").addEventListener("click",()=>{if(saving)return;for(const k of Object.keys(original))get(k).value=original[k];err.hidden=true;status.textContent="";refresh();});
+  view.querySelector("#opSignout").addEventListener("click",()=>roleEl.querySelector("#signout")?.click());
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();if(saving)return;err.hidden=true;status.textContent="";
+    const v=values(),website=organiserWebsite(v.website);
+    if(v.website&&!website){err.textContent="Enter a valid HTTPS website URL.";err.hidden=false;get("website").focus();return;}
+    if(v.full_name.length>80||v.organisation.length>100||v.bio.length>240||v.website.length>200){err.textContent="One of the fields exceeds its character limit.";err.hidden=false;return;}
+    v.website=website;saving=true;btn.disabled=true;btn.textContent="Saving…";
+    try{
+      if(demo){localStorage.setItem("eg_demo_profile",JSON.stringify(v));}
+      else{if(!sb)throw Error("Authentication unavailable");const {data,error}=await sb.auth.updateUser({data:v});if(error)throw error;if(data?.user&&session?.user?.id===data.user.id)session={...session,user:data.user};}
+      if(!active())return;original={...v};for(const k of Object.keys(v))get(k).value=v[k];view.querySelector("#opName").textContent=v.full_name||"Your organiser profile";view.querySelector("#opOrg").textContent=v.organisation||"Add your organisation";view.querySelector("#opAvatar").textContent=(v.full_name||p.email||"O").split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();status.textContent=demo?"Profile saved on this device.":"Profile saved.";toast("Profile saved");
+    }catch(e){if(active()){err.textContent=e?.message||"Unable to save profile.";err.hidden=false;}}
+    finally{saving=false;if(active()){btn.textContent="Save profile";refresh();}}
+  });
+  refresh();
+  try{
+    let events,passes=0,checked=0;
+    if(demo){events=localBackend.getEvents();for(const ev of events){passes+=localBackend.getPasses(ev.id).length;checked+=new Set(localBackend.getScans(ev.id).filter(x=>x.accepted).map(x=>x.pass_id)).size;}}
+    else{const {data,error}=await sb.from("gp_events").select("id,gp_passes(count),gp_scans(count)").eq("gp_scans.is_first",true);if(error)throw error;events=data||[];for(const ev of events){passes+=Number(ev.gp_passes?.[0]?.count||0);checked+=Number(ev.gp_scans?.[0]?.count||0);}}
+    if(active())view.querySelector("#opStats").innerHTML=[["Events",events.length],["Issued passes",passes],["Checked in",checked]].map(([l,v])=>orbitMetric(l,v)).join("");
+  }catch{if(active())view.querySelector("#opStats").textContent="Event activity is unavailable. Your profile can still be edited.";}
+}
+
 function route() {
   const version = ++routeVersion;
   stopLive();
@@ -210,7 +259,7 @@ function route() {
   const emailStr = session?.user?.email || "organiser";
   const userInit = (emailStr[0] || "O").toUpperCase();
   const isDemo = localBackend.isDemoSession();
-  roleEl.innerHTML = `<details class="orbit-account"><summary aria-label="Account menu"><span class="orbit-avatar">${esc(userInit)}</span><span class="orbit-account-name">Account</span><span aria-hidden="true">⌄</span></summary><div class="orbit-account-menu"><p class="orbit-kicker">SIGNED IN ${isDemo ? "· DEMO" : ""}</p><p class="orbit-email">${esc(emailStr)}</p><a href="#/new">Create event ↗</a><button type="button" id="signout">Sign out</button></div></details>`;
+  roleEl.innerHTML = `<details class="orbit-account"><summary aria-label="Account menu"><span class="orbit-avatar">${esc(userInit)}</span><span class="orbit-account-name">Account</span><span aria-hidden="true">⌄</span></summary><div class="orbit-account-menu"><p class="orbit-kicker">SIGNED IN ${isDemo ? "· DEMO" : ""}</p><p class="orbit-email">${esc(emailStr)}</p><a href="#/profile">My profile ↗</a><a href="#/new">Create event ↗</a><button type="button" id="signout">Sign out</button></div></details>`;
   roleEl.querySelector("#signout").addEventListener("click", async () => {
     localBackend.setDemoSession(false);
     if (sb) await sb.auth.signOut();
@@ -221,6 +270,7 @@ function route() {
   const m = h.match(/^#\/e\/([a-zA-Z0-9-]{1,80})(\/edit|\/passes)?$/);
   const validId = m && (isDemo || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(m[1]));
   const run = () => {
+    if (h === "#/profile") return organiserProfile(version);
     if (h === "#/new") return eventForm(null, version);
     if (validId) {
       if (m[2] === "/edit") return eventForm(m[1], version);
@@ -369,7 +419,7 @@ async function listView(version = routeVersion) {
   const counts = e => ({total:Number(e.gp_passes?.[0]?.count || 0),checked:Number(e.gp_scans?.[0]?.count || 0)});
   const total = data.reduce((n,e)=>n+counts(e).total,0), checked = data.reduce((n,e)=>n+counts(e).checked,0);
   const stats = [["Events",data.length],["Issued passes",total],["Checked in",checked],["Admission rate",total?Math.round(100*checked/total)+"%":"—"]];
-  view.innerHTML = `<div class="orbit-workspace"><aside class="orbit-sidebar"><p class="orbit-kicker">WORKSPACE</p><a href="#" aria-current="page">Overview</a><a href="#/new">Create event</a><a href="gate/">Gate scanner ↗</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside><div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">ORGANISER / OVERVIEW</p><h1>Your events.</h1><p>Manage registrations, digital passes and admission in one place.</p></div><a class="orbit-btn orbit-primary" href="#/new">+ Create event</a></div><div class="orbit-kpis">${stats.map(([label,value])=>orbitMetric(label,value)).join("")}</div><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">EVENT LIBRARY</p><h2>All events <span id="orbitEventCount">${data.length}</span></h2></div><div class="orbit-event-filters"><input id="orbitEventSearch" type="search" placeholder="Search events" aria-label="Search events"><select id="orbitEventSort" aria-label="Sort events"><option value="recent">Latest event date</option><option value="old">Earliest event date</option><option value="name">Name A–Z</option></select></div></div><div id="orbitEventGrid" class="orbit-event-grid"></div></section></div></div>`;
+  view.innerHTML = `<div class="orbit-workspace"><aside class="orbit-sidebar"><p class="orbit-kicker">WORKSPACE</p><a href="#" aria-current="page">Overview</a><a href="#/new">Create event</a><a href="#/profile">My profile</a><a href="gate/">Gate scanner ↗</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside><div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">ORGANISER / OVERVIEW</p><h1>Your events.</h1><p>Manage registrations, digital passes and admission in one place.</p></div><a class="orbit-btn orbit-primary" href="#/new">+ Create event</a></div><div class="orbit-kpis">${stats.map(([label,value])=>orbitMetric(label,value)).join("")}</div><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">EVENT LIBRARY</p><h2>All events <span id="orbitEventCount">${data.length}</span></h2></div><div class="orbit-event-filters"><input id="orbitEventSearch" type="search" placeholder="Search events" aria-label="Search events"><select id="orbitEventSort" aria-label="Sort events"><option value="recent">Latest event date</option><option value="old">Earliest event date</option><option value="name">Name A–Z</option></select></div></div><div id="orbitEventGrid" class="orbit-event-grid"></div></section></div></div>`;
   const render = () => {
     const q=view.querySelector("#orbitEventSearch").value.trim().toLowerCase(), sort=view.querySelector("#orbitEventSort").value;
     const items=data.filter(e=>[e.name,e.club,e.venue].some(v=>String(v||"").toLowerCase().includes(q))).sort((a,b)=>sort==="name"?String(a.name).localeCompare(String(b.name)):sort==="old"?new Date(a.starts_at)-new Date(b.starts_at):new Date(b.starts_at)-new Date(a.starts_at));
