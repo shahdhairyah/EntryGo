@@ -51,3 +51,9 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 - Event dashboard has registration, gate, check-in, analytics and attendee panels; pass workspace retains dispatch, export, filters, tier updates and print actions.
 - Fixed missing-element errors across event and pass routes, guarded stale async navigation and live scan updates, five-second non-overlapping scan polling, and honest tier update errors. Gate count reflects recorded activity, not connected devices.
 - No database schema changes. Browser rendering, authentication, camera and production deployment remain unverified.
+
+## Orbit reliability and footer correction
+- Removed Resources, open-source and support links from the footer on all three pages. Compact brand, product navigation and developer attribution replace the old footer.
+- Restored missing event state loading in event overview and pass management (both previously referenced undeclared ev/state, causing ReferenceError). Added event information panel, loading/retry/access-denied states, stale response guards and null-safe fields.
+- Demo event IDs route correctly; valid production UUIDs remain authenticated and protected by existing RLS. Login deep links are retained when possible. Event data is not made public.
+- No database changes. Production account and the supplied private event record require authenticated browser verification.

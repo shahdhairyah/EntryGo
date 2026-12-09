@@ -188,6 +188,7 @@ async function boot() {
     history.replaceState(null, "", location.pathname);
     return signInView(/expired|invalid/i.test(hashErr) ? "That sign-in link expired or was already used. Send a new one." : hashErr);
   }
+  if (session && !location.hash) { try { const pending=sessionStorage.getItem("eg_return_route"); sessionStorage.removeItem("eg_return_route"); if (pending && /^#\/e\/[0-9a-f-]{36}(\/edit|\/passes)?$/i.test(pending)) { history.replaceState(null,"",location.pathname+location.search+pending); } } catch {} }
   route();
 }
 
@@ -200,7 +201,7 @@ function route() {
   if (/access_token|error_description|refresh_token/.test(h)) return; // the SDK is still reading a sign-in link
   if (route.last !== undefined && route.last !== h) window.scrollTo(0, 0);
   route.last = h;
-  if (!session) return signInView();
+  if (!session) { if (/^#\/e\/[a-zA-Z0-9-]{1,80}(\/edit|\/passes)?$/.test(h)) { try { sessionStorage.setItem("eg_return_route",h); } catch {} } return signInView(); }
   document.body.classList.remove("eg-public");
   document.querySelector(".orbit-nav-links a:first-child").textContent = "Workspace";
   const emailStr = session?.user?.email || "organiser";
@@ -211,16 +212,21 @@ function route() {
     localBackend.setDemoSession(false);
     if (sb) await sb.auth.signOut();
     session = null;
+    try { sessionStorage.removeItem("eg_return_route"); } catch {}
     if (location.hash) location.hash = ""; else route();
   });
-  const m = h.match(/^#\/e\/([0-9a-f-]{36})(\/edit|\/passes)?$/);
-  if (h === "#/new") return eventForm(null, version);
-  if (m) {
-    if (m[2] === "/edit") return eventForm(m[1], version);
-    if (m[2] === "/passes") return passManagementView(m[1], version);
-    return eventView(m[1], version);
-  }
-  return listView(version);
+  const m = h.match(/^#\/e\/([a-zA-Z0-9-]{1,80})(\/edit|\/passes)?$/);
+  const validId = m && (isDemo || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(m[1]));
+  const run = () => {
+    if (h === "#/new") return eventForm(null, version);
+    if (validId) {
+      if (m[2] === "/edit") return eventForm(m[1], version);
+      if (m[2] === "/passes") return passManagementView(m[1], version);
+      return eventView(m[1], version);
+    }
+    return listView(version);
+  };
+  return Promise.resolve().then(run).catch(error=>{if(routeCurrent(version))fail(error);});
 }
 
 function fail(e) {
@@ -651,6 +657,7 @@ async function fetchAll(table, cols, eventId, extra = (q) => q) {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await extra(sb.from(table).select(cols).eq("event_id", eventId)).order("id").range(from, from + 999);
     if (error) throw error;
+    if (!Array.isArray(data)) throw new Error("Unexpected response while loading "+table);
     out.push(...data);
     if (data.length < 1000) break;
   }
@@ -661,33 +668,56 @@ async function loadEventState(id) {
   let ev, passes = [], scans = [];
   if (localBackend.isDemoSession() || !sb) {
     ev = localBackend.getEvent(id);
-    if (!ev) { toast("That event isn't yours or was deleted", "x"); location.hash = ""; return null; }
+    if (!ev) return null;
     passes = localBackend.getPasses(id);
     scans = localBackend.getScans(id).map(s => ({ ...s, is_first: s.accepted }));
   } else {
     const r = await sb.from("gp_events").select("*").eq("id", id).maybeSingle();
     if (r.error) throw r.error;
-    if (!r.data) { toast("That event isn't yours or was deleted", "x"); location.hash = ""; return null; }
+    if (!r.data) return null;
     ev = r.data;
     [passes, scans] = await Promise.all([
       fetchAll("gp_passes", "id,name,contact,tier,token,created_at", id),
       fetchAll("gp_scans", "id,pass_id,is_first,gate,scanned_at", id),
     ]);
   }
-  passes.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name));
+  passes = (passes || []).filter(Boolean).map(p=>({...p,name:String(p.name??"Unnamed attendee"),contact:String(p.contact??""),created_at:String(p.created_at??"")}));
+  scans = (scans || []).filter(Boolean);
+  ev = {...ev,name:String(ev.name??"Untitled event"),club:String(ev.club??""),venue:String(ev.venue??""),gate_code:String(ev.gate_code??"")};
+  passes.sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.name.localeCompare(b.name));
   const state = { ev, passes, scans, first: new Map(), bounced: 0, upload: null, filter: "", filterStatus: "all", filterTier: "all", pageSize: 10, shown: 10 };
   for (const s of scans) s.is_first ? state.first.set(s.pass_id, s) : state.bounced++;
   return state;
 }
 
+async function openEventState(id, version, screen) {
+  if (!routeCurrent(version)) return null;
+  view.innerHTML = '<section class="orbit-loading" role="status"><span class="orbit-loader" aria-hidden="true"></span><h2>Opening ' + (screen==="passes"?"pass management":"event dashboard") + '…</h2><p>Retrieving event details and admission records.</p></section>';
+  try {
+    const state = await loadEventState(id);
+    if (!routeCurrent(version)) return null;
+    if (!state) {
+      view.innerHTML='<section class="orbit-empty orbit-route-error" role="alert"><h2>Event unavailable</h2><p>This event may have been deleted or belongs to another organiser account.</p><a class="orbit-btn orbit-primary" href="#">Back to your events</a></section>';
+      return null;
+    }
+    return state;
+  } catch(error) {
+    if (!routeCurrent(version)) return null;
+    console.error("EntryGo event load failed",error);
+    view.innerHTML='<section class="orbit-empty orbit-route-error" role="alert"><h2>Unable to load event data</h2><p>'+esc(error?.message || "Check your connection and try again.")+'</p><div class="orbit-actions"><button class="orbit-btn orbit-primary" id="orbitRetryEvent" type="button">Try again</button><a class="orbit-btn" href="#">All events</a></div></section>';
+    view.querySelector("#orbitRetryEvent")?.addEventListener("click",()=>route());
+    return null;
+  }
+}
 async function eventView(id, version = routeVersion) {
+  const state = await openEventState(id, version, "event");
+  if (!state) return;
+  const {ev} = state;
+  document.title = ev.name + " · EntryGo";
   view.dataset.event=id; view.dataset.screen="event";
-  view.innerHTML = `<div class="orbit-workspace">${orbitEventNav(id,"event")}<div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">EVENT / OVERVIEW</p><h1>${esc(ev.name)}</h1><p>${esc(fmtWhen(ev.starts_at))}${ev.venue?" · "+esc(ev.venue):""}</p></div><div class="orbit-actions"><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit event</a><a class="orbit-btn orbit-primary" id="orbitOpenGate" href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener noreferrer">Open gate ↗</a></div></div><div class="orbit-event-banner"><div class="orbit-event-banner-art" id="poster"></div><div><p class="orbit-kicker">${esc(ev.club||"EVENT OPERATIONS")}</p><h2>Everything in control.</h2><p>Issue passes, share gate access and monitor admissions.</p><a class="orbit-btn" href="#/e/${esc(id)}/passes">Manage attendees ↗</a></div></div><div class="orbit-kpis">${["Issued passes","Checked in","Remaining","Admission rate"].map((l,i)=>orbitMetric(l,orbitCounts(state)[i],"orbitMetric"+i)).join("")}</div><div class="orbit-detail-grid"><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">01 / REGISTRATIONS</p><h2>Issue digital passes</h2></div></div><div id="regSlot" class="stack"></div></section><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">02 / STAFF ACCESS</p><h2>Gate access</h2></div></div><div class="gatebox" id="gatebox"></div></section><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">03 / ADMISSION</p><h2>Check-in performance</h2></div></div><div id="stat"></div></section><section class="orbit-panel orbit-pass-launch"><p class="orbit-kicker">04 / ATTENDEES</p><h2>Pass management</h2><p>Search, filter, update tiers, dispatch links and export the event's passes.</p><strong id="pcount">${plural(state.passes.length,"pass","passes")}</strong><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/passes">Open pass workspace ↗</a></section><section class="orbit-panel orbit-full"><div class="orbit-panel-title"><div><p class="orbit-kicker">05 / ANALYTICS</p><h2>Gate activity</h2></div></div><div id="analyticsSlot"></div></section></div><section class="orbit-danger"><span>Event ID · ${esc(id.slice(0,8))}</span><button class="orbit-btn orbit-danger-btn" type="button" id="del">${I.trash}Delete event</button></section></div></div>`;
+  view.innerHTML = `<div class="orbit-workspace">${orbitEventNav(id,"event")}<div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">EVENT / OVERVIEW</p><h1>${esc(ev.name)}</h1><p>${esc(fmtWhen(ev.starts_at))}${ev.venue?" · "+esc(ev.venue):""}</p></div><div class="orbit-actions"><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit event</a><a class="orbit-btn orbit-primary" id="orbitOpenGate" href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener noreferrer">Open gate ↗</a></div></div><div class="orbit-event-banner"><div class="orbit-event-banner-art" id="poster"></div><div><p class="orbit-kicker">${esc(ev.club||"EVENT OPERATIONS")}</p><h2>Everything in control.</h2><p>Issue passes, share gate access and monitor admissions.</p><a class="orbit-btn" href="#/e/${esc(id)}/passes">Manage attendees ↗</a></div></div><div class="orbit-kpis">${["Issued passes","Checked in","Remaining","Admission rate"].map((l,i)=>orbitMetric(l,orbitCounts(state)[i],"orbitMetric"+i)).join("")}</div><section class="orbit-panel orbit-event-details"><div class="orbit-panel-title"><div><p class="orbit-kicker">EVENT INFORMATION</p><h2>Event details</h2></div><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit details ↗</a></div><dl class="orbit-details-grid"><div><dt>Event name</dt><dd>${esc(ev.name)}</dd></div><div><dt>Organiser / host</dt><dd>${esc(ev.club||"Not specified")}</dd></div><div><dt>Date &amp; time</dt><dd>${esc(ev.starts_at&&Number.isFinite(new Date(ev.starts_at).getTime())?fmtWhen(ev.starts_at):"Not specified")}</dd></div><div><dt>Venue</dt><dd>${esc(ev.venue||"Not specified")}</dd></div><div><dt>Event ID</dt><dd class="orbit-id">${esc(id)}</dd></div><div><dt>Gate setup</dt><dd>${ev.gate_code?"Gate code configured":"No gate code configured"}</dd></div></dl></section><div class="orbit-detail-grid"><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">01 / REGISTRATIONS</p><h2>Issue digital passes</h2></div></div><div id="regSlot" class="stack"></div></section><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">02 / STAFF ACCESS</p><h2>Gate access</h2></div></div><div class="gatebox" id="gatebox"></div></section><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">03 / ADMISSION</p><h2>Check-in performance</h2></div></div><div id="stat"></div></section><section class="orbit-panel orbit-pass-launch"><p class="orbit-kicker">04 / ATTENDEES</p><h2>Pass management</h2><p>Search, filter, update tiers, dispatch links and export the event's passes.</p><strong id="pcount">${plural(state.passes.length,"pass","passes")}</strong><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/passes">Open pass workspace ↗</a></section><section class="orbit-panel orbit-full"><div class="orbit-panel-title"><div><p class="orbit-kicker">05 / ANALYTICS</p><h2>Gate activity</h2></div></div><div id="analyticsSlot"></div></section></div><section class="orbit-danger"><span>Event ID · ${esc(id.slice(0,8))}</span><button class="orbit-btn orbit-danger-btn" type="button" id="del">${I.trash}Delete event</button></section></div></div>`;
   view.querySelector("#poster").style.backgroundImage = "url("+JSON.stringify(artUrl(ev.art))+")";
-  renderReg(state);
-  renderStat(state);
-  renderAnalytics(state);
-  renderGate(state);
+  renderEventPanels(state);
 
   const del = view.querySelector("#del");
   let armed = 0;
@@ -709,7 +739,23 @@ async function eventView(id, version = routeVersion) {
   if (sb && !localBackend.isDemoSession()) startLive(state);
 }
 
+function renderEventPanels(state) {
+  const panels=[["#regSlot",renderReg],["#stat",renderStat],["#analyticsSlot",renderAnalytics],["#gatebox",renderGate]];
+  for (const [selector,render] of panels) {
+    try { render(state); }
+    catch(error) {
+      console.error("EntryGo panel failed:",selector,error);
+      const el=view.querySelector(selector);
+      if(el){el.innerHTML='<p class="orbit-panel-error" role="alert">This section could not be displayed. <button class="orbit-btn" type="button">Retry section</button></p>';el.querySelector("button").addEventListener("click",()=>renderEventPanels(state));}
+    }
+  }
+}
 async function passManagementView(id, version = routeVersion) {
+  const state = await openEventState(id, version, "passes");
+  if (!state) return;
+  const {ev} = state;
+  state.pageSize = 20; state.shown = 20;
+  document.title = "Pass management · " + ev.name + " · EntryGo";
   view.dataset.event=id; view.dataset.screen="passes";
   view.innerHTML = `<div class="orbit-workspace">${orbitEventNav(id,"passes")}<div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">EVENT / ATTENDEES</p><h1>Pass management.</h1><p>${esc(ev.name)} · Search, dispatch and manage admission passes.</p></div><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}">+ Issue passes</a></div><div class="orbit-kpis">${["Total passes","Checked in","Pending entry","Admission rate"].map((l,i)=>orbitMetric(l,orbitCounts(state)[i],"orbitMetric"+i)).join("")}</div><section class="orbit-panel orbit-pass-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">ATTENDEE DIRECTORY</p><h2>All passes</h2></div><span id="pcount" class="orbit-count"></span></div><div id="passTools" class="stack"></div><div class="orbit-table-heading"><span>Attendee</span><span>Admission / contact</span><span>Actions</span></div><ul class="passlist pm-passlist orbit-passlist" id="plist"></ul><div class="more-row" id="more"></div></section></div></div>`;
   renderPassTools(state);
@@ -1285,7 +1331,7 @@ function renderStat(state, bump = false) {
   el.setAttribute("aria-label", `Checked in ${checked} of ${total}`);
   if (bump && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     const n = el.querySelector("#snum");
-    n?.animate([{ transform: "scale(1.06)", color: "#38BDF8" }, { transform: "scale(1)" }], { duration: 450, easing: "cubic-bezier(.16,1,.3,1)" });
+    n?.animate?.([{ transform: "scale(1.06)", color: "#38BDF8" }, { transform: "scale(1)" }], { duration: 450, easing: "cubic-bezier(.16,1,.3,1)" });
   }
 }
 
@@ -1293,6 +1339,7 @@ function renderStat(state, bump = false) {
 function renderGate(state, showQr = false) {
   const ev = state.ev, el = view.querySelector("#gatebox");
   if (!el) return;
+  if (!ev.gate_code) { el.innerHTML = '<p class="orbit-panel-error">No gate code is configured for this event. Check event settings.</p>'; return; }
   const fullGateUrl = gateUrl(ev.gate_code);
   el.innerHTML = `
     <div>
@@ -1753,7 +1800,7 @@ function renderPassTools(state) {
 
   view.querySelector("#pcount").textContent = plural(total,"pass","passes");
   if (!total) {
-    el.innerHTML = `<div class="empty"><h3>No passes yet</h3><p class="sub" style="color:var(--blue)">Upload the registrations sheet and each row becomes a pass with its own link.</p></div>`;
+    el.innerHTML = `<div class="empty"><h3>No passes yet</h3><p class="sub">Upload a registration sheet or create a single pass.</p><a class="orbit-btn orbit-primary" href="#/e/${esc(state.ev.id)}">Issue passes ↗</a></div>`;
     return;
   }
   el.innerHTML = `
@@ -2004,7 +2051,7 @@ function printBadges(state, list) {
 function renderList(state) {
   const ul = view.querySelector("#plist"), more = view.querySelector("#more");
   if (!ul || !more) return;
-  const f = state.filter.trim().toLowerCase();
+  const f = String(state.filter||"").trim().toLowerCase();
 
   let list = state.passes;
   // Apply Search
@@ -2092,7 +2139,7 @@ function startLive(state) {
   const refresh=()=>{
     if(!current())return;
     updateOrbitMetrics(state);
-    renderStat(state,true);renderAnalytics(state);
+    try {renderStat(state,true);renderAnalytics(state);} catch(error){console.error("EntryGo live panel update failed",error);}
     if(view.dataset.screen==="passes"){
       const statusButtons=view.querySelectorAll("#statusPills [data-status]");
       const counts={all:state.passes.length,in:state.first.size,out:Math.max(0,state.passes.length-state.first.size)};
