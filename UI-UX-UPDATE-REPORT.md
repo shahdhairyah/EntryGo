@@ -84,3 +84,7 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 - Rebuilt the attendee workspace with event context, admission metrics, responsive directory, explicit action scope, multi-selection, page navigation, search, tier/dispatch/admission filters and date/name sorting.
 - Copy links, CSV export and four-up PDF printing now use selected, filtered or all passes explicitly. The existing all-event dispatch queue and individual email/WhatsApp handlers are retained. Dispatch markers are described as local, not verified delivery. Missing QR tokens no longer render unusable pass links in rows. CSV text fields receive spreadsheet formula-injection mitigation.
 - No database changes. Browser layout, actual delivery and authenticated production actions remain to be verified.
+
+## User-selected QR ribbon branding
+- Replaced the arrow identity with a square, resized crop of the uploaded QR-ribbon emblem, retaining its original dark background and teal/blue/violet palette. Added a resized full artwork for public social preview images and updated the navbar tagline, favicons, manifest and printed badge mark. PNG and JPEG Git blob hashes match the prepared assets. Actual attendee QR payloads and workflows are untouched.
+- Updated cache version to refresh branding. The favicon is an optimized 128px raster and the social artwork a compressed 360×240 JPEG, not the original-resolution image. Live rendering remains unverified.

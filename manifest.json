@@ -8,13 +8,13 @@
   "description": "Digital event passes and online gate verification.",
   "icons": [
     {
-      "src": "assets/img/logo.png",
-      "sizes": "160x160",
+      "src": "assets/img/logo.png?v=qr-2026",
+      "sizes": "128x128",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/img/icon.svg",
+      "src": "assets/img/icon.svg?v=qr-2026",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
