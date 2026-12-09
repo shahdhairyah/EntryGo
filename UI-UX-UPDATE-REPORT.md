@@ -57,3 +57,8 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 - Restored missing event state loading in event overview and pass management (both previously referenced undeclared ev/state, causing ReferenceError). Added event information panel, loading/retry/access-denied states, stale response guards and null-safe fields.
 - Demo event IDs route correctly; valid production UUIDs remain authenticated and protected by existing RLS. Login deep links are retained when possible. Event data is not made public.
 - No database changes. Production account and the supplied private event record require authenticated browser verification.
+
+## A4 badge print redesign
+- Print preview now explicitly groups selected passes into four per A4 portrait sheet (2 × 2), with 10 mm page margins and 4 mm gutters. Final partial sheet contains only remaining passes.
+- Premium ink-friendly white badge, event accent, attendee name/tier, event details, masked pass reference, cut boundaries, and 37 mm black-on-white QR with four-module quiet zone. Full contact details are omitted from printed badges for privacy. Browser Print / Save as PDF is available from the preview.
+- Fixed checked-in/pending filter mismatch in printable selection. No QR payload or database changes. Physical printing and browser-specific page layout still need verification.
