@@ -1,5 +1,6 @@
 
 import { configured, localBackend, rpc, esc, fmtWhen, fmtTime, qrSvg, artUrl, passUrl, copyText, getTier } from "./core.js";
+import { countdownParts } from "./experience.js";
 
 const view = document.getElementById("view");
 const status = document.getElementById("walletStatus");
@@ -10,6 +11,36 @@ const validToken = /^[A-Za-z0-9_-]{10,}$/.test(token) && token.length <= 128;
 const cacheKey = "gp_pass_cached_" + token;
 let loading = false, signature = "", state = null;
 let refreshedAt = "";
+let wakeLock = null, scanMode = false, scanEpoch = 0;
+async function releaseScanMode() {
+  scanMode = false; scanEpoch++;
+  const lock = wakeLock; wakeLock = null;
+  if (lock) try { await lock.release(); } catch {}
+}
+async function requestScanWakeLock() {
+  if (!scanMode || document.hidden || wakeLock || !navigator.wakeLock?.request) return;
+  const epoch = scanEpoch;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    if (!scanMode || epoch !== scanEpoch || document.hidden || wakeLock) { await lock.release(); return; }
+    wakeLock = lock;
+    lock.addEventListener("release", () => { if(wakeLock===lock) wakeLock=null; });
+  } catch {}
+}
+function tickCountdown() {
+  const panel = view.querySelector("#walletCountdown");
+  if (!panel || !state?.pass) return;
+  const parts = countdownParts(state.pass.event.starts_at);
+  if (!parts) { panel.hidden = true; return; }
+  panel.hidden = false;
+  const label = panel.querySelector("#walletCountdownLabel");
+  const digits = panel.querySelector(".experience-countdown-digits");
+  const caption = parts.started ? "Scheduled start reached" : "Event starts in";
+  if (label.textContent !== caption) label.textContent = caption;
+  digits.hidden = parts.started;
+  for (const key of ["days","hours","minutes","seconds"]) panel.querySelector("[data-countdown="+key+"]").textContent = String(parts[key]).padStart(2,"0");
+}
+function stopScanMode() { void releaseScanMode(); }
 const icon = (name) => {
   const paths = {
     expand: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
@@ -51,6 +82,7 @@ function missing(title, body, retry = true) {
   const key = "error:" + title + body;
   if (signature === key) return;
   signature = key; state = null;
+  stopScanMode();
   document.title = "Digital pass · EntryGo";
   view.innerHTML = `<section class="wallet-error-state"><div class="wallet-error-icon">${icon("ticket")}</div><p class="wallet-kicker">ENTRYGO / DIGITAL ACCESS</p><h1>${esc(title)}</h1><p>${esc(body)}</p><div class="wallet-error-actions">${retry ? '<button class="wallet-button wallet-primary" id="walletRetry" type="button">Try again</button>' : ""}<a class="wallet-button" href="../">Return to EntryGo ↗</a></div></section>`;
   view.querySelector("#walletRetry")?.addEventListener("click", () => load(true));
@@ -84,6 +116,7 @@ async function load(manual = false) {
     if (key !== signature) {
       const priorFocus = document.activeElement?.id;
       const wasExpanded = !!view.querySelector("#walletQrDialog[open]");
+      stopScanMode();
       state = {pass:p, offline}; signature = key;
       render(p,offline);
       if (wasExpanded && !p.checked_in_at) view.querySelector("#walletExpand")?.click();
@@ -119,9 +152,10 @@ function render(p, offline) {
         <div class="wallet-status-row"><span class="wallet-tier tier-${esc(tier.id)}">${esc(tier.label)}</span><span class="wallet-pill ${offline || local ? "wallet-warn" : used ? "wallet-used" : "wallet-ok"}"><i></i>${esc(title)}</span></div>
         <p class="wallet-field-label">PASS HOLDER</p><h3 class="wallet-holder">${esc(p.name)}</h3>
         <dl class="wallet-meta"><div>${icon("calendar")}<dt>DATE &amp; TIME</dt><dd>${esc(ev.starts_at ? fmtWhen(ev.starts_at) : "To be announced")}</dd></div><div>${icon("pin")}<dt>VENUE</dt><dd>${esc(ev.venue || "Ask your organiser")}</dd></div></dl>
+        <section class="experience-countdown" id="walletCountdown" hidden><div class="experience-countdown-head"><span>EVENT COUNTDOWN</span><strong id="walletCountdownLabel">Event starts in</strong></div><div class="experience-countdown-digits" role="timer" aria-live="off">${["days","hours","minutes","seconds"].map(k=>`<div><b data-countdown="${k}">00</b><small>${k}</small></div>`).join("")}</div></section>
         <div class="wallet-perforation" aria-hidden="true"></div>
         <div class="wallet-admission">
-          ${used ? `<div class="wallet-used-card"><div>${icon("check")}</div><h3>Already checked in</h3><p>${esc(fmtTime(p.checked_in_at))}${p.gate ? " · " + esc(p.gate) : ""}</p><small>${offline ? "Last recorded admission in cache" : "This single-entry pass has been consumed."}</small></div>` : `<p class="wallet-field-label">PRESENT AT THE GATE</p><div class="wallet-qr-frame">${qr}</div><button class="wallet-expand" id="walletExpand" type="button">${icon("expand")} Enlarge QR</button><p class="wallet-qr-hint">Increase screen brightness for easier scanning.</p>`}
+          ${used ? `<div class="wallet-used-card"><div>${icon("check")}</div><h3>Already checked in</h3><p>${esc(fmtTime(p.checked_in_at))}${p.gate ? " · " + esc(p.gate) : ""}</p><small>${offline ? "Last recorded admission in cache" : "This single-entry pass has been consumed."}</small></div>` : `<p class="wallet-field-label">PRESENT AT THE GATE</p><div class="wallet-qr-frame">${qr}</div><button class="wallet-expand" id="walletExpand" type="button">${icon("expand")} Smart scan mode</button><p class="wallet-qr-hint">Open the high-contrast QR screen for easier scanning.</p>`}
         </div>
         <div class="wallet-ticket-footer"><span>PASS REF · ${esc(short)}</span><span>ENTRYGO</span></div>
       </div>
@@ -132,8 +166,9 @@ function render(p, offline) {
       <section class="wallet-panel wallet-help"><p class="wallet-kicker">03 / NEED HELP?</p><h3>Contact your organiser.</h3><p>For incorrect event details, a missing pass or admission questions, reach out to your event organiser.</p><a href="mailto:entrygo@shahdhairyah.in">Technical support ↗</a></section>
     </aside>
   </div>
-  ${used ? "" : `<dialog class="wallet-qr-dialog" id="walletQrDialog" aria-labelledby="walletQrTitle"><form method="dialog"><button class="wallet-close" aria-label="Close enlarged QR" type="submit">×</button></form><p class="wallet-kicker">ENTRYGO / SCAN MODE</p><h2 id="walletQrTitle">Show at the gate</h2><p>${esc(p.name)}</p><div class="wallet-qr-frame">${qr}</div><p>${offline ? "Cached pass · verify online" : local ? "Local demo only" : "Wait for staff to confirm entry."}</p></dialog>`}
+  ${used ? "" : `<dialog class="wallet-qr-dialog experience-scan-dialog" id="walletQrDialog" aria-labelledby="walletQrTitle"><form method="dialog"><button class="wallet-close" aria-label="Close enlarged QR" type="submit">×</button></form><p class="wallet-kicker">ENTRYGO / SMART SCAN MODE</p><h2 id="walletQrTitle">Ready to scan</h2><p class="experience-scan-name">${esc(p.name)}</p><div class="wallet-qr-frame">${qr}</div><p>${offline ? "Cached pass · verify online" : local ? "Local demo only" : "Wait for staff to confirm entry."}</p><p class="experience-brightness-note">For best results, turn up your device brightness. This mode keeps your screen awake on supported browsers.</p></dialog>`}
   `;
+  tickCountdown();
   const cover = view.querySelector(".wallet-cover-image");
   cover.style.backgroundImage = "url(" + JSON.stringify(artUrl(ev.art)) + ")";
   if(accent) view.querySelector(".wallet-ticket").style.setProperty("--wallet-event-accent",accent);
@@ -141,10 +176,13 @@ function render(p, offline) {
     const dialog = view.querySelector("#walletQrDialog");
     if (typeof dialog.showModal === "function") dialog.showModal();
     else { dialog.setAttribute("open",""); dialog.querySelector(".wallet-close").focus(); }
+    scanMode = true; scanEpoch++; void requestScanWakeLock();
   });
   const dialog = view.querySelector("#walletQrDialog");
+  dialog?.addEventListener("close", stopScanMode);
+  dialog?.addEventListener("cancel", stopScanMode);
   dialog?.querySelector("form")?.addEventListener("submit", e => {
-    if (typeof dialog.close !== "function") { e.preventDefault(); dialog.removeAttribute("open"); view.querySelector("#walletExpand")?.focus(); }
+    if (typeof dialog.close !== "function") { e.preventDefault(); dialog.removeAttribute("open"); stopScanMode(); view.querySelector("#walletExpand")?.focus(); }
   });
   view.querySelector("#walletCopy").addEventListener("click", async () => {
     try { announce(await copyText(passUrl(token)) ? "Private pass link copied." : "Unable to copy the link."); } catch { announce("Unable to copy the link."); }
@@ -161,7 +199,11 @@ function render(p, offline) {
 window.addEventListener("hashchange", () => location.reload());
 window.addEventListener("online", () => load());
 window.addEventListener("offline", () => load());
-document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { tickCountdown(); load(); void requestScanWakeLock(); } });
+window.addEventListener("pagehide", stopScanMode);
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("../sw.js").catch(() => {}));
 load();
-if(validToken) setInterval(() => { if (!document.hidden && (local || navigator.onLine)) load(); }, 5000);
+if(validToken) {
+  setInterval(() => { if (!document.hidden && (local || navigator.onLine)) load(); }, 5000);
+  setInterval(() => { if (!document.hidden) tickCountdown(); }, 1000);
+}

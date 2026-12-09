@@ -1,6 +1,8 @@
 // Gate scanner. Staff hold the event's gate code; every call is a code-checked RPC.
 import { configured, rpc, esc, typo, fmtTime, fmtCode, store, I, paintIcons, plural, PAUSED_MSG, getTier, toast, localBackend } from "./core.js";
 import { Camera, decode, tokenFrom } from "./scanner.js";
+import { observeMilestone, celebrateMilestone } from "./experience.js";
+const milestoneCounts = new Map();
 
 const $ = (id) => document.getElementById(id);
 const joinEl = $("join"), scanEl = $("scan");
@@ -92,7 +94,9 @@ function showResultOverlay(type, title, name, tier, subText) {
   }
 
   resTitle.textContent = title;
-  resName.textContent = name;
+  resName.textContent = type === "ok" && name ? "Welcome, " + name + "!" : name;
+  $("resWelcome").hidden = type !== "ok";
+  $("resWelcome").textContent = type === "ok" ? "Enjoy " + (S.event?.name || "the event") + "." : "";
   resName.hidden = !name;
 
   if (tier) {
@@ -114,6 +118,9 @@ function showResultOverlay(type, title, name, tier, subText) {
 function setCounts(c) {
   if (!c) return;
   const checked = c.checked ?? c.checked_in ?? 0;
+  const eventId = S.event?.event_id || S.event?.id || S.code;
+  const milestone = observeMilestone(milestoneCounts, eventId, Number(checked));
+  if (milestone) celebrateMilestone($("gateMilestone"), milestone);
   const total = Number(c.total) || 0;
   const pct = total > 0 ? Math.max(0, Math.min(100, Math.round(100 * checked / total))) : 0;
   $("cNum").textContent = `${checked} / ${total}`;
@@ -136,7 +143,7 @@ function showResult(r) {
 
   switch (r.status) {
     case "ok":
-      showResultOverlay("ok", "ENTRY OK", r.name, tier, `First scan admitted at <strong>${esc(r.gate || S.gate)}</strong> · ${esc(fmtTime(r.scanned_at))}`);
+      showResultOverlay("ok", "ENTRY ACCEPTED", r.name, tier, `First scan admitted at <strong>${esc(r.gate || S.gate)}</strong> · ${esc(fmtTime(r.scanned_at))}`);
       break;
     case "dup":
       showResultOverlay("dup", "ALREADY SCANNED", r.name, tier, `First admitted at <strong>${esc(fmtTime(r.first_at))}</strong> at <strong>${esc(r.first_gate)}</strong>${r.same_device ? " (this device)" : ""} · ${plural(r.repeats, "repeat scan")}`);
@@ -163,8 +170,11 @@ function showResult(r) {
 
 async function scanToken(token) {
   S.busy = true;
+  const codeAtScan = S.code;
+  if (!codeAtScan) { S.busy = false; return; }
   try {
-    const res = await rpc("gp_scan", { p_code: S.code, p_token: token, p_gate: S.gate, p_device: S.device });
+    const res = await rpc("gp_scan", { p_code: codeAtScan, p_token: token, p_gate: S.gate, p_device: S.device });
+    if (S.code !== codeAtScan) return;
     if (res) {
       // Trust server-returned tier in production
       showResult(res);
@@ -172,6 +182,7 @@ async function scanToken(token) {
       showResultOverlay("warn", "NOT A VALID PASS", "", null, "This pass could not be verified on the server.");
     }
   } catch (e) {
+    if (S.code !== codeAtScan) return;
     console.error("Scan error details:", e);
     const connDot = $("connDot");
     const isOffline = e.offline || !navigator.onLine;
@@ -445,7 +456,9 @@ function leave(msg = "") {
   viewport.classList.remove("hunting");
   $("egCameraState").textContent = "Camera inactive";
   dismissResult();
-  S.code = null; store.del("gp.gate");
+  $("gateMilestone").replaceChildren();
+  milestoneCounts.clear();
+  S.code = null; S.event = null; store.del("gp.gate");
   if (location.hash) {
     history.replaceState(null, "", location.pathname);
   }

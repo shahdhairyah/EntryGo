@@ -67,3 +67,11 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 - New three-zone badge: dark event masthead with orbit motif, attendee-focused typography and tier-specific colour strip, perforation-style QR admission stub, masked reference and single-entry footer.
 - Four passes per A4 portrait sheet retained; physical dimensions unchanged (93 × 136 mm). QR increased to 38 mm with black foreground, white background and four-module quiet zone. Existing QR payload, current status and filtering are preserved.
 - Print preview offers optional ink-saver mode; no external images/fonts. Fixed-size fields adapt text sizes, with very long content subject to clipping. No attendee contact printed. Browser print and physical scans remain to be tested.
+
+## Smart Experience — welcome, countdown, scan mode, milestones
+- Successful admission shows a personalised welcome and event name; rejected/duplicate verdicts remain unchanged.
+- Digital wallet shows a live scheduled-start countdown (days, hours, minutes, seconds). After the scheduled time it displays “Scheduled start reached”, not an assertion that the event is actually live.
+- Full-viewport white scan mode preserves the original QR payload and uses optional Screen Wake Lock, released on close, route updates and page exit. Browser APIs cannot directly set device brightness; manual adjustment is advised.
+- Gate and organiser workspaces celebrate confirmed admission-count crossings at 100, 500 and 1,000. Initial counts establish a baseline; repeated or older counts cannot replay a milestone in the same view session. Separate devices may celebrate independently; if several thresholds are crossed at once, the highest is displayed.
+- No SQL migration: existing gp_pass, gp_scan, gp_gate_admit and gp_gate_stats supply all required fields. No new data or admission rules.
+- Static syntax and helper regression checks performed; authenticated production/browser/camera tests remain unverified.
