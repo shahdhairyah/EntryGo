@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="../assets/css/base.css">
   <link rel="stylesheet" href="../assets/css/components.css">
   <link rel="stylesheet" href="../assets/css/gatepass.css">
+  <link rel="stylesheet" href="../assets/css/next.css">
   <script defer src="../config.js"></script>
   <script type="module" src="../assets/js/gate.js"></script>
 
@@ -66,7 +67,8 @@
 </head>
 
 <body class="gate-portal">
-  <main class="app">
+  <button class="eg-skip" type="button" onclick="document.getElementById('main-content').focus()">Skip to content</button>
+  <main class="app" id="main-content" tabindex="-1">
     <!-- Cyber Masthead -->
         <header class="main-navbar">
       <div class="nav-brand-container">
@@ -76,7 +78,7 @@
           </div>
           <div class="nav-title-group">
             <span class="nav-title-text">EntryGo</span>
-            <span class="nav-version-tag">PRO v2.4</span>
+            <span class="nav-version-tag">ACCESS PLATFORM</span>
           </div>
         </a>
         <a class="nav-creator-pill" href="https://www.shahdhairyah.in/" target="_blank" rel="noopener">
@@ -87,14 +89,14 @@
 
       <nav class="nav-links-hub">
         <a class="nav-hub-link" href="../">Organiser</a>
-        <a class="nav-hub-link active" href="./">Gate Scanner</a>
+        <a class="nav-hub-link active" aria-current="page" href="./">Gate Scanner</a>
         <a class="nav-hub-link" href="../p/">Pass View</a>
       </nav>
 
       <div class="nav-actions-slot">
         <div class="nav-status-capsule gate-ready">
           <span class="pulse-indicator-dot"></span>
-          <span>CAMERA SCANNER READY</span>
+          <span>STAFF PORTAL</span>
         </div>
       </div>
     </header>
@@ -120,7 +122,7 @@
         </label>
 
         <fieldset class="field" style="border:0;margin:0;padding:0">
-          <span class="field-label">Select Gate Position</span>
+          <legend class="field-label">Select gate position</legend>
           <div class="chips gate-chips-grid" id="gateChips">
             <label class="chip"><input type="radio" name="gate" value="Gate 1" checked><span>Gate 1</span></label>
             <label class="chip"><input type="radio" name="gate" value="Gate 2"><span>Gate 2</span></label>
@@ -129,7 +131,7 @@
             <label class="chip chip-custom"><input type="radio" name="gate" value="Custom" id="gateCustomRadio"><span>Custom</span></label>
           </div>
           <div id="customGateBox" style="margin-top:8px" hidden>
-            <input class="input" id="customGateInput" placeholder="Enter custom gate name (e.g. North Gate, VIP Lounge)" maxlength="30" autocomplete="off">
+            <input class="input" aria-label="Custom gate name" id="customGateInput" placeholder="Enter custom gate name (e.g. North Gate, VIP Lounge)" maxlength="30" autocomplete="off">
           </div>
         </fieldset>
 
@@ -147,16 +149,16 @@
     </section>
 
     <!-- Scanner HUD Section (Optical Camera Feed & Realtime Validation) -->
-    <section id="scan" hidden>
+    <section id="scan" class="eg-scanner" hidden>
       <!-- Top Bar: Event name, gate name, checked in counter, connection dot -->
       <div class="gate-top-bar" id="gateTopBar">
         <div class="top-bar-left">
-          <span class="conn-dot online" id="connDot" title="Live Server Connected"></span>
+          <span class="conn-dot" id="connDot" title="Checking connection"></span>
           <div class="top-bar-titles">
             <h2 class="top-ev-name" id="evName">Loading Event…</h2>
             <div class="top-gate-sub">
               <span class="top-gate-chip" id="gateName">Gate 1</span>
-              <span class="top-counter-badge" id="cNum">0 / 0</span>
+              <span class="top-counter-badge" id="cNum">— / —</span><span id="egConnection" class="eg-muted" role="status">Checking connection</span>
             </div>
           </div>
         </div>
@@ -167,7 +169,7 @@
       <div class="viewport" id="viewport">
         <div class="hud-tag">
           <span class="live-dot"></span>
-          <span>OPTICAL SCAN FRAME</span>
+          <span id="egCameraState">Camera inactive</span>
         </div>
         <video id="video" playsinline muted></video>
         <div class="brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -187,6 +189,7 @@
         <div class="cam-msg" id="camMsg"></div>
       </div>
 
+      <aside class="eg-gate-side"><p class="eg-kicker">GATE OPERATIONS</p><h2>Admission activity</h2><p>Only admit a guest after the scanner confirms entry.</p><div class="eg-verdict-key"><span>● Entry accepted</span><span>● Already scanned</span><span>● Check required</span></div><h3>Recent scans</h3><ul id="recent" class="eg-recent"><li>Waiting for event activity…</li></ul><p class="eg-muted">Use camera, gallery or attendee search from the scanner controls.</p></aside>
       <!-- Hint shown when camera is blocked or in Instagram/WhatsApp browser -->
       <div class="browser-warning-box" id="browserHint" hidden>
         ⚠️ <strong>Camera access blocked?</strong> Please open this page directly in <b>Google Chrome</b> or <b>Apple Safari</b>, not inside Instagram or WhatsApp in-app browser.
@@ -207,7 +210,7 @@
         </div>
 
         <div class="result-sub-detail" id="resSub">First scan at Gate 1 · 7:15 PM</div>
-        <div class="result-tap-hint">Tap anywhere to dismiss</div>
+        <button class="eg-result-dismiss" type="button" id="egDismiss">Dismiss result</button>
       </div>
     </div>
 
@@ -220,7 +223,7 @@
         <div style="text-align:left">
           <div style="display:flex;align-items:center;gap:8px">
             <strong style="font-family:var(--f-display);font-size:24px;letter-spacing:0.04em;color:#F8FAFC">EntryGo</strong>
-            <span style="font-size:10px;font-weight:800;color:#38BDF8;background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);padding:2px 8px;border-radius:12px;letter-spacing:0.05em">LIVE PRO</span>
+            <span style="font-size:10px;font-weight:800;color:#38BDF8;background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);padding:2px 8px;border-radius:12px;letter-spacing:0.05em">ENTRY PLATFORM</span>
           </div>
           <p style="margin:2px 0 0;font-size:12px;color:#94A3B8">High-Velocity QR Event Admission Engine</p>
         </div>

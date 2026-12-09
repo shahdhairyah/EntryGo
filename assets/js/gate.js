@@ -61,6 +61,8 @@ function dismissResult() {
 }
 
 overlay.addEventListener("click", dismissResult);
+$("egDismiss").addEventListener("click", dismissResult);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !overlay.hidden) dismissResult(); });
 
 function showResultOverlay(type, title, name, tier, subText) {
   clearTimeout(overlayTimer);
@@ -105,7 +107,8 @@ function setCounts(c) {
   const onlineDot = $("connDot");
   if (onlineDot) {
     onlineDot.className = "conn-dot online";
-    onlineDot.title = "Live Server Connected";
+    onlineDot.title = "Latest server response received";
+    $("egConnection").textContent = "Connected";
   }
 }
 
@@ -191,10 +194,14 @@ async function handleText(text) {
 window.GatePassGate = window.EntryGoGate = window.ZentryXGate = { handleText }; // handy for testing in the console
 
 // ── stats ──
+let statsBusy = false;
 async function loadStats() {
-  if (!S.code) return;
+  if (!S.code || statsBusy) return;
+  const requestedCode = S.code;
+  statsBusy = true;
   try {
     const st = await rpc("gp_gate_stats", { p_code: S.code });
+    if (S.code !== requestedCode) return;
     if (!st) return leave("The organiser changed this gate's code. Ask them for the new one.");
     setCounts(st.counts);
 
@@ -207,7 +214,7 @@ async function loadStats() {
       stdC = st.tier_counts.standard || 0;
     } else {
       // Calculate from recent and counts
-      st.recent.forEach(r => {
+      (st.recent || []).forEach(r => {
         const tr = getTier(r);
         if (tr.id === "vip") vipC++;
         else if (tr.id === "backstage") bkC++;
@@ -223,7 +230,7 @@ async function loadStats() {
     // Recent Scans Strip: Last 5 with color dot and tier chip
     const recentEl = $("recent");
     if (recentEl) {
-      const last5 = st.recent.slice(0, 5);
+      const last5 = (st.recent || []).slice(0, 5);
       recentEl.innerHTML = last5.length ? last5.map((r) => {
         const tier = getTier(r);
         return `
@@ -234,7 +241,9 @@ async function loadStats() {
         </li>`;
       }).join("") : `<li><span class="r-at">Nobody scanned yet. Ready at ${esc(S.gate)}.</span></li>`;
     }
-  } catch {}
+  } catch {
+    if (S.code === requestedCode) { $("connDot").className = "conn-dot offline"; $("connDot").title = "Unable to refresh"; $("egConnection").textContent = "Connection uncertain"; }
+  } finally { statsBusy = false; }
 }
 
 // ── camera ──
@@ -244,11 +253,13 @@ const camMsg = $("camMsg"), viewport = $("viewport"), browserHint = $("browserHi
 function camMessage(title, body, action) {
   camMsg.innerHTML = `<h3>${title}</h3><p>${body}</p>${action ? `<button class="btn small" type="button" id="camAct">${action}</button>` : ""}`;
   camMsg.hidden = false;
+  $("egCameraState").textContent = title;
   camMsg.querySelector("#camAct")?.addEventListener("click", () => { unlockAudio(); startCamera(); });
 }
 
 async function startCamera() {
   camMsg.hidden = true;
+  $("egCameraState").textContent = "Starting camera";
   browserHint.hidden = true;
   try {
     await cam.start();
@@ -261,6 +272,7 @@ async function startCamera() {
     return camMessage("Camera didn't start", esc(e.message), "Try again");
   }
   viewport.classList.add("hunting");
+  $("egCameraState").textContent = "Camera active";
   renderCamTools();
   loop();
 }
@@ -430,10 +442,11 @@ function showScanner() {
   $("evName").textContent = typo(S.event.name);
   $("gateName").textContent = S.gate;
   document.title = `${S.gate} · ${typo(S.event.name)} · EntryGo`;
+  $("recent").innerHTML = "<li>Waiting for event activity…</li>";
   setCounts(S.event.counts);
   loadStats();
   clearInterval(S.statsTimer);
-  S.statsTimer = setInterval(() => { if (document.visibilityState === "visible") loadStats(); }, 1000);
+  S.statsTimer = setInterval(() => { if (document.visibilityState === "visible") loadStats(); }, 5000);
 }
 
 async function join(code, gate, { auto = false } = {}) {

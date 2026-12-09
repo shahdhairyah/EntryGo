@@ -155,6 +155,7 @@ function notConfigured() {
 }
 
 async function boot() {
+  window.addEventListener("hashchange", route);
   if (localBackend.isDemoSession()) {
     session = { user: { email: "demo@entrygo.io" } };
     return route();
@@ -181,7 +182,6 @@ async function boot() {
     session = s;
     if (evt === "SIGNED_OUT" || (!was && s)) route();
   });
-  window.addEventListener("hashchange", route);
   if (hashErr && !session) {
     history.replaceState(null, "", location.pathname);
     return signInView(/expired|invalid/i.test(hashErr) ? "That sign-in link expired or was already used. Send a new one." : hashErr);
@@ -215,7 +215,7 @@ function route() {
     localBackend.setDemoSession(false);
     if (sb) await sb.auth.signOut();
     session = null;
-    location.hash = "";
+    if (location.hash) location.hash = ""; else route();
   });
   const m = h.match(/^#\/e\/([0-9a-f-]{36})(\/edit|\/passes)?$/);
   if (h === "#/new") return eventForm();
@@ -257,79 +257,23 @@ function signInView(errMsg = "") {
   roleEl.textContent = "Organiser Portal";
   document.title = "EntryGo · Free QR passes for your club event";
   view.innerHTML = `
-    <section class="home-creative-hero">
-      <!-- Left 3D Glass Hero Card -->
-      <div class="hero-glass-card" id="heroCard">
-        <div class="hero-live-pill">
-          <span class="dot"></span>
-          <span>COLLEGE EVENT ENTRY SYSTEM</span>
-        </div>
-        <div class="hero-poster-art" id="art"></div>
-        <div class="hero-card-content">
-          <h1 class="hero-headline">EntryGo. <span>Free QR passes for your club event.</span></h1>
-          <p class="hero-tagline">Upload registrations sheet ➔ Everyone gets a cryptographic QR pass. Any phone scans at the gate.</p>
-          <div class="hero-pills-row">
-            <span class="feature-pill">⚡ <strong>Instant</strong> Link Dispatch</span>
-            <span class="feature-pill">🔒 <strong>1-Scan</strong> Anti-Fraud</span>
-            <span class="feature-pill">📱 <strong>Zero</strong> App Downloads</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Interactive Auth Console -->
-      <div class="hero-auth-console">
-        <div>
-          <h2 class="auth-header-title">Organizer Sign In</h2>
-          <p class="auth-header-sub" style="font-size:14px;color:#94A3B8;margin-top:4px">Free QR passes for your club event.</p>
-        </div>
-
-        <p class="err" id="sErr" role="alert" ${errMsg ? "" : "hidden"}>${esc(errMsg)}</p>
-
-        <button class="google-auth-btn" type="button" id="google">
-          <span class="gdisc">${I.google}</span>
-          <span>Continue with Google</span>
-        </button>
-
-        <div style="display:flex;align-items:center;gap:12px;margin:4px 0">
-          <div style="flex:1;height:1px;background:rgba(255,255,255,0.1)"></div>
-          <span style="font-size:12px;color:#64748B;text-transform:uppercase">or email magic link</span>
-          <div style="flex:1;height:1px;background:rgba(255,255,255,0.1)"></div>
-        </div>
-
-        <form id="signin" class="stack" style="gap:10px" novalidate>
-          <input class="input" type="email" id="email" placeholder="your.email@college.edu" autocomplete="email" required>
-          <button class="btn small" type="submit" id="sendBtn" style="background:#1E293B;color:#F8FAFC;border:1px solid rgba(56,189,248,0.3)">
-            <span class="label">Send sign-in link</span>
-          </button>
-        </form>
-
-        <p class="fine" style="margin:0;color:#64748B;font-size:12px">Free and open source. Organizers sign in to issue passes; gate volunteers never need an account.</p>
-
-        <div class="quick-gate-links" style="grid-template-columns: 1fr;margin-top:6px">
-          <a class="quick-link-box" href="gate/" style="justify-content: center; padding: 12px;">
-            <span>${I.qr}</span>
-            <span>Gate Scanner (Volunteer Portal)</span>
-          </a>
-        </div>
-      </div>
-    </section>`;
-  view.querySelectorAll(".quick-link-box svg").forEach((s) => { s.style.width = "18px"; s.style.height = "18px"; });
-  view.querySelector("#art").style.backgroundImage = `url("${artUrl(0)}")`;
-
-  // 3D card tilt on heroCard
-  const hc = view.querySelector("#heroCard");
-  if (hc) {
-    hc.addEventListener("mousemove", (e) => {
-      const rect = hc.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width - 0.5;
-      const y = (e.clientY - rect.top) / rect.height - 0.5;
-      hc.style.transform = `perspective(800px) rotateY(${x * 8}deg) rotateX(${-y * 8}deg) translateY(-3px)`;
-    });
-    hc.addEventListener("mouseleave", () => {
-      hc.style.transform = "perspective(800px) rotateY(0deg) rotateX(0deg) translateY(0)";
-    });
-  }
-
+    <div class="eg-landing">
+      <section class="eg-hero"><div class="eg-hero-copy"><p class="eg-kicker"><span class="eg-signal"></span> THE EVENT ACCESS PLATFORM</p><h1>Every event.<br><em>One seamless entry.</em></h1><p class="eg-lead">Create individual QR passes from your registration sheet. Turn any supported smartphone into a gate scanner and manage admissions from one workspace.</p><div class="eg-actions"><button class="eg-primary" id="egGetStarted" type="button">Get started ↗</button><a class="eg-secondary" href="gate/">Open gate scanner →</a></div><div class="eg-trust"><span>192-bit pass tokens</span><span>Browser-based</span><span>Single-entry verification</span></div></div>
+      <div class="eg-showcase" aria-label="Illustration of EntryGo admission workflow"><div class="eg-show-meta"><span>ENTRYGO / ACCESS</span><span>PRODUCT PREVIEW</span></div><div class="eg-demo-ticket"><p>EVENT ACCESS / 01</p><strong>THE<br>MAIN EVENT.</strong><small>ILLUSTRATIVE PASS</small></div><div class="eg-demo-verdict"><span aria-hidden="true">✓</span><div><strong>Entry accepted</strong><small>Example scanner response</small></div></div><div class="eg-show-meta"><span>ISSUE → SCAN → ADMIT</span><span>01 / 03</span></div></div></section>
+      <section class="eg-access"><div><p class="eg-kicker">ORGANISER WORKSPACE</p><h2>From guest list<br>to the front gate.</h2><p class="eg-lead">Upload a CSV, issue passes and share them through your own messaging channels.</p><ol class="eg-steps"><li><b>01</b><div><strong>Create your event</strong><span>Set the venue and schedule.</span></div></li><li><b>02</b><div><strong>Issue individual passes</strong><span>Import registrations and share links.</span></div></li><li><b>03</b><div><strong>Verify at the gate</strong><span>Check admissions and repeat scans.</span></div></li></ol></div>
+      <div class="hero-auth-console eg-auth" id="egAuth" tabindex="-1"><p class="eg-kicker">GET STARTED</p><h2>Organiser sign in</h2><p class="eg-muted">Access your events and admission tools.</p><p class="err" id="sErr" role="alert" ${errMsg ? "" : "hidden"}>${esc(errMsg)}</p>
+      ${(!sb || cfg.googleSignIn !== false) ? `<button class="google-auth-btn" type="button" id="google"><span class="gdisc">${sb ? I.google : I.arrow}</span><span>${sb ? "Continue with Google" : "Open local demo"}</span></button>` : ""}
+      ${sb && cfg.emailSignIn ? `<form id="signin" class="stack" novalidate><label for="email">Email address</label><input class="input" type="email" id="email" placeholder="you@example.com" autocomplete="email" required><button class="btn" type="submit" id="sendBtn"><span class="label">Send sign-in link</span></button></form>` : ""}
+      ${sb && cfg.googleSignIn === false && !cfg.emailSignIn ? '<p class="err">Sign-in methods are disabled. Contact your administrator.</p>' : ""}
+      <p class="eg-muted">${sb ? "Staff can join without an organiser account." : "Demo data stays in this browser. Do not use it for real admission."}</p><a class="eg-secondary" href="gate/">I’m gate staff →</a></div></section>
+      <section><p class="eg-kicker">BUILT FOR THE ENTIRE EVENT</p><h2>One platform. Three experiences.</h2><div class="eg-features"><article><span>01 / ORGANISE</span><h3>Event control</h3><p>Registration import, pass generation and admission tracking.</p></article><article><span>02 / VERIFY</span><h3>Gate operations</h3><p>Camera scanning, photo decoding and attendee search.</p></article><article><span>03 / ATTEND</span><h3>Digital passes</h3><p>A mobile ticket with event details and a QR for gate verification.</p></article></div></section>
+      <section class="eg-faq"><h2>Common questions</h2><details><summary>Does gate staff need an account?</summary><p>No. Staff use the organiser-provided gate code.</p></details><details><summary>Can I share a screenshot?</summary><p>A screenshot can be presented, but a production pass is accepted only once. Keep your link private.</p></details><details><summary>What happens without connectivity?</summary><p>Previously loaded passes may be visible from cache. Production admissions require server verification.</p></details></section>
+    </div>`;
+  view.querySelector("#egGetStarted").addEventListener("click", () => {
+    const target = view.querySelector("#egAuth");
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  });
   const redirectTarget = location.hostname === "localhost" || location.hostname === "127.0.0.1"
     ? location.origin + location.pathname
     : "https://entrygo.live/";
@@ -359,14 +303,20 @@ function signInView(errMsg = "") {
     }
     checkInbox(email);
   });
-  view.querySelector("#google")?.addEventListener("click", () => {
+  view.querySelector("#google")?.addEventListener("click", async () => {
     if (localBackend.isDemoSession() || !sb) {
       localBackend.setDemoSession(true);
       session = { user: { email: "demo.organiser@college.edu" } };
       route();
       return;
     }
-    sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTarget } });
+    const google = view.querySelector("#google");
+    google.disabled = true;
+    try {
+      const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTarget } });
+      if (error) throw error;
+    } catch (e) { err.textContent = e.message || "Unable to sign in. Try again."; err.hidden = false; }
+    finally { google.disabled = false; }
   });
 }
 
@@ -435,11 +385,11 @@ async function listView() {
   const overallPct = totalPassesAll ? Math.min(100, Math.round((totalCheckedAll / totalPassesAll) * 100)) : 0;
 
   view.innerHTML = `
-    <section class="stack" style="max-width:760px;margin:0 auto;width:100%">
+    <section class="stack eg-dashboard" style="margin:0 auto;width:100%">
       <!-- Header Row -->
       <div class="head-row" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
         <div>
-          <h1 class="head" style="margin:0;font-size:28px">Your Events</h1>
+          <p class="eg-kicker">ORGANISER / WORKSPACE</p><h1 class="head" style="margin:0;font-size:28px">Your events</h1>
           <p style="margin:4px 0 0;font-size:13px;color:#94A3B8">Manage club events, generate verified QR passes, and oversee live gates</p>
         </div>
         <a class="btn-primary compact" href="#/new" style="margin:0">
@@ -454,7 +404,7 @@ async function listView() {
         <div class="overview-kpis">
           <div class="kpi-card">
             <div class="kpi-card-header">
-              <span class="kpi-card-label">Active Events</span>
+              <span class="kpi-card-label">All events</span>
               <span class="kpi-card-icon">🎪</span>
             </div>
             <div class="kpi-card-val">${totalEventsCount}</div>

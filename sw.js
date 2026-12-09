@@ -1,5 +1,5 @@
 // EntryGo Offline Service Worker (Network-First with Offline Local Cache Fallback)
-const CACHE_NAME = "entrygo-pwa-v2";
+const CACHE_NAME = "entrygo-pwa-next-1";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -8,6 +8,11 @@ const ASSETS_TO_CACHE = [
   "./p/",
   "./p/index.html",
   "./assets/css/gatepass.css",
+  "./assets/css/next.css",
+  "./assets/css/base.css",
+  "./assets/css/tokens.css",
+  "./assets/css/components.css",
+  "./assets/js/scanner.js",
   "./assets/js/core.js",
   "./assets/js/organiser.js",
   "./assets/js/gate.js",
@@ -44,7 +49,8 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   // Pass through Supabase REST / Auth / realtime network calls
-  if (e.request.url.includes("supabase.co") || e.request.url.includes("api.")) {
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope) || url.pathname.includes("/api/")) {
     return;
   }
 
@@ -57,6 +63,6 @@ self.addEventListener("fetch", (e) => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(async () => (await caches.match(e.request)) || Response.error())
   );
 });

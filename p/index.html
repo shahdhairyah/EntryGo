@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="../assets/css/base.css">
   <link rel="stylesheet" href="../assets/css/components.css">
   <link rel="stylesheet" href="../assets/css/gatepass.css">
+  <link rel="stylesheet" href="../assets/css/next.css">
   <script defer src="../config.js"></script>
   <script type="module" src="../assets/js/pass.js"></script>
 
@@ -53,7 +54,8 @@
 </head>
 
 <body class="pass-user-body">
-  <main class="app">
+  <button class="eg-skip" type="button" onclick="document.getElementById('main-content').focus()">Skip to content</button>
+  <main class="app" id="main-content" tabindex="-1">
     <!-- High-Level Clean Header for Attendee View -->
     <header class="main-navbar">
       <div class="nav-brand-container">
@@ -63,7 +65,7 @@
           </div>
           <div class="nav-title-group">
             <span class="nav-title-text">EntryGo</span>
-            <span class="nav-version-tag">PRO v2.4</span>
+            <span class="nav-version-tag">ACCESS PLATFORM</span>
           </div>
         </a>
         <a class="nav-creator-pill" href="https://www.shahdhairyah.in/" target="_blank" rel="noopener">
@@ -76,14 +78,14 @@
       <nav class="nav-links-hub">
         <a class="nav-hub-link" href="../">Organiser</a>
         <a class="nav-hub-link" href="../gate/">Gate Scanner</a>
-        <a class="nav-hub-link active" href="./">Pass View</a>
+        <a class="nav-hub-link active" aria-current="page" href="./">Pass View</a>
       </nav>
 
       <!-- Right Actions Slot -->
       <div class="nav-actions-slot">
         <div class="nav-status-capsule">
           <span class="pulse-indicator-dot"></span>
-          <span>OFFICIAL PASS</span>
+          <span>ATTENDEE PORTAL</span>
         </div>
       </div>
     </header>

@@ -2,9 +2,12 @@
 import { configured, rpc, esc, escT, typo, fmtWhen, fmtTime, qrSvg, setArt, passUrl, copyText, toast, I, ROOT, PAUSED_MSG, getTier } from "./core.js";
 
 const view = document.getElementById("view");
-const token = decodeURIComponent((location.hash || "").replace(/^#\/?/, "")).trim();
+let token = "";
+try { token = decodeURIComponent((location.hash || "").replace(/^#\/?/, "")).trim(); } catch {}
+let loading = false, lastRender = "";
 
 function missing(title, body) {
+  lastRender = "";
   document.title = "Pass not found · EntryGo";
   view.innerHTML = `
     <section class="torn" role="alert" style="max-width:440px;margin:30px auto;text-align:center;padding:24px 18px;background:rgba(15,23,42,0.85);border:1px solid rgba(244,63,94,0.3);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,0.5)">
@@ -19,6 +22,9 @@ function missing(title, body) {
 }
 
 async function load() {
+  if (loading) return;
+  loading = true;
+  try {
   if (!/^[A-Za-z0-9_-]{10,}$/.test(token)) {
     return missing("This pass link isn't valid", "Ask your event organiser for a new pass link. Make sure the entire link was copied.");
   }
@@ -47,15 +53,13 @@ async function load() {
       return missing("This pass link isn't valid", "Ask your organiser for a new one.");
     }
   }
-  if (!p) return missing("This pass link isn't valid", "This pass doesn't exist or was removed. Ask your organiser for a new one.");
-
-  // Check client-side updated tier if present
-  const localTier = localStorage.getItem(`gp_tier_${token}`);
-  if (localTier) {
-    p.tier = localTier;
+  if (!p) {
+    try { localStorage.removeItem(`gp_pass_cached_${token}`); } catch {}
+    return missing("This pass link isn't valid", "This pass doesn't exist or was removed. Ask your organiser for a new one.");
   }
-
-  render(p, isOffline);
+  const signature = JSON.stringify([p, isOffline]);
+  if (signature !== lastRender) { render(p, isOffline); lastRender = signature; }
+  } finally { loading = false; }
 }
 
 function render(p, isOffline = false) {
@@ -88,14 +92,14 @@ function render(p, isOffline = false) {
             <span class="ticket-auth-pulse" ${accent ? `style="background:${esc(accent)}"` : ""}></span>
             <span>ENTRYGO SECURE PASS · 192-BIT</span>
           </div>
-          <span>TAP & HOLD TO SAVE</span>
+          <span>KEEP YOUR LINK PRIVATE</span>
         </div>
         <!-- Live Pass Status Indicator -->
         <div class="ticket-badge">
           <span class="dot"></span>
           <span style="color:#CBD5E1">${tier.icon} ${tier.shortLabel}</span>
           <span style="opacity:0.5">·</span>
-          <span style="color:${used ? "#FDA4AF" : "#34D399"}">${used ? "USED PASS" : "VALID PASS"}</span>
+          <span style="color:${used ? "#FDA4AF" : "#34D399"}">${used ? "USED PASS" : isOffline ? "CACHED PASS" : "NOT YET USED"}</span>
         </div>
 
         <!-- Poster Header Art -->
@@ -141,7 +145,7 @@ function render(p, isOffline = false) {
             <span class="qr-registration-corner qr-corner-tr"></span>
             <span class="qr-registration-corner qr-corner-bl"></span>
             <span class="qr-registration-corner qr-corner-br"></span>
-            ${qrSvg(passUrl(token), { label: `Entry QR for ${p.name}`, ghost: "#FF2FA2" })}
+            ${qrSvg(passUrl(token), { label: `Entry QR for ${p.name}`, fg: "#101827", margin: 4 })}
             <div class="qr-token-id">PASS TOKEN: ${esc(shortToken)}</div>
           </div>
 
@@ -188,19 +192,6 @@ function render(p, isOffline = false) {
   const t = view.querySelector(".ticket");
   setArt(view.querySelector(".t-art"), ev.art);
 
-  // Dynamic 3D gyro tilt effect on mobile & mouse hover on desktop
-  const handleTilt = (e) => {
-    const rect = t.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    t.style.transform = `perspective(800px) rotateY(${x * 10}deg) rotateX(${-y * 10}deg) translateY(-2px)`;
-  };
-  const resetTilt = () => {
-    t.style.transform = "perspective(800px) rotateY(0deg) rotateX(0deg) translateY(0)";
-  };
-  t.addEventListener("mousemove", handleTilt);
-  t.addEventListener("mouseleave", resetTilt);
-
   view.querySelector("#copy").addEventListener("click", async () => {
     (await copyText(passUrl(token))) ? toast("Pass link copied") : toast("Couldn't copy link", "x");
   });
@@ -217,6 +208,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
   if (b) b.hidden = false;
 });
 
+window.addEventListener("hashchange", () => location.reload());
 load();
 // Auto check pass status every 2 seconds so check-in stamp appears live
 setInterval(() => {
