@@ -402,257 +402,97 @@ function nextSaturday() {
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
-async function eventForm(id = null, version = routeVersion) {
-  let ev = { name: "", club: "", venue: "", art: 0, starts_at: null };
-  if (id) {
-    if (localBackend.isDemoSession() || !sb) {
-      ev = localBackend.getEvent(id) || ev;
-    } else {
-      const { data, error } = await sb.from("gp_events").select("*").eq("id", id).maybeSingle();
-      if (error) return fail(error);
-      if (!data) { location.hash = ""; return; }
-      ev = data;
-    }
+function setupDate(date,time){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time))return null;
+  const d=new Date(date+"T"+time);
+  return Number.isFinite(d.getTime())&&ymd(d)===date&&hm(d)===time?d:null;
+}
+function setupLogo(value){
+  const raw=String(value||"").trim();
+  if(!raw)return "";
+  if(/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(raw)&&raw.length<=180000)return raw;
+  try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}
+}
+function setupAccent(v,fallback){return /^#[0-9a-f]{6}$/i.test(v||"")?v:fallback;}
+async function eventForm(id=null,version=routeVersion){
+  let ev={name:"",club:"",venue:"",art:0,starts_at:null};
+  if(id){
+    if(localBackend.isDemoSession()||!sb){ev=localBackend.getEvent(id);if(!ev){if(routeCurrent(version))fail(new Error("Event not found"));return;}}
+    else{const {data,error}=await sb.from("gp_events").select("*").eq("id",id).maybeSingle();if(!routeCurrent(version))return;if(error||!data)return fail(error||new Error("Event not found"));ev=data;}
   }
-  if (!routeCurrent(version)) return;
-  const when = ev.starts_at ? new Date(ev.starts_at) : (() => { const d = nextSaturday(); d.setHours(18, 0, 0, 0); return d; })();
-  document.title = `${id ? "Edit" : "New"} event · EntryGo`;
-
-  view.innerHTML = `
-    <div class="orbit-form-shell">
-      <a class="backlink" href="${id ? `#/e/${id}` : "#"}">${I.back}${id ? "Back to the event" : "Your events"}</a>
-      <div class="form-layout-wrap">
-        <!-- Form Left -->
-        <form id="evForm" class="stack" novalidate>
-          <div style="display:flex;justify-content:space-between;align-items:flex-end">
-            <h1 class="head" style="margin:0">${id ? "Edit event" : "New event"}</h1>
-            <span style="font-size:12px;color:#38BDF8;font-family:monospace;letter-spacing:0.05em">EVENT SETTINGS</span>
-          </div>
-
-          <label class="field">
-            <div style="display:flex;justify-content:space-between">
-              <span>Event name</span>
-              <span class="fine" id="nameLen">0/80</span>
-            </div>
-            <input class="input" name="name" id="inName" maxlength="80" required placeholder="e.g. Cyber Summit 2026" value="${esc(ev.name)}">
-            <div class="presets-row" id="namePresets">
-              <span style="font-size:11px;color:#64748B;align-self:center">Presets:</span>
-              <button type="button" class="preset-chip" data-val="Annual Tech Symposium 2026">Tech Fest</button>
-              <button type="button" class="preset-chip" data-val="HackNova National Hackathon">Hackathon</button>
-              <button type="button" class="preset-chip" data-val="Electric Waves Live Concert">Music Gig</button>
-              <button type="button" class="preset-chip" data-val="Global AI & Robotics Summit">AI Summit</button>
-            </div>
-          </label>
-
-          <label class="field">
-            <span>Organizing club / host</span>
-            <input class="input" name="club" id="inClub" maxlength="80" placeholder="e.g. Robotics & Computing Club" value="${esc(ev.club)}">
-          </label>
-
-          <div class="two">
-            <label class="field"><span>Date</span><input class="input" type="date" name="date" id="inDate" required value="${ymd(when)}"></label>
-            <label class="field"><span>Time</span><input class="input" type="time" name="time" id="inTime" required value="${hm(when)}"></label>
-          </div>
-
-          <label class="field">
-            <span>Venue location</span>
-            <input class="input" name="venue" id="inVenue" maxlength="120" placeholder="e.g. Main Convention Center, Hall A" value="${esc(ev.venue)}">
-          </label>
-
-          <fieldset class="field" style="border:0;margin:0;padding:0">
-            <span>Select poster artwork</span>
-            <div class="art-pick" id="artPick">
-              ${ART.map((a, i) => `<label><input type="radio" name="art" value="${i}" ${i === ev.art ? "checked" : ""} aria-label="${a.name}"><img src="${artUrl(i, true)}" alt="" loading="lazy" width="240" height="240"><span class="art-name">${a.name}</span></label>`).join("")}
-            </div>
-          </fieldset>
-
-          ${(() => {
-            let b = {};
-            try { b = id ? JSON.parse(localStorage.getItem(`gp_brand_${id}`) || "{}") : {}; } catch {}
-            const bAcc = b.accent || "#38BDF8";
-            const bAcc2 = b.accent2 || "#818CF8";
-            const bLogo = b.logo || "";
-            const bTag = b.tagline || "";
-            return `
-            <div class="brand-studio-box">
-              <div class="brand-studio-head">
-                <span class="field-label" style="margin:0">🎨 Pass Branding Studio</span>
-                <span style="font-size:11px;color:#94A3B8">Customizes /p/ digital pass</span>
-              </div>
-              <div class="brand-preset-chips" id="brandPresets">
-                <button type="button" class="brand-preset-chip" data-a1="#38BDF8" data-a2="#818CF8">⚡ Cyber Neon</button>
-                <button type="button" class="brand-preset-chip" data-a1="#FBBF24" data-a2="#F59E0B">👑 Royal Gold</button>
-                <button type="button" class="brand-preset-chip" data-a1="#FB7185" data-a2="#F43F5E">🌅 Sunset Coral</button>
-                <button type="button" class="brand-preset-chip" data-a1="#34D399" data-a2="#10B981">🌿 Emerald Pulse</button>
-                <button type="button" class="brand-preset-chip" data-a1="#E2E8F0" data-a2="#94A3B8">🖤 Midnight Mono</button>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-                <label class="field">
-                  <span class="field-label">Primary Accent</span>
-                  <input class="input" type="color" id="brandAccent" name="brandAccent" value="${esc(bAcc)}" style="height:40px;padding:3px 6px;cursor:pointer">
-                </label>
-                <label class="field">
-                  <span class="field-label">Secondary Accent</span>
-                  <input class="input" type="color" id="brandAccent2" name="brandAccent2" value="${esc(bAcc2)}" style="height:40px;padding:3px 6px;cursor:pointer">
-                </label>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end">
-                <label class="field">
-                  <span class="field-label">Event Logo URL or Upload</span>
-                  <input class="input" type="url" id="brandLogo" name="brandLogo" value="${esc(bLogo)}" placeholder="https://example.com/logo.png" autocomplete="off">
-                </label>
-                <label class="btn small" style="height:42px;cursor:pointer;background:#1E293B;color:#F8FAFC;display:inline-flex;align-items:center">
-                  <input type="file" id="brandLogoFile" accept="image/*" class="sr">
-                  📁 Upload
-                </label>
-              </div>
-              <label class="field">
-                <span class="field-label">Custom Pass Tagline (Optional)</span>
-                <input class="input" type="text" id="brandTagline" name="brandTagline" value="${esc(bTag)}" maxlength="80" placeholder="e.g. Doors open 6:30 PM · Carry College ID" autocomplete="off">
-              </label>
-            </div>`;
-          })()}
-
-          <p class="err" id="fErr" role="alert" hidden></p>
-          <button class="btn-primary compact" type="submit" id="saveBtn">
-            <span class="label">${id ? "Save changes" : "Create event"}</span>
-            <span class="arrow">${I.arrow}</span>
-          </button>
-        </form>
-
-        <!-- Live Preview Card Right -->
-        <div class="stack" style="gap:14px">
-          <div style="font-size:12px;color:#94A3B8;letter-spacing:0.08em;font-weight:700;text-transform:uppercase">Pass Poster Preview</div>
-          <div class="event-live-card" id="previewCard">
-            <div class="live-card-badge">
-              <span style="width:6px;height:6px;background:#34D399;border-radius:50%;box-shadow:0 0 6px #34D399"></span>
-              <span>LIVE PREVIEW</span>
-            </div>
-            <div class="live-card-art" id="prevArt"></div>
-            <div class="live-card-body">
-              <h2 class="live-card-name" id="prevName">${esc(ev.name || "Event Title Preview")}</h2>
-              <p class="live-card-club" id="prevClub">${esc(ev.club || "Hosting Club")}</p>
-              <div class="live-card-meta">
-                <div class="meta-item">📅 <span id="prevWhen">${esc(fmtWhen(when))}</span></div>
-                <div class="meta-item">📍 <span id="prevVenue">${esc(ev.venue || "Venue not set")}</span></div>
-                <div class="meta-item">🎟️ <span>32-Char Anti-Fraud QR Pass</span></div>
-              </div>
-            </div>
-          </div>
-          <p class="fine" style="margin:0;color:#64748B">Attendees will see this verified artwork and layout when opening their digital ticket links.</p>
-        </div>
-      </div>
-    </div>`;
-
-  const form = view.querySelector("#evForm"), err = view.querySelector("#fErr");
-  const inName = view.querySelector("#inName"), inClub = view.querySelector("#inClub"), inVenue = view.querySelector("#inVenue");
-  const inDate = view.querySelector("#inDate"), inTime = view.querySelector("#inTime");
-  const prevName = view.querySelector("#prevName"), prevClub = view.querySelector("#prevClub"), prevVenue = view.querySelector("#prevVenue");
-  const prevWhen = view.querySelector("#prevWhen"), prevArt = view.querySelector("#prevArt"), nameLen = view.querySelector("#nameLen");
-
-  // Sync Live Preview
-  function updatePreview() {
-    const n = inName.value.trim();
-    prevName.textContent = n || "Event Title Preview";
-    nameLen.textContent = `${inName.value.length}/80`;
-    prevClub.textContent = inClub.value.trim() || "Hosting Club";
-    prevVenue.textContent = inVenue.value.trim() || "Venue not set";
-
-    const starts = new Date(`${inDate.value}T${inTime.value || "18:00"}`);
-    if (!isNaN(starts)) prevWhen.textContent = fmtWhen(starts);
-
-    const checkedArt = form.querySelector('input[name="art"]:checked')?.value || 0;
-    prevArt.style.backgroundImage = `url("${artUrl(checkedArt)}")`;
+  if(!routeCurrent(version))return;
+  const stored=ev.starts_at?new Date(ev.starts_at):null;
+  const when=stored&&Number.isFinite(stored.getTime())?stored:(()=>{const d=nextSaturday();d.setHours(18,0,0,0);return d;})();
+  let brand={};try{brand=id?JSON.parse(localStorage.getItem("gp_brand_"+id)||"{}")||{}:{}}catch{}
+  const accent=setupAccent(brand.accent||ev.brand_accent,"#25efd1"),accent2=setupAccent(brand.accent2,"#818cf8");
+  const selectedArt=ART[Number(ev.art)]?Number(ev.art):0;
+  document.title=(id?"Edit event":"Create event")+" · EntryGo";
+  view.dataset.screen="setup";if(id)view.dataset.event=id;
+  const back=id?"#/e/"+esc(id):"#";
+  const heading=(n,title,desc)=>'<header class="ef-section"><span class="ef-num">'+n+'</span><div><h2>'+title+'</h2><p>'+desc+'</p></div></header>';
+  const field=(label,key,placeholder,value,max,required=false)=>'<label class="ef-field"><span>'+label+(required?' <b>*</b>':' <small>Optional</small>')+(key==="name"?'<small id="nameLen"></small>':'')+'</span><input class="input" name="'+key+'" id="in'+key[0].toUpperCase()+key.slice(1)+'" maxlength="'+max+'" '+(required?'required':'')+' placeholder="'+esc(placeholder)+'" value="'+esc(value||"")+'"></label>';
+  const names=[["Tech fest","Annual Tech Symposium 2026"],["Hackathon","HackNova National Hackathon"],["Conference","Global AI & Robotics Summit"],["Concert","Electric Waves Live Concert"]];
+  const palettes=[["Aurora","#25efd1","#818cf8"],["Royal gold","#fbbf24","#f59e0b"],["Sunset","#fb7185","#f43f5e"],["Emerald","#34d399","#10b981"],["Mono","#e2e8f0","#94a3b8"]];
+  view.innerHTML=`<div class="ef-studio orbit-form-shell"><header class="ef-hero"><div><a class="ef-back" href="${back}">← ${id?"Event overview":"All events"}</a><p class="ef-kicker">ENTRYGO / EVENT SETUP STUDIO</p><h1>${id?"Edit event":"Create an event"}<span>.</span></h1><p>${id?"Refine your event details and visual identity.":"Create your event, choose its identity and prepare to issue secure passes."}</p></div><div class="ef-hero-mark"><img src="assets/img/logo.png?v=qr-2026" alt="" width="48" height="48"><span>SCAN · CHECK IN · DONE</span></div></header>
+  <div class="ef-layout"><form id="evForm" novalidate class="ef-form"><div class="ef-progress"><span id="efReady">0 / 3 required fields</span><div class="ef-track"><i id="efProgress"></i></div><span id="efReadyLabel">In progress</span></div>
+  <section class="ef-panel">${heading("01","Event essentials","Tell attendees what they are joining.")}${field("Event name","name","e.g. Annual Technology Summit",ev.name,80,true)}<div class="ef-presets" id="namePresets" aria-label="Example event names"><span>Quick start</span>${names.map(([l,v])=>'<button type="button" class="preset-chip" data-val="'+esc(v)+'">'+l+'</button>').join("")}</div>${field("Host / organisation","club","e.g. Engineering Department",ev.club,80)}</section>
+  <section class="ef-panel">${heading("02","Schedule & location","Set the event date, local time and venue.")}<div class="ef-two"><label class="ef-field"><span>Event date <b>*</b></span><input class="input" id="inDate" name="date" type="date" required value="${ymd(when)}"></label><label class="ef-field"><span>Start time <b>*</b></span><input class="input" id="inTime" name="time" type="time" required value="${hm(when)}"></label></div><p class="ef-hint" id="efTimezone"></p>${field("Venue","venue","e.g. Main Auditorium, Campus A",ev.venue,120)}</section>
+  <section class="ef-panel">${heading("03","Event artwork","Select a visual theme for your event.")}<fieldset class="ef-art-field"><legend class="ef-hint">Choose an artwork</legend><div class="ef-art" id="artPick">${ART.map((art,i)=>'<label><input type="radio" name="art" value="'+i+'" '+(i===selectedArt?'checked':'')+' aria-label="'+esc(art.name)+'"><img src="'+esc(artUrl(i,true))+'" alt="" loading="lazy" width="240" height="240"><span>'+esc(art.name)+'</span><i aria-hidden="true">✓</i></label>').join("")}</div></fieldset></section>
+  <section class="ef-panel">${heading("04","Branding studio","Personalise your local design preview.")}<div class="ef-presets ef-palettes" id="brandPresets">${palettes.map(([l,c1,c2])=>'<button type="button" class="brand-preset-chip" data-a1="'+c1+'" data-a2="'+c2+'" aria-pressed="false"><i style="background:linear-gradient(135deg,'+c1+','+c2+')"></i>'+l+'</button>').join("")}</div><div class="ef-two"><label class="ef-field"><span>Primary colour <small id="efHex1"></small></span><input class="input" type="color" id="brandAccent" name="brandAccent" value="${accent}"></label><label class="ef-field"><span>Secondary colour <small id="efHex2"></small></span><input class="input" type="color" id="brandAccent2" name="brandAccent2" value="${accent2}"></label></div><label class="ef-field"><span>Event logo URL <small>HTTPS</small></span><input class="input" id="brandLogo" name="brandLogo" placeholder="https://example.com/logo.png" autocomplete="off" value="${esc(setupLogo(brand.logo))}"></label><div class="ef-upload"><label class="orbit-btn">Upload logo<input class="sr" type="file" id="brandLogoFile" accept="image/png,image/jpeg,image/webp"></label><button type="button" class="orbit-btn" id="efClearLogo">Remove logo</button><span class="ef-hint" id="efLogoStatus"></span></div><label class="ef-field"><span>Pass tagline <small>Optional</small></span><input class="input" id="brandTagline" name="brandTagline" maxlength="80" value="${esc(String(brand.tagline||ev.brand_tagline||"").slice(0,80))}" placeholder="e.g. Carry your college ID"></label><p class="ef-hint">Brand colours, logo and tagline use the existing browser-local storage. They are not guaranteed to appear on other devices.</p></section>
+  <footer class="ef-save"><p id="fErr" class="ef-error" role="alert" hidden></p><div><p>Review your event before saving.</p><a href="${back}" class="orbit-btn">Cancel</a><button class="orbit-btn orbit-primary" type="submit" id="saveBtn">${id?"Save changes":"Create event"} →</button></div></footer></form>
+  <aside class="ef-preview"><section class="ef-panel"><div class="ef-preview-head"><div><p class="ef-kicker">LIVE DESIGN PREVIEW</p><h2>Attendee experience</h2></div><span class="ef-preview-dot">Preview</span></div><div id="previewCard" class="ef-ticket"><div id="prevArt" class="ef-ticket-art"><div class="ef-ticket-top"><img id="efLogo" src="assets/img/logo.png?v=qr-2026" alt="" referrerpolicy="no-referrer"><span>EVENT ACCESS</span></div><p id="prevClub"></p><h3 id="prevName"></h3><small id="efPrevTag"></small></div><div class="ef-ticket-body"><div><span>DATE &amp; TIME</span><strong id="prevWhen"></strong></div><div><span>VENUE</span><strong id="prevVenue"></strong></div><div class="ef-perf"></div><div class="ef-ticket-entry"><div class="ef-qr-placeholder" aria-label="Non-scannable sample QR"><svg viewBox="0 0 80 80" aria-hidden="true"><g fill="#101925"><path d="M6 6h23v23H6zm45 0h23v23H51zM6 51h23v23H6z"/><path d="M35 7h7v14h-7zm0 28h14v7H35zm16 0h23v7H51zM35 49h7v25h-7zm16 0h7v14h-7zm14 7h9v18h-9z"/></g><g fill="white"><path d="M11 11h13v13H11zm45 0h13v13H56zM11 56h13v13H11z"/></g><g fill="#101925"><path d="M15 15h5v5h-5zm45 0h5v5h-5zM15 60h5v5h-5z"/></g></svg><span>SAMPLE</span></div><div><strong>Scan to enter.</strong><small>Real passes are issued after saving your event.</small></div></div></div></div><p class="ef-hint">Illustrative preview, not a valid credential or an exact attendee-device rendering.</p></section><section class="ef-panel ef-next"><p class="ef-kicker">AFTER YOU SAVE</p><h2>Ready for your next step</h2><div><span>01</span><p><strong>Issue credentials</strong><small>Import a CSV or add a single attendee.</small></p></div><div><span>02</span><p><strong>Prepare gate access</strong><small>Share gate access with authorised staff.</small></p></div><div><span>03</span><p><strong>Track admission</strong><small>Monitor event records in the dashboard.</small></p></div></section></aside></div></div>`;
+  const get=x=>view.querySelector("#"+x),form=get("evForm"),err=get("fErr"),btn=get("saveBtn");
+  const name=get("inName"),club=get("inClub"),venue=get("inVenue"),date=get("inDate"),time=get("inTime"),c1=get("brandAccent"),c2=get("brandAccent2"),logo=get("brandLogo"),tag=get("brandTagline"),fileInput=get("brandLogoFile"),preview=get("previewCard"),logoImg=get("efLogo");
+  const defaultLogo="assets/img/logo.png?v=qr-2026";
+  let logoSource="",uploading=false,saving=false,uploadVersion=0;
+  const active=()=>routeCurrent(version)&&form.isConnected;
+  const setError=(message,field)=>{err.textContent=message;err.hidden=!message;if(field){field.setAttribute("aria-invalid","true");field.focus();}};
+  get("efTimezone").textContent="Time zone: "+(Intl.DateTimeFormat().resolvedOptions().timeZone||"device local time");
+  function sync(){
+    const n=name.value.trim(),starts=setupDate(date.value,time.value),count=Number(!!n)+Number(!!date.value)+Number(!!time.value);
+    get("prevName").textContent=n||"Your event name";get("prevClub").textContent=club.value.trim()||"Hosted event";get("prevVenue").textContent=venue.value.trim()||"Venue not set";get("prevWhen").textContent=starts?fmtWhen(starts):"Choose date and time";
+    get("nameLen").textContent=name.value.length+"/80";get("efReady").textContent=count+" / 3 required fields";get("efProgress").style.width=100*count/3+"%";get("efReadyLabel").textContent=n&&starts?"Ready to save":"In progress";
+    const art=Number(form.querySelector('input[name="art"]:checked')?.value||0);get("prevArt").style.backgroundImage="linear-gradient(145deg,#08101960,#081019ed),url("+JSON.stringify(artUrl(ART[art]?art:0))+")";
+    preview.style.setProperty("--ef-a1",setupAccent(c1.value,"#25efd1"));preview.style.setProperty("--ef-a2",setupAccent(c2.value,"#818cf8"));get("efHex1").textContent=c1.value.toUpperCase();get("efHex2").textContent=c2.value.toUpperCase();get("efPrevTag").textContent=tag.value.trim();
+    const validLogo=setupLogo(logo.value);if(validLogo!==logoSource){logoSource=validLogo;logoImg.src=validLogo||defaultLogo;}
+    get("efLogoStatus").textContent=uploading?"Preparing logo…":logo.value.trim()&&!validLogo?"Use HTTPS or upload a supported file.":validLogo?"Logo selected":"PNG, JPEG or WebP · up to 5 MB";
+    get("brandPresets").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.a1===c1.value&&b.dataset.a2===c2.value)));
   }
-
-  updatePreview();
-
-  inName.addEventListener("input", updatePreview);
-  inClub.addEventListener("input", updatePreview);
-  inVenue.addEventListener("input", updatePreview);
-  inDate.addEventListener("change", updatePreview);
-  inTime.addEventListener("change", updatePreview);
-  form.querySelectorAll('input[name="art"]').forEach(r => r.addEventListener("change", updatePreview));
-
-  // Preset chips handler
-  view.querySelector("#namePresets").addEventListener("click", (e) => {
-    const btn = e.target.closest(".preset-chip");
-    if (!btn) return;
-    inName.value = btn.dataset.val;
-    updatePreview();
+  logoImg.onerror=()=>{if(logoImg.getAttribute("src")!==defaultLogo){logoImg.src=defaultLogo;get("efLogoStatus").textContent="Logo could not be loaded; check its URL.";}};
+  form.addEventListener("input",e=>{if(e.target===logo){uploadVersion++;uploading=false;btn.disabled=saving;}e.target.removeAttribute("aria-invalid");err.hidden=true;sync();});
+  form.addEventListener("change",sync);
+  get("namePresets").addEventListener("click",e=>{const b=e.target.closest("[data-val]");if(b){name.value=b.dataset.val;name.removeAttribute("aria-invalid");sync();}});
+  get("brandPresets").addEventListener("click",e=>{const b=e.target.closest("[data-a1]");if(b){c1.value=b.dataset.a1;c2.value=b.dataset.a2;sync();}});
+  get("efClearLogo").addEventListener("click",()=>{uploadVersion++;uploading=false;logo.value="";fileInput.value="";btn.disabled=saving;sync();});
+  fileInput.addEventListener("change",async()=>{
+    const file=fileInput.files?.[0];if(!file)return;
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>5e6){fileInput.value="";setError("Choose a PNG, JPEG or WebP image under 5 MB.");return;}
+    const revision=++uploadVersion;uploading=true;btn.disabled=true;sync();let bitmap;
+    try{bitmap=await createImageBitmap(file);const c=document.createElement("canvas");c.width=c.height=128;const ctx=c.getContext("2d");if(!ctx)throw new Error("Image processing unavailable");const scale=Math.min(128/bitmap.width,128/bitmap.height),w=bitmap.width*scale,h=bitmap.height*scale;ctx.drawImage(bitmap,(128-w)/2,(128-h)/2,w,h);if(active()&&revision===uploadVersion){logo.value=c.toDataURL("image/png");toast("Logo ready");}}
+    catch(e){if(active()&&revision===uploadVersion)setError("Could not read that logo. Try another image.");}
+    finally{bitmap?.close();if(active()&&revision===uploadVersion){uploading=false;btn.disabled=saving;fileInput.value="";sync();}}
   });
-
-  // Brand presets, logo upload & live preview
-  const inAcc1 = view.querySelector("#brandAccent");
-  const inAcc2 = view.querySelector("#brandAccent2");
-  const inLogo = view.querySelector("#brandLogo");
-  const inLogoFile = view.querySelector("#brandLogoFile");
-  const prevCard = view.querySelector("#previewCard");
-  const syncBrandPreview = () => {
-    if (!prevCard) return;
-    prevCard.style.borderColor = `${inAcc1.value}66`;
-    prevCard.style.boxShadow = `0 16px 36px rgba(0,0,0,0.35), 0 0 24px ${inAcc1.value}22`;
-  };
-  syncBrandPreview();
-  inAcc1.addEventListener("input", syncBrandPreview);
-  inAcc2.addEventListener("input", syncBrandPreview);
-  view.querySelector("#brandPresets").addEventListener("click", (e) => {
-    const btn = e.target.closest(".brand-preset-chip");
-    if (!btn) return;
-    inAcc1.value = btn.dataset.a1;
-    inAcc2.value = btn.dataset.a2;
-    syncBrandPreview();
-  });
-  inLogoFile.addEventListener("change", () => {
-    const file = inLogoFile.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement("canvas");
-        const size = 128;
-        c.width = size; c.height = size;
-        const ctx = c.getContext("2d");
-        ctx.drawImage(img, 0, 0, size, size);
-        inLogo.value = c.toDataURL("image/png");
-        toast("Logo ready");
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const f = new FormData(form);
-    const name = String(f.get("name")).trim();
-    const starts = new Date(`${f.get("date")}T${f.get("time") || "18:00"}`);
-    if (!name) { err.textContent = "Give the event a name."; err.hidden = false; return form.name.focus(); }
-    if (isNaN(starts)) { err.textContent = "Pick a date and time."; err.hidden = false; return; }
-    const row = { name, club: String(f.get("club")).trim(), venue: String(f.get("venue")).trim(), art: Number(f.get("art") || 0), starts_at: starts.toISOString() };
-    const brandAccent = String(f.get("brandAccent") || "#38BDF8").trim();
-    const brandAccent2 = String(f.get("brandAccent2") || "#818CF8").trim();
-    const brandLogo = String(f.get("brandLogo") || "").trim();
-    const brandTagline = String(f.get("brandTagline") || "").trim();
-    const saveBrand = (evId) => {
-      try { localStorage.setItem(`gp_brand_${evId}`, JSON.stringify({ accent: brandAccent, accent2: brandAccent2, logo: brandLogo, tagline: brandTagline })); } catch {}
-    };
-    const btn = view.querySelector("#saveBtn"); btn.disabled = true;
-    if (localBackend.isDemoSession() || !sb) {
-      if (id) row.id = id;
-      const saved = localBackend.saveEvent(row);
-      saveBrand(saved.id);
-      btn.disabled = false;
-      location.hash = `#/e/${saved.id}`;
-      return;
-    }
-    const q = id ? sb.from("gp_events").update(row).eq("id", id).select("id").single() : sb.from("gp_events").insert(row).select("id").single();
-    const { data, error } = await q;
-    btn.disabled = false;
-    if (error) { err.textContent = error.message; err.hidden = false; return; }
-    saveBrand(data.id);
-    location.hash = `#/e/${data.id}`;
+  sync();
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();if(saving||uploading)return;err.hidden=true;
+    const n=name.value.trim(),starts=setupDate(date.value,time.value);
+    if(!n||n.length>80)return setError("Enter an event name of 1–80 characters.",name);
+    if(!starts)return setError("Choose a valid event date and time.",!date.value?date:time);
+    if(club.value.trim().length>80||venue.value.trim().length>120||tag.value.trim().length>80)return setError("One of the text fields exceeds its character limit.");
+    const validLogo=setupLogo(logo.value);if(logo.value.trim()&&!validLogo)return setError("Use an HTTPS logo URL or upload a supported image.",logo);
+    const art=Number(form.querySelector('input[name="art"]:checked')?.value||0);
+    const row={name:n,club:club.value.trim(),venue:venue.value.trim(),art:ART[art]?art:0,starts_at:starts.toISOString()};
+    const brandData={accent:setupAccent(c1.value,"#25efd1"),accent2:setupAccent(c2.value,"#818cf8"),logo:validLogo,tagline:tag.value.trim()};
+    saving=true;btn.disabled=true;btn.textContent=id?"Saving changes…":"Creating event…";
+    try{
+      let savedId;
+      if(localBackend.isDemoSession()||!sb){if(id)row.id=id;savedId=localBackend.saveEvent(row)?.id;}
+      else{const q=id?sb.from("gp_events").update(row).eq("id",id).select("id").single():sb.from("gp_events").insert(row).select("id").single();const {data,error}=await q;if(error)throw error;savedId=data?.id;}
+      if(!savedId)throw new Error("The event was not returned by the database.");
+      try{localStorage.setItem("gp_brand_"+savedId,JSON.stringify(brandData));}catch{toast("Event saved, but local branding could not be stored.","x");}
+      if(active()){toast(id?"Event updated":"Event created");location.hash="#/e/"+savedId;}
+    }catch(e){if(active())setError(e?.message||"Unable to save event. Try again.");}
+    finally{saving=false;if(active()){btn.disabled=false;btn.textContent=id?"Save changes →":"Create event →";}}
   });
 }
 

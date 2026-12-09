@@ -92,3 +92,7 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 ## Event Overview — Command Centre
 - Rebuilt the event opening view with a photographic header, clear primary actions, four admission metrics, registration and staff gate panels, attendance ring, tier breakdown, volume bars, gate distribution, recent scan history, and a clearly qualified repeat-pattern audit. Event information is grouped in an expandable panel; destructive controls are separated.
 - Existing registration/import, gate sharing/rotation, pass management, edit and delete handlers remain. Missing gate codes disable the scanner shortcut. Counts distinguish issued-pass admissions from scan records; zero and empty states are explicit. Refresh reloads records. No database changes or fake live indicators. Browser and authenticated production validation are outstanding.
+
+## Create / Edit Event — Setup Studio
+- Four labelled form sections, completion progress, schedule/time-zone context, live illustrative pass preview, dual-colour presets and aspect-preserving logo uploads. Includes cancel, busy/error states, validation, duplicate-submit protection and route guards.
+- Existing authenticated create/update fields retained. Branding remains browser-local; preview is not a real QR credential. No database migration. Production browser rendering and authenticated save tests remain outstanding.
