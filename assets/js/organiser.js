@@ -135,6 +135,8 @@ let sb = null;
 let session = null;
 let live = null;          // realtime channel for the open event
 let pollTimer = null;
+let routeVersion = 0, liveVersion = 0;
+const routeCurrent = (v) => v === routeVersion;
 
 const MAX_ROWS = 5000;
 
@@ -190,28 +192,21 @@ async function boot() {
 }
 
 function route() {
+  const version = ++routeVersion;
   stopLive();
+  delete view.dataset.event;
+  delete view.dataset.screen;
   const h = location.hash || "";
   if (/access_token|error_description|refresh_token/.test(h)) return; // the SDK is still reading a sign-in link
   if (route.last !== undefined && route.last !== h) window.scrollTo(0, 0);
   route.last = h;
   if (!session) return signInView();
   document.body.classList.remove("eg-public");
+  document.querySelector(".orbit-nav-links a:first-child").textContent = "Workspace";
   const emailStr = session?.user?.email || "organiser";
   const userInit = (emailStr[0] || "O").toUpperCase();
   const isDemo = localBackend.isDemoSession();
-  roleEl.innerHTML = `
-    <div style="display:flex;align-items:center;gap:10px">
-      <div class="user-badge-pill" title="${esc(emailStr)}">
-        <span class="user-badge-avatar">${esc(userInit)}</span>
-        <span style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(emailStr)}</span>
-        ${isDemo ? `<span style="font-size:10px;background:#F59E0B;color:#000;font-weight:800;padding:1px 6px;border-radius:10px">DEMO</span>` : ""}
-      </div>
-      <button class="icon-btn" type="button" id="signout" title="Sign out (${esc(emailStr)})" aria-label="Sign out" style="width:36px;height:36px;color:#FB7185">
-        ${I.out}
-      </button>
-    </div>
-  `;
+  roleEl.innerHTML = `<details class="orbit-account"><summary aria-label="Account menu"><span class="orbit-avatar">${esc(userInit)}</span><span class="orbit-account-name">Account</span><span aria-hidden="true">⌄</span></summary><div class="orbit-account-menu"><p class="orbit-kicker">SIGNED IN ${isDemo ? "· DEMO" : ""}</p><p class="orbit-email">${esc(emailStr)}</p><a href="#/new">Create event ↗</a><button type="button" id="signout">Sign out</button></div></details>`;
   roleEl.querySelector("#signout").addEventListener("click", async () => {
     localBackend.setDemoSession(false);
     if (sb) await sb.auth.signOut();
@@ -219,13 +214,13 @@ function route() {
     if (location.hash) location.hash = ""; else route();
   });
   const m = h.match(/^#\/e\/([0-9a-f-]{36})(\/edit|\/passes)?$/);
-  if (h === "#/new") return eventForm();
+  if (h === "#/new") return eventForm(null, version);
   if (m) {
-    if (m[2] === "/edit") return eventForm(m[1]);
-    if (m[2] === "/passes") return passManagementView(m[1]);
-    return eventView(m[1]);
+    if (m[2] === "/edit") return eventForm(m[1], version);
+    if (m[2] === "/passes") return passManagementView(m[1], version);
+    return eventView(m[1], version);
   }
-  return listView();
+  return listView(version);
 }
 
 function fail(e) {
@@ -256,78 +251,27 @@ function fail(e) {
 
 function signInView(errMsg = "") {
   document.body.classList.add("eg-public");
+  document.querySelector(".orbit-nav-links a:first-child").textContent = "Home";
   roleEl.innerHTML = '<button type="button" class="eg-nav-cta" id="egNavLogin">Sign in <span aria-hidden="true">↗</span></button>';
   document.title = "EntryGo · Free QR passes for your club event";
   view.innerHTML = `
-    <div class="studio-landing">
-      <section class="studio-hero">
-        <div class="studio-hero-content">
-          <div class="studio-eyebrow"><span class="studio-live-mark"></span> THE FUTURE OF EVENT ACCESS</div>
-          <h1>Good events<br>start at the<br><em>front door.</em></h1>
-          <p>Turn your guest list into individual QR passes. Give every gate a smarter way to check in, and every guest a better arrival.</p>
-          <div class="studio-hero-actions"><button id="egGetStarted" class="studio-button studio-primary" type="button">Create your event <span aria-hidden="true">↗</span></button><a class="studio-button studio-outline" href="gate/">Open gate scanner <span aria-hidden="true">→</span></a></div>
-          <div class="studio-trust"><span>✓ Browser-based</span><span>✓ Open source</span><span>✓ No staff account</span></div>
-        </div>
-        <div class="studio-hero-visual" aria-label="Illustrative product preview">
-          <div class="studio-visual-top"><span>ENTRYGO® / EXPERIENCE</span><span>01 — 03</span></div>
-          <div class="studio-event-photo" role="img" aria-label="Event crowd"></div>
-          <div class="studio-orbit" aria-hidden="true"></div>
-          <div class="studio-ticket-mock"><span>ENTRYGO / ACCESS</span><strong>THE<br>MAIN<br>EVENT.</strong><div class="studio-ticket-cut"></div><small>ADMIT ONE · SAMPLE PASS</small><div class="studio-barcode" aria-hidden="true"></div></div>
-          <div class="studio-scan-mock"><div class="studio-mock-check">✓</div><div><b>Entry accepted</b><small>Illustrative scanner result</small></div></div>
-          <div class="studio-visual-bottom">DESIGNED FOR THE MOMENT THAT MATTERS.</div>
-        </div>
-      </section>
-      <div class="studio-usecases"><span>MADE FOR REAL EVENTS</span><strong>College fests</strong><strong>Hackathons</strong><strong>Conferences</strong><strong>Live shows</strong></div>
-      <section class="studio-product" id="studioProduct">
-        <div class="studio-section-heading"><div><p class="studio-eyebrow">01 / THE PLATFORM</p><h2>Everything you need.<br>Nothing in your way.</h2></div><p>Three connected experiences. One simple event workflow, from registration to admission.</p></div>
-        <div class="studio-tour">
-          <div class="studio-tour-controls" aria-label="Product walkthrough">
-            <button class="studio-tour-button" type="button" data-tour="0" aria-pressed="true"><span>01</span><div><b>Organise</b><small>Build your guest list</small></div><span aria-hidden="true">↗</span></button>
-            <button class="studio-tour-button" type="button" data-tour="1" aria-pressed="false"><span>02</span><div><b>Issue</b><small>Share digital passes</small></div><span aria-hidden="true">↗</span></button>
-            <button class="studio-tour-button" type="button" data-tour="2" aria-pressed="false"><span>03</span><div><b>Admit</b><small>Verify at any gate</small></div><span aria-hidden="true">↗</span></button>
-          </div>
-          <div class="studio-tour-display" id="studioTourDisplay" aria-live="polite"></div>
-        </div>
-      </section>
-      <section class="studio-bento">
-        <article class="studio-bento-wide"><p class="studio-eyebrow">02 / BUILT FOR THE FLOOR</p><h2>Speed at the gate.<br>Clarity at the desk.</h2><p>Camera scanning, photo decoding and name lookup give your team several ways to verify an attendee.</p><a class="studio-text-link" href="gate/">Explore the gate scanner →</a><div class="studio-bento-art" aria-hidden="true"><div></div><div></div><div></div><div></div><span></span></div></article>
-        <article><div class="studio-feature-icon" aria-hidden="true">01</div><h3>Single-entry verification.</h3><p>Each production pass is checked against the event. Repeat admissions are flagged across connected gates.</p></article>
-        <article><div class="studio-feature-icon" aria-hidden="true">CSV</div><h3>Your list. Your workflow.</h3><p>Import registrations, create individual passes and distribute them using your existing messaging tools.</p></article>
-      </section>
-      <section class="studio-access">
-        <div><p class="studio-eyebrow">03 / GET STARTED</p><h2>Make your next<br>event flow.</h2><p>Bring your registrations, set up your gates, and get ready for the first arrival.</p><a class="studio-text-link" href="gate/">Already have a gate code? →</a></div>
-        <div class="hero-auth-console studio-auth" id="egAuth" tabindex="-1"><p class="studio-eyebrow">ORGANISER WORKSPACE</p><h3>Sign in to EntryGo</h3><p class="studio-muted">Create events and manage digital passes.</p><p class="err" id="sErr" role="alert" ${errMsg ? "" : "hidden"}>${esc(errMsg)}</p>
+  <div class="orbit-landing">
+    <section class="orbit-hero">
+      <div class="orbit-hero-copy"><p class="orbit-kicker"><i></i> EVENT ACCESS, SIMPLIFIED</p><h1>Great events.<br>Seamless <em>entry.</em></h1><p>From registration to the front gate. Issue unique QR passes, manage attendees and verify admission in one connected workspace.</p><div class="orbit-actions"><button type="button" id="egGetStarted" class="orbit-btn orbit-primary">Get started <span>↗</span></button><a href="gate/" class="orbit-btn">Open scanner <span>→</span></a></div><small>No app installation required. Gate staff join with a code.</small></div>
+      <div class="orbit-hero-art" aria-label="Illustration of the EntryGo ticket and gate workflow"><div class="orbit-art-grid"></div><div class="orbit-art-ring ring-one"></div><div class="orbit-art-ring ring-two"></div><div class="orbit-art-label"><span>ENTRYGO / EXPERIENCE</span><span>PRODUCT PREVIEW</span></div><div class="orbit-art-ticket"><p>ENTRYGO / ACCESS</p><strong>ALL<br>ACCESS.</strong><div class="orbit-art-perf"></div><small>ILLUSTRATIVE PASS</small><div class="orbit-art-bars"></div></div><div class="orbit-art-result"><span>✓</span><div><b>Entry accepted</b><small>Sample scanner result</small></div></div><div class="orbit-art-caption">One pass. One arrival.</div></div>
+    </section>
+    <div class="orbit-trust"><span>BUILT FOR</span><b>College festivals</b><b>Hackathons</b><b>Conferences</b><b>Live events</b></div>
+    <section class="orbit-flow"><div class="orbit-section-title"><p class="orbit-kicker">HOW IT WORKS</p><h2>Three steps. One workflow.</h2></div><div class="orbit-flow-grid"><article><span>01 / ORGANISE</span><h3>Create your event.</h3><p>Set your schedule and import attendee registrations.</p></article><article><span>02 / ISSUE</span><h3>Send individual passes.</h3><p>Generate unique links and share them with attendees.</p></article><article><span>03 / ADMIT</span><h3>Scan at the entrance.</h3><p>Check admission and identify repeat scans across gates.</p></article></div></section>
+    <section class="orbit-auth-section"><div><p class="orbit-kicker">YOUR NEXT EVENT</p><h2>Ready when<br>you are.</h2><p>Start with your guest list. We'll bring the entry workflow together.</p></div><div class="hero-auth-console studio-auth" id="egAuth" tabindex="-1"><p class="studio-eyebrow">ORGANISER WORKSPACE</p><h3>Sign in to EntryGo</h3><p class="studio-muted">Create events and manage digital passes.</p><p class="err" id="sErr" role="alert" ${errMsg ? "" : "hidden"}>${esc(errMsg)}</p>
         ${(!sb || cfg.googleSignIn !== false) ? `<button class="google-auth-btn" type="button" id="google"><span class="gdisc">${sb ? I.google : I.arrow}</span><span>${sb ? "Continue with Google" : "Open local demo"}</span></button>` : ""}
         ${sb && cfg.emailSignIn ? `<form id="signin" class="stack" novalidate><label for="email">Email address</label><input class="input" type="email" id="email" placeholder="you@example.com" autocomplete="email" required><button class="btn" type="submit" id="sendBtn"><span class="label">Send sign-in link</span></button></form>` : ""}
         ${sb && cfg.googleSignIn === false && !cfg.emailSignIn ? '<p class="err">Sign-in methods are disabled. Contact your administrator.</p>' : ""}
-        <p class="studio-muted">${sb ? "Gate staff can join without an organiser account." : "Local demo only. Do not use demo data for real admission."}</p></div>
-      </section>
-      <section class="studio-faq"><div><p class="studio-eyebrow">04 / GOOD TO KNOW</p><h2>A few answers.</h2><p>Need more help? <a href="mailto:entrygo@shahdhairyah.in">Contact us.</a></p></div><div>
-        <details><summary>Do guests need to install an app?</summary><p>No. Guests open their individual pass link in a browser and show the QR at the gate.</p></details>
-        <details><summary>Does gate staff need an account?</summary><p>No. Staff enter the organiser-provided gate code and choose their gate position.</p></details>
-        <details><summary>Can someone reuse a screenshot?</summary><p>A production pass can be admitted only once. Keep your private pass link safe.</p></details>
-        <details><summary>Does the scanner work offline?</summary><p>Production admissions need a server connection. A previously cached attendee pass may still be displayed, but the gate must verify it online.</p></details></div></section>
-    </div>`;
-  const goAuth = () => {
-    const target = view.querySelector("#egAuth");
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-  };
-  view.querySelector("#egGetStarted").addEventListener("click", goAuth);
-  roleEl.querySelector("#egNavLogin").addEventListener("click", goAuth);
-  const previews = [
-    '<div class="studio-preview-header"><span>EVENT WORKSPACE</span><span>ILLUSTRATION</span></div><h3>Guests, in one place.</h3><div class="studio-preview-table"><div><b>Registration sheet</b><span>CSV</span></div><div><span>Guest name</span><span>Pass tier</span></div><div><span>Sample attendee A</span><span>Standard</span></div><div><span>Sample attendee B</span><span>VIP</span></div></div><div class="studio-preview-note">Import → Generate → Share</div>',
-    '<div class="studio-preview-header"><span>DIGITAL PASS</span><span>ILLUSTRATION</span></div><h3>One guest. One pass.</h3><div class="studio-preview-pass"><b>THE MAIN EVENT.</b><span>Sample attendee</span><div class="studio-fake-code" aria-hidden="true">✳</div><small>Illustration only · not a scannable QR</small></div><div class="studio-preview-note">Copy links or share using your own apps.</div>',
-    '<div class="studio-preview-header"><span>GATE WORKSPACE</span><span>ILLUSTRATION</span></div><h3>A clear decision.</h3><div class="studio-preview-result"><b>✓ Entry accepted</b><span>Sample first admission</span></div><div class="studio-preview-result studio-preview-duplicate"><b>× Already scanned</b><span>Sample repeat admission</span></div><div class="studio-preview-note">Production verdicts come from server verification.</div>'
-  ];
-  const panel = view.querySelector("#studioTourDisplay");
-  const controls = [...view.querySelectorAll("[data-tour]")];
-  function showPreview(index) {
-    controls.forEach((el, i) => el.setAttribute("aria-pressed", String(i === index)));
-    panel.innerHTML = previews[index];
-  }
-  controls.forEach((el, i) => el.addEventListener("click", () => showPreview(i)));
-  showPreview(0);
+        <p class="studio-muted">${sb ? "Gate staff can join without an organiser account." : "Local demo only. Do not use demo data for real admission."}</p></div></section>
+    <section class="orbit-questions"><h2>Good to know.</h2><div><details><summary>Do gate staff need an account?</summary><p>No. They join using the event's gate code.</p></details><details><summary>Can a pass be used more than once?</summary><p>Production admission is checked at the gate. A pass is accepted once; keep your link private.</p></details><details><summary>Does scanning work offline?</summary><p>Production gate verification requires a server connection.</p></details></div></section>
+  </div>`;
+  const goAuth = () => { const el = view.querySelector("#egAuth"); el.focus({preventScroll:true}); el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"}); };
+  view.querySelector("#egGetStarted").addEventListener("click",goAuth);
+  roleEl.querySelector("#egNavLogin").addEventListener("click",goAuth);
   const redirectTarget = location.hostname === "localhost" || location.hostname === "127.0.0.1"
     ? location.origin + location.pathname
     : "https://entrygo.live/";
@@ -388,7 +332,7 @@ function checkInbox(email) {
 
 // ─────────────────────────────────────────────── events list
 
-async function listView() {
+async function listView(version = routeVersion) {
   document.title = "Your events · EntryGo";
   view.innerHTML = `<div class="skeleton" style="height:220px"></div>`;
   let data = [];
@@ -408,100 +352,34 @@ async function listView() {
       .select("id,name,club,starts_at,venue,art,gp_passes(count),gp_scans(count)")
       .eq("gp_scans.is_first", true)
       .order("starts_at", { ascending: false });
+    if (!routeCurrent(version)) return;
     if (res.error) return fail(res.error);
-    data = res.data;
+    data = res.data || [];
   }
-  const now = Date.now();
-  const stubs = data.map((e) => {
-    const total = e.gp_passes?.[0]?.count ?? 0, checked = e.gp_scans?.[0]?.count ?? 0;
-    const past = new Date(e.starts_at).getTime() < now - 12 * 3600e3;
-    const pct = total ? Math.min(100, Math.round((checked / total) * 100)) : 0;
-    return `
-      <a class="stub" href="#/e/${e.id}" style="${past ? "opacity:.75" : ""}">
-        <span class="stub-art" style="background-image:url('${artUrl(e.art, true)}')"></span>
-        <span class="stub-body">
-          <span class="stub-name ink">${escT(e.name)}</span>
-          <span class="stub-meta">${esc(fmtWhen(e.starts_at))}${e.venue ? ` · ${esc(e.venue)}` : ""}</span>
-          <div class="stub-progress-wrap" style="margin-top:6px;background:rgba(255,255,255,0.08);height:4px;border-radius:2px;overflow:hidden">
-            <div style="background:linear-gradient(90deg,#38BDF8,#10B981);height:100%;width:${pct}%;border-radius:2px"></div>
-          </div>
-        </span>
-        <span class="stub-count" style="display:flex;flex-direction:column;align-items:flex-end">
-          <strong style="font-size:16px;color:#F8FAFC">${checked} / ${total}</strong>
-          <small style="color:#94A3B8">${total ? `${pct}% checked in` : "no passes yet"}</small>
-        </span>
-      </a>`;
-  }).join("");
-
-  const totalEventsCount = data.length;
-  const totalPassesAll = data.reduce((acc, e) => acc + (e.gp_passes?.[0]?.count || 0), 0);
-  const totalCheckedAll = data.reduce((acc, e) => acc + (e.gp_scans?.[0]?.count || 0), 0);
-  const overallPct = totalPassesAll ? Math.min(100, Math.round((totalCheckedAll / totalPassesAll) * 100)) : 0;
-
-  view.innerHTML = `
-    <section class="stack eg-dashboard studio-dashboard" style="margin:0 auto;width:100%">
-      <!-- Header Row -->
-      <div class="head-row" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
-        <div>
-          <p class="eg-kicker">ORGANISER / WORKSPACE</p><h1 class="head" style="margin:0;font-size:28px">Your events</h1>
-          <p style="margin:4px 0 0;font-size:13px;color:#94A3B8">Manage club events, generate verified QR passes, and oversee live gates</p>
-        </div>
-        <a class="btn-primary compact" href="#/new" style="margin:0">
-          <span class="tix">${I.ticket}</span>
-          <span class="label">Create Event</span>
-          <span class="arrow">${I.arrow}</span>
-        </a>
-      </div>
-
-      <!-- Overview KPI Cards -->
-      ${totalEventsCount ? `
-        <div class="overview-kpis">
-          <div class="kpi-card">
-            <div class="kpi-card-header">
-              <span class="kpi-card-label">All events</span>
-              <span class="kpi-card-icon">🎪</span>
-            </div>
-            <div class="kpi-card-val">${totalEventsCount}</div>
-            <div class="kpi-card-sub">College club events</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-card-header">
-              <span class="kpi-card-label">Total Passes</span>
-              <span class="kpi-card-icon">🎟️</span>
-            </div>
-            <div class="kpi-card-val">${totalPassesAll}</div>
-            <div class="kpi-card-sub">Registered attendees</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-card-header">
-              <span class="kpi-card-label">Checked In</span>
-              <span class="kpi-card-icon">⚡</span>
-            </div>
-            <div class="kpi-card-val" style="color:#34D399">${totalCheckedAll}</div>
-            <div class="kpi-card-sub">${overallPct}% admitted through gate</div>
-          </div>
-        </div>
-      ` : ""}
-
-      ${data.length ? `
-        <div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
-          <span style="font-size:13px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:0.04em">Event Catalog (${data.length})</span>
-        </div>
-        <div class="stubs-list stack" style="gap:12px">${stubs}</div>
-      ` : `
-        <div class="empty" style="text-align:center;padding:50px 24px;background:rgba(15,23,42,0.6);border:1px dashed rgba(56,189,248,0.3);border-radius:24px;margin-top:16px">
-          <div style="font-size:52px;margin-bottom:14px">🎪</div>
-          <h3 style="color:#F8FAFC;font-size:24px;margin:0 0 10px">No events created yet</h3>
-          <p class="sub" style="color:#94A3B8;max-width:420px;margin:0 auto 24px;font-size:14.5px;line-height:1.5">Create your first college tech fest, DJ night, or hackathon. Upload your spreadsheet and every attendee gets their cryptographic QR ticket.</p>
-          <a class="btn-primary compact" href="#/new" style="display:inline-flex;margin:0 auto">
-            <span class="tix">${I.ticket}</span>
-            <span class="label">Create your first event</span>
-            <span class="arrow">${I.arrow}</span>
-          </a>
-        </div>`}
-    </section>`;
+  if (!routeCurrent(version)) return;
+  const counts = e => ({total:Number(e.gp_passes?.[0]?.count || 0),checked:Number(e.gp_scans?.[0]?.count || 0)});
+  const total = data.reduce((n,e)=>n+counts(e).total,0), checked = data.reduce((n,e)=>n+counts(e).checked,0);
+  const stats = [["Events",data.length],["Issued passes",total],["Checked in",checked],["Admission rate",total?Math.round(100*checked/total)+"%":"—"]];
+  view.innerHTML = `<div class="orbit-workspace"><aside class="orbit-sidebar"><p class="orbit-kicker">WORKSPACE</p><a href="#" aria-current="page">Overview</a><a href="#/new">Create event</a><a href="gate/">Gate scanner ↗</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside><div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">ORGANISER / OVERVIEW</p><h1>Your events.</h1><p>Manage registrations, digital passes and admission in one place.</p></div><a class="orbit-btn orbit-primary" href="#/new">+ Create event</a></div><div class="orbit-kpis">${stats.map(([label,value])=>orbitMetric(label,value)).join("")}</div><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">EVENT LIBRARY</p><h2>All events <span id="orbitEventCount">${data.length}</span></h2></div><div class="orbit-event-filters"><input id="orbitEventSearch" type="search" placeholder="Search events" aria-label="Search events"><select id="orbitEventSort" aria-label="Sort events"><option value="recent">Latest event date</option><option value="old">Earliest event date</option><option value="name">Name A–Z</option></select></div></div><div id="orbitEventGrid" class="orbit-event-grid"></div></section></div></div>`;
+  const render = () => {
+    const q=view.querySelector("#orbitEventSearch").value.trim().toLowerCase(), sort=view.querySelector("#orbitEventSort").value;
+    const items=data.filter(e=>[e.name,e.club,e.venue].some(v=>String(v||"").toLowerCase().includes(q))).sort((a,b)=>sort==="name"?String(a.name).localeCompare(String(b.name)):sort==="old"?new Date(a.starts_at)-new Date(b.starts_at):new Date(b.starts_at)-new Date(a.starts_at));
+    view.querySelector("#orbitEventCount").textContent=items.length;
+    view.querySelector("#orbitEventGrid").innerHTML=items.map(e=>{const {total,checked}=counts(e);const pct=total?Math.min(100,Math.round(100*checked/total)):0;return `<a class="orbit-event-card" href="#/e/${esc(e.id)}"><div class="orbit-card-art" style="background-image:url('${artUrl(e.art,true)}')"><span>EVENT</span></div><div class="orbit-card-body"><p class="orbit-kicker">${esc(e.club||"EVENT WORKSPACE")}</p><h3>${esc(e.name)}</h3><p>${esc(fmtWhen(e.starts_at))}${e.venue?" · "+esc(e.venue):""}</p><div class="orbit-card-progress"><span>Checked in</span><b>${checked} / ${total}</b></div><progress max="100" value="${pct}" aria-label="Admission progress"></progress><div class="orbit-card-bottom">Open dashboard <span>↗</span></div></div></a>`;}).join("") || `<div class="orbit-empty"><h3>${data.length?"No matching events":"Create your first event."}</h3><p>${data.length?"Try another search.":"Create an event, then issue your first digital pass."}</p>${data.length?"":'<a class="orbit-btn orbit-primary" href="#/new">Create event ↗</a>'}</div>`;
+  };
+  view.querySelector("#orbitEventSearch").addEventListener("input",render);
+  view.querySelector("#orbitEventSort").addEventListener("change",render);
+  render();
 }
-
+function orbitMetric(label,value,id="") { return `<div class="orbit-metric"><span>${esc(label)}</span><strong ${id?'id="'+id+'"':""}>${esc(String(value))}</strong></div>`; }
+function orbitEventNav(id,screen) { return `<aside class="orbit-sidebar"><p class="orbit-kicker">EVENT WORKSPACE</p><a href="#">← All events</a><a href="#/e/${esc(id)}" ${screen==="event"?'aria-current="page"':""}>Overview</a><a href="#/e/${esc(id)}/passes" ${screen==="passes"?'aria-current="page"':""}>Passes &amp; attendees</a><a href="#/e/${esc(id)}/edit" ${screen==="edit"?'aria-current="page"':""}>Event settings</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside>`; }
+function orbitCounts(state) { const t=state.passes.length,c=state.first.size; return [t,c,Math.max(0,t-c),t?Math.round(100*c/t)+"%":"—"]; }
+function updateOrbitMetrics(state) {
+  if (view.dataset.event!==state.ev.id) return;
+  orbitCounts(state).forEach((v,i)=>{const e=view.querySelector("#orbitMetric"+i);if(e)e.textContent=v;});
+  const count=view.querySelector("#pcount");if(count)count.textContent=plural(state.passes.length,"pass","passes");
+  const gate=view.querySelector("#orbitOpenGate");if(gate)gate.href=gateUrl(state.ev.gate_code);
+}
 // ─────────────────────────────────────────────── create / edit event
 
 function nextSaturday() {
@@ -512,7 +390,7 @@ function nextSaturday() {
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
-async function eventForm(id = null) {
+async function eventForm(id = null, version = routeVersion) {
   let ev = { name: "", club: "", venue: "", art: 0, starts_at: null };
   if (id) {
     if (localBackend.isDemoSession() || !sb) {
@@ -524,18 +402,19 @@ async function eventForm(id = null) {
       ev = data;
     }
   }
+  if (!routeCurrent(version)) return;
   const when = ev.starts_at ? new Date(ev.starts_at) : (() => { const d = nextSaturday(); d.setHours(18, 0, 0, 0); return d; })();
   document.title = `${id ? "Edit" : "New"} event · EntryGo`;
 
   view.innerHTML = `
-    <div style="max-width:1080px;margin:0 auto;width:100%">
+    <div class="orbit-form-shell">
       <a class="backlink" href="${id ? `#/e/${id}` : "#"}">${I.back}${id ? "Back to the event" : "Your events"}</a>
       <div class="form-layout-wrap">
         <!-- Form Left -->
         <form id="evForm" class="stack" novalidate>
           <div style="display:flex;justify-content:space-between;align-items:flex-end">
             <h1 class="head" style="margin:0">${id ? "Edit event" : "New event"}</h1>
-            <span style="font-size:12px;color:#38BDF8;font-family:monospace;letter-spacing:0.05em">LIVE SYNC READY</span>
+            <span style="font-size:12px;color:#38BDF8;font-family:monospace;letter-spacing:0.05em">EVENT SETTINGS</span>
           </div>
 
           <label class="field">
@@ -801,82 +680,10 @@ async function loadEventState(id) {
   return state;
 }
 
-async function eventView(id) {
-  view.innerHTML = `<div class="skeleton" style="height:520px"></div>`;
-  let state;
-  try {
-    state = await loadEventState(id);
-    if (!state) return;
-  } catch (e) { return fail(e); }
-  const { ev } = state;
-
-  document.title = `${typo(ev.name)} · EntryGo`;
-  view.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-      <a class="backlink" href="#" style="margin:0">${I.back}Back to All Events</a>
-      <div style="display:flex;gap:8px">
-        <a class="btn small" href="#/e/${id}/edit" style="background:#1E293B;color:#F8FAFC">${I.gear || "✏️"} Edit Details</a>
-        <a class="btn small" href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener" style="background:#0284C7;color:#fff">${I.qr} Open Gate</a>
-      </div>
-    </div>
-
-    <div class="dash">
-      <div class="left stack">
-        <div class="poster" id="poster" style="position:relative;overflow:hidden">
-          <div class="poster-hero-overlay"></div>
-          <div style="position:absolute;top:14px;right:14px;display:flex;gap:6px;z-index:3">
-            <span style="font-size:11px;background:rgba(15,23,42,0.85);backdrop-filter:blur(8px);border:1px solid rgba(56,189,248,0.35);color:#38BDF8;font-weight:800;padding:4px 12px;border-radius:20px;letter-spacing:0.05em;box-shadow:0 0 15px rgba(56,189,248,0.25)">⚡ LIVE EVENT</span>
-          </div>
-          <div style="position:relative;z-index:2;margin-top:auto">
-            <h1 class="poster-title ink" style="font-size:clamp(26px,7vw,36px);margin-bottom:4px;color:#F8FAFC">${escT(ev.name)}</h1>
-            ${ev.club ? `<p class="poster-club" style="color:#38BDF8;font-weight:600;margin:0 0 6px">${esc(ev.club)}</p>` : ""}
-            <div class="poster-quick-stats-strip">
-              <span class="poster-stat-pill">📅 ${esc(fmtWhen(ev.starts_at))}</span>
-              ${ev.venue ? `<span class="poster-stat-pill">📍 ${esc(ev.venue)}</span>` : ""}
-            </div>
-          </div>
-        </div>
-        <div id="regSlot" class="stack"></div>
-        <div class="stat grain" id="stat"></div>
-        <div id="analyticsSlot"></div>
-        <div class="gatebox" id="gatebox"></div>
-      </div>
-      <div class="right stack">
-        <div class="pm-launch-card">
-          <div class="pm-launch-head">
-            <div>
-              <span class="pm-launch-eyebrow">PASSES & ATTENDEES</span>
-              <h2 class="head" style="margin:4px 0 0;font-size:24px">Pass Management</h2>
-              <p style="margin:4px 0 0;font-size:13px;color:#94A3B8">View, search, filter, change tiers, and dispatch passes in a dedicated workspace.</p>
-            </div>
-            <span class="fine" id="pcount">${state.passes.length ? `<span class="sync-pulse" title="1-sec live sync"></span> ${plural(state.passes.length, "pass", "passes")}` : "0 passes"}</span>
-          </div>
-          <div class="pm-launch-metrics">
-            <div class="pm-metric-box">
-              <span class="pm-metric-val">${state.passes.length}</span>
-              <span class="pm-metric-lbl">Total Passes</span>
-            </div>
-            <div class="pm-metric-box">
-              <span class="pm-metric-val" style="color:#34D399">${state.first.size}</span>
-              <span class="pm-metric-lbl">Checked In</span>
-            </div>
-            <div class="pm-metric-box">
-              <span class="pm-metric-val" style="color:#FBBF24">${Math.max(0, state.passes.length - state.first.size)}</span>
-              <span class="pm-metric-lbl">Pending</span>
-            </div>
-          </div>
-          <a class="btn primary pm-launch-btn" href="#/e/${id}/passes">
-            Open Pass Management →
-          </a>
-        </div>
-        <div class="danger-zone" style="margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08);display:flex;justify-content:space-between;align-items:center">
-          <span style="font-size:12px;color:#64748B">Event ID: <code style="font-size:11px">${id.slice(0, 8)}...</code></span>
-          <button class="btn small danger" type="button" id="del">${I.trash}Delete event</button>
-        </div>
-      </div>
-    </div>`;
-  view.querySelector("#poster").style.backgroundImage = `url("${artUrl(ev.art)}")`;
-
+async function eventView(id, version = routeVersion) {
+  view.dataset.event=id; view.dataset.screen="event";
+  view.innerHTML = `<div class="orbit-workspace">${orbitEventNav(id,"event")}<div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">EVENT / OVERVIEW</p><h1>${esc(ev.name)}</h1><p>${esc(fmtWhen(ev.starts_at))}${ev.venue?" · "+esc(ev.venue):""}</p></div><div class="orbit-actions"><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit event</a><a class="orbit-btn orbit-primary" id="orbitOpenGate" href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener noreferrer">Open gate ↗</a></div></div><div class="orbit-event-banner"><div class="orbit-event-banner-art" id="poster"></div><div><p class="orbit-kicker">${esc(ev.club||"EVENT OPERATIONS")}</p><h2>Everything in control.</h2><p>Issue passes, share gate access and monitor admissions.</p><a class="orbit-btn" href="#/e/${esc(id)}/passes">Manage attendees ↗</a></div></div><div class="orbit-kpis">${["Issued passes","Checked in","Remaining","Admission rate"].map((l,i)=>orbitMetric(l,orbitCounts(state)[i],"orbitMetric"+i)).join("")}</div><div class="orbit-detail-grid"><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">01 / REGISTRATIONS</p><h2>Issue digital passes</h2></div></div><div id="regSlot" class="stack"></div></section><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">02 / STAFF ACCESS</p><h2>Gate access</h2></div></div><div class="gatebox" id="gatebox"></div></section><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">03 / ADMISSION</p><h2>Check-in performance</h2></div></div><div id="stat"></div></section><section class="orbit-panel orbit-pass-launch"><p class="orbit-kicker">04 / ATTENDEES</p><h2>Pass management</h2><p>Search, filter, update tiers, dispatch links and export the event's passes.</p><strong id="pcount">${plural(state.passes.length,"pass","passes")}</strong><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/passes">Open pass workspace ↗</a></section><section class="orbit-panel orbit-full"><div class="orbit-panel-title"><div><p class="orbit-kicker">05 / ANALYTICS</p><h2>Gate activity</h2></div></div><div id="analyticsSlot"></div></section></div><section class="orbit-danger"><span>Event ID · ${esc(id.slice(0,8))}</span><button class="orbit-btn orbit-danger-btn" type="button" id="del">${I.trash}Delete event</button></section></div></div>`;
+  view.querySelector("#poster").style.backgroundImage = "url("+JSON.stringify(artUrl(ev.art))+")";
   renderReg(state);
   renderStat(state);
   renderAnalytics(state);
@@ -899,84 +706,21 @@ async function eventView(id) {
     location.hash = "";
   });
 
-  if (sb) startLive(state);
+  if (sb && !localBackend.isDemoSession()) startLive(state);
 }
 
-async function passManagementView(id) {
-  view.innerHTML = `<div class="skeleton" style="height:520px"></div>`;
-  let state;
-  try {
-    state = await loadEventState(id);
-    if (!state) return;
-  } catch (e) { return fail(e); }
-
-  state.pageSize = 20;
-  state.shown = 20;
-  const { ev, passes, first } = state;
-  const total = passes.length;
-  const checkedIn = first.size;
-  const pending = Math.max(0, total - checkedIn);
-  const pct = total ? Math.round((checkedIn / total) * 100) : 0;
-  const vipCount = passes.filter(p => String(p.tier || "").toLowerCase() === "vip").length;
-
-  document.title = `Pass Management · ${typo(ev.name)} · EntryGo`;
-  view.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
-      <a class="backlink" href="#/e/${id}" style="margin:0">${I.back}Back to ${escT(ev.name)}</a>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a class="btn small" href="#/e/${id}/edit" style="background:#1E293B;color:#F8FAFC">${I.gear || "✏️"} Edit Event</a>
-        <a class="btn small" href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener" style="background:#0284C7;color:#fff">${I.qr} Open Gate</a>
-      </div>
-    </div>
-
-    <div class="pm-page-shell">
-      <div class="pm-hero">
-        <div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-            <span class="pm-launch-eyebrow">PASS MANAGEMENT</span>
-            ${ev.club ? `<span class="poster-stat-pill" style="font-size:11px;padding:2px 10px">${esc(ev.club)}</span>` : ""}
-          </div>
-          <h1 class="head" style="margin:0;font-size:clamp(24px,4vw,32px);color:#F8FAFC">${escT(ev.name)}</h1>
-          <p style="margin:4px 0 0;font-size:13px;color:#94A3B8">Search attendees, filter by status or tier, upgrade passes, and dispatch links.</p>
-        </div>
-        <span class="fine" id="pcount"></span>
-      </div>
-
-      <div class="pm-kpi-grid">
-        <div class="pm-kpi-card">
-          <span class="pm-kpi-label">Total Passes</span>
-          <strong class="pm-kpi-value">${total}</strong>
-        </div>
-        <div class="pm-kpi-card">
-          <span class="pm-kpi-label">Checked In</span>
-          <strong class="pm-kpi-value" style="color:#34D399">${checkedIn} <span class="pm-kpi-sub">(${pct}%)</span></strong>
-        </div>
-        <div class="pm-kpi-card">
-          <span class="pm-kpi-label">Pending Entry</span>
-          <strong class="pm-kpi-value" style="color:#FBBF24">${pending}</strong>
-        </div>
-        <div class="pm-kpi-card">
-          <span class="pm-kpi-label">VIP Passes</span>
-          <strong class="pm-kpi-value" style="color:#38BDF8">${vipCount}</strong>
-        </div>
-      </div>
-
-      <div class="pm-workspace stack">
-        <div id="passTools" class="stack"></div>
-        <ul class="passlist pm-passlist" id="plist"></ul>
-        <div class="more-row" id="more"></div>
-      </div>
-    </div>
-  `;
-
+async function passManagementView(id, version = routeVersion) {
+  view.dataset.event=id; view.dataset.screen="passes";
+  view.innerHTML = `<div class="orbit-workspace">${orbitEventNav(id,"passes")}<div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">EVENT / ATTENDEES</p><h1>Pass management.</h1><p>${esc(ev.name)} · Search, dispatch and manage admission passes.</p></div><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}">+ Issue passes</a></div><div class="orbit-kpis">${["Total passes","Checked in","Pending entry","Admission rate"].map((l,i)=>orbitMetric(l,orbitCounts(state)[i],"orbitMetric"+i)).join("")}</div><section class="orbit-panel orbit-pass-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">ATTENDEE DIRECTORY</p><h2>All passes</h2></div><span id="pcount" class="orbit-count"></span></div><div id="passTools" class="stack"></div><div class="orbit-table-heading"><span>Attendee</span><span>Admission / contact</span><span>Actions</span></div><ul class="passlist pm-passlist orbit-passlist" id="plist"></ul><div class="more-row" id="more"></div></section></div></div>`;
   renderPassTools(state);
   renderList(state);
-  if (sb) startLive(state);
+  if (sb && !localBackend.isDemoSession()) startLive(state);
 }
 
 // ── registrations: file / paste → preview → generate ──
 function renderReg(state) {
   const slot = view.querySelector("#regSlot");
+  if (!slot) return;
   const has = state.passes.length;
   const up = state.upload;
   if (!up) {
@@ -1341,7 +1085,7 @@ function renderAnalytics(state) {
   const totalBounced = state.bounced || 0;
 
   // Gate breakdown calculation
-  const gateCounts = {};
+  const gateCounts = Object.create(null);
   scans.forEach(s => {
     const g = s.gate || "Gate 1";
     gateCounts[g] = (gateCounts[g] || 0) + 1;
@@ -1349,7 +1093,7 @@ function renderAnalytics(state) {
 
   // Calculate live scan velocity (scans in last 10 minutes)
   const now = Date.now();
-  const recentScans = scans.filter(s => (now - new Date(s.scanned_at).getTime()) <= 10 * 60 * 1000).length;
+  const recentScans = scans.filter(s => (now - new Date(s.scanned_at).getTime()) >= 0 && (now - new Date(s.scanned_at).getTime()) <= 10 * 60 * 1000).length;
   const velocityPerMin = (recentScans / 10).toFixed(1);
 
   // Time-slice buckets (e.g. 5 intervals)
@@ -1361,7 +1105,7 @@ function renderAnalytics(state) {
       buckets[4 - diffMins]++;
     }
   });
-  const maxBucket = Math.max(...buckets, 1);
+  const peak = Math.max(...buckets), maxBucket = Math.max(peak,1);
 
   slot.innerHTML = `
     <div class="analytics-section">
@@ -1379,11 +1123,11 @@ function renderAnalytics(state) {
           <div class="kpi-value">${velocityPerMin} <small style="font-size:12px;color:#94A3B8;font-weight:normal">/ min</small></div>
         </div>
         <div class="stat-kpi-card">
-          <div class="kpi-label">Active Gates</div>
-          <div class="kpi-value">${Object.keys(gateCounts).length || 1} <small style="font-size:12px;color:#94A3B8;font-weight:normal">online</small></div>
+          <div class="kpi-label">Gates with admissions</div>
+          <div class="kpi-value">${Object.keys(gateCounts).length} <small style="font-size:12px;color:#94A3B8;font-weight:normal">recorded</small></div>
         </div>
         <div class="stat-kpi-card">
-          <div class="kpi-label">Fraud Attempts</div>
+          <div class="kpi-label">Repeat scans</div>
           <div class="kpi-value" style="color:${totalBounced ? "#FB7185" : "#34D399"}">${totalBounced} <small style="font-size:12px;color:#94A3B8;font-weight:normal">intercepted</small></div>
         </div>
       </div>
@@ -1391,13 +1135,13 @@ function renderAnalytics(state) {
       <!-- Velocity Bar Chart -->
       <div class="velocity-chart-wrap">
         <div style="font-size:11px;color:#94A3B8;margin-bottom:6px;display:flex;justify-content:space-between">
-          <span>Check-in Volume (Last 45 mins)</span>
-          <span style="color:#38BDF8">Peak: ${maxBucket} scans</span>
+          <span>Check-in volume (last 50 min)</span>
+          <span style="color:#38BDF8">Peak: ${peak} scans</span>
         </div>
         <div class="chart-bars-row">
           ${buckets.map((b, i) => `
             <div class="chart-col">
-              <div class="chart-bar-fill" style="height:${Math.max(6, (b / maxBucket) * 100)}%" title="${b} scans"></div>
+              <div class="chart-bar-fill" style="height:${(b / maxBucket) * 100}%" title="${b} scans"></div>
               <span class="chart-bar-label">${labels[i]}</span>
             </div>
           `).join("")}
@@ -1430,7 +1174,7 @@ function renderAnalytics(state) {
               <span>${alerts.length ? "🚨" : "🛡️"}</span>
               <strong>Multi-Gate Audit &amp; Fraud Alerts</strong>
             </div>
-            <span class="audit-badge ${alerts.length ? "warn" : "ok"}">${alerts.length ? `${alerts.length} Flagged` : "All Clear"}</span>
+            <span class="audit-badge ${alerts.length ? "warn" : "ok"}">${alerts.length ? `${alerts.length} Flagged` : "No patterns flagged"}</span>
           </div>
           ${alerts.length ? `
             <ul class="audit-alert-list">
@@ -1457,6 +1201,8 @@ function renderStat(state, bump = false) {
   const notIn = Math.max(0, total - checked);
   const pct = total ? Math.min(100, Math.round((checked / total) * 100)) : 0;
   const el = view.querySelector("#stat");
+  updateOrbitMetrics(state);
+  if (!el) return;
 
   // Breakdown counts by tier
   let vipCount = 0, backstageCount = 0, volunteerCount = 0, standardCount = 0;
@@ -1537,7 +1283,7 @@ function renderStat(state, bump = false) {
   `;
 
   el.setAttribute("aria-label", `Checked in ${checked} of ${total}`);
-  if (bump) {
+  if (bump && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     const n = el.querySelector("#snum");
     n?.animate([{ transform: "scale(1.06)", color: "#38BDF8" }, { transform: "scale(1)" }], { duration: 450, easing: "cubic-bezier(.16,1,.3,1)" });
   }
@@ -1546,6 +1292,7 @@ function renderStat(state, bump = false) {
 // ── gate code & links ──
 function renderGate(state, showQr = false) {
   const ev = state.ev, el = view.querySelector("#gatebox");
+  if (!el) return;
   const fullGateUrl = gateUrl(ev.gate_code);
   el.innerHTML = `
     <div>
@@ -1564,7 +1311,7 @@ function renderGate(state, showQr = false) {
       <button class="btn small" type="button" id="qrGate" aria-expanded="${showQr}">${I.qr}${showQr ? "Hide Gate QR" : "Show Gate QR"}</button>
       <button class="btn small danger" type="button" id="rot" style="border-color:rgba(244,63,94,0.3)">${I.refresh}New code</button>
     </div>
-    ${showQr ? `<div class="gate-qr">${qrSvg(fullGateUrl, { label: "QR to join the gate" })}<p class="fine" style="color:var(--blue);margin:0">Staff scan this with their phone camera to open the scanner with the code filled in.</p></div>` : ""}`;
+    ${showQr ? `<div class="gate-qr">${qrSvg(fullGateUrl, { label: "QR to join the gate", fg:"#101418",margin:4 })}<p class="fine" style="color:var(--blue);margin:0">Staff scan this with their phone camera to open the scanner with the code filled in.</p></div>` : ""}`;
 
   el.querySelector("#cpGate").addEventListener("click", async () => {
     (await copyText(ev.gate_code)) ? toast(`Gate code ${ev.gate_code} copied!`) : toast("Couldn't copy", "x");
@@ -1607,7 +1354,7 @@ Direct Link: ${fullGateUrl}`;
       data = res.data;
     }
     ev.gate_code = data;
-    renderGate(state, showQr);
+    if(view.dataset.event===ev.id){renderGate(state, showQr);updateOrbitMetrics(state);}
     toast("New gate code active. Previous code has been revoked.");
   });
 }
@@ -1988,6 +1735,8 @@ function sendHref(state, p) {
 
 function renderPassTools(state) {
   const el = view.querySelector("#passTools");
+  updateOrbitMetrics(state);
+  if (!el) return;
   const total = state.passes.length;
   const inCount = state.first.size;
   const outCount = Math.max(0, total - inCount);
@@ -2002,14 +1751,14 @@ function renderPassTools(state) {
     else stdC++;
   }
 
-  view.querySelector("#pcount").innerHTML = total ? `<span class="sync-pulse" title="1-sec live sync"></span> ${plural(total, "pass", "passes")}` : "";
+  view.querySelector("#pcount").textContent = plural(total,"pass","passes");
   if (!total) {
     el.innerHTML = `<div class="empty"><h3>No passes yet</h3><p class="sub" style="color:var(--blue)">Upload the registrations sheet and each row becomes a pass with its own link.</p></div>`;
     return;
   }
   el.innerHTML = `
     <!-- Bulk Send Pass Hero Row -->
-    <div style="background:linear-gradient(135deg,rgba(56,189,248,0.12),rgba(129,140,248,0.12));border:1px solid rgba(56,189,248,0.3);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <div class="orbit-dispatch">
       <div>
         <strong style="color:#F8FAFC;font-size:14px">Bulk Pass Dispatch</strong>
         <div style="font-size:12px;color:#94A3B8">Send tickets via WhatsApp & Email in a step-by-step queue</div>
@@ -2030,12 +1779,12 @@ function renderPassTools(state) {
     <div class="pass-filters-wrap">
       <div class="search">
         <span>${I.search}</span>
-        <input class="input" id="filter" placeholder="Search attendee name or contact" autocomplete="off" value="${esc(state.filter)}">
+        <input class="input" id="filter" aria-label="Search attendee name or contact" placeholder="Search attendee name or contact" autocomplete="off" value="${esc(state.filter)}">
       </div>
       
       <!-- Status Pills: All / Checked in / Not in -->
       <div class="filter-pills-row">
-        <div class="status-pills" id="statusPills" role="tablist" aria-label="Pass status filter">
+        <div class="status-pills" id="statusPills" role="group" aria-label="Pass status filter">
           <button type="button" class="pill-btn ${state.filterStatus === "all" ? "active" : ""}" data-status="all">All <span class="pill-badge">${total}</span></button>
           <button type="button" class="pill-btn pill-in ${state.filterStatus === "in" ? "active" : ""}" data-status="in">Checked in <span class="pill-badge">${inCount}</span></button>
           <button type="button" class="pill-btn pill-out ${state.filterStatus === "out" ? "active" : ""}" data-status="out">Not in <span class="pill-badge">${outCount}</span></button>
@@ -2052,7 +1801,7 @@ function renderPassTools(state) {
 
       <!-- Tier Pills: All / VIP / Backstage / Volunteer / Standard -->
       <div class="filter-pills-row" style="margin-top:6px">
-        <div class="status-pills" id="tierPills" role="tablist" aria-label="Tier filter">
+        <div class="status-pills" id="tierPills" role="group" aria-label="Tier filter">
           <button type="button" class="pill-btn ${(!state.filterTier || state.filterTier === "all") ? "active" : ""}" data-tier="all">All Tiers <span class="pill-badge">${total}</span></button>
           <button type="button" class="pill-btn ${state.filterTier === "vip" ? "active" : ""}" data-tier="vip" style="border-color:rgba(251,191,36,0.3)">⭐ VIP <span class="pill-badge">${vipC}</span></button>
           <button type="button" class="pill-btn ${state.filterTier === "backstage" ? "active" : ""}" data-tier="backstage" style="border-color:rgba(192,132,252,0.3)">⚡ Backstage <span class="pill-badge">${bkC}</span></button>
@@ -2085,6 +1834,7 @@ function renderPassTools(state) {
   el.querySelector("#filter").addEventListener("input", (e) => {
     clearTimeout(t);
     t = setTimeout(() => {
+      if(view.dataset.event!==state.ev.id || view.dataset.screen!=="passes")return;
       state.filter = e.target.value;
       state.shown = state.pageSize;
       renderList(state);
@@ -2136,17 +1886,17 @@ function rowHtml(state, p) {
 
   return `
     <li data-id="${p.id}">
-      <p class="pl-name">
-        ${esc(p.name)}
-        <select class="tier-select-inline ${tier.cssClass}" data-change-tier="${p.id}" title="Change attendee tier">
+      <div class="pl-name"><span class="orbit-person"><span class="orbit-person-avatar" aria-hidden="true">${esc((p.name||"?").trim().slice(0,1).toUpperCase())}</span><strong>${esc(p.name)}</strong></span><div class="orbit-person-details">
+        <select class="tier-select-inline ${tier.cssClass}" data-change-tier="${p.id}" aria-label="Change attendee tier" title="Change attendee tier">
+          ${!["Standard","VIP","Volunteer","Backstage"].includes(curTier)?`<option value="${esc(curTier)}" selected>${esc(curTier)}</option>`:""}
           <option value="Standard" ${curTier === "Standard" ? "selected" : ""}>🎟️ Standard</option>
           <option value="VIP" ${curTier === "VIP" ? "selected" : ""}>⭐ VIP</option>
           <option value="Volunteer" ${curTier === "Volunteer" ? "selected" : ""}>🤝 Volunteer</option>
           <option value="Backstage" ${curTier === "Backstage" ? "selected" : ""}>⚡ Backstage</option>
         </select>
         ${sentBadge}
-      </p>
-      <p class="pl-meta">${s ? `<span class="in">✓ In ${esc(fmtTime(s.scanned_at))} · ${esc(s.gate || "Gate 1")}</span> · ` : `<span style="color:#64748B">Not in</span> · `}<span style="font-family:monospace">${esc(maskContact(p.contact))}</span></p>
+      </div></div>
+      <p class="pl-meta">${s ? `<span class="in">✓ In ${esc(fmtTime(s.scanned_at))} · ${esc(s.gate || "Gate 1")}</span> · ` : `<span class="orbit-pending">Pending entry</span> · `}<span style="font-family:monospace">${esc(maskContact(p.contact))}</span></p>
       <div class="pl-actions">
         ${send && send.label === "Email" ? `<button class="icon-btn" type="button" data-preview-mail="${p.id}" aria-label="Preview and send email" title="Preview email">${send.icon}</button>` : (send ? `<a class="icon-btn" href="${esc(send.href)}" target="_blank" rel="noopener" data-mark-sent="${p.id}" aria-label="${send.label} ${esc(p.name)} their pass" title="${send.label}">${send.icon}</a>` : "")}
         <button class="icon-btn" type="button" data-copy="${esc(p.token)}" aria-label="Copy ${esc(p.name)}'s pass link" title="Copy link">${I.copy}</button>
@@ -2253,6 +2003,7 @@ function printBadges(state, list) {
 
 function renderList(state) {
   const ul = view.querySelector("#plist"), more = view.querySelector("#more");
+  if (!ul || !more) return;
   const f = state.filter.trim().toLowerCase();
 
   let list = state.passes;
@@ -2314,61 +2065,66 @@ function renderList(state) {
     const newTier = sel.value;
     const p = state.passes.find(x => x.id === passId);
     if (!p) return;
-    p.tier = newTier;
-
-    // Save instant local override by pass token & id
-    if (p.token) {
-      localStorage.setItem(`gp_tier_${p.token}`, newTier);
-    }
-    localStorage.setItem(`gp_tier_pass_${passId}`, newTier);
-
-    if (localBackend.isDemoSession() || !sb) {
-      localBackend.savePass({ id: passId, tier: newTier });
-    } else {
-      try {
-        await sb.from("gp_passes").update({ tier: newTier }).eq("id", passId);
-      } catch (err) {
-        console.warn("Supabase update error (cached locally):", err.message);
+    const previous = p.tier;
+    sel.disabled = true;
+    try {
+      if (localBackend.isDemoSession() || !sb) localBackend.savePass({id:passId,tier:newTier});
+      else {
+        const {error} = await sb.from("gp_passes").update({tier:newTier}).eq("id",passId);
+        if(error) throw error;
       }
-    }
-    toast(`Tier changed to ${newTier} for ${p.name}`);
+      p.tier = newTier;
+      toast("Tier updated to "+newTier);
+    } catch(e) { sel.value=previous || "Standard"; sel.disabled=false; return toast(e.message || "Tier update failed","x"); }
+    if(view.dataset.event!==state.ev.id || view.dataset.screen!=="passes")return;
     const li = ul.querySelector(`li[data-id="${passId}"]`);
     if (li) li.outerHTML = rowHtml(state, p);
+    renderPassTools(state);renderList(state);
   };
 }
 
 // ── live updates ──
 function startLive(state) {
   stopLive();
-  const id = state.ev.id;
-  const apply = (s) => {
-    if (s.is_first) {
-      if (state.first.has(s.pass_id)) return;
-      state.first.set(s.pass_id, s);
-      const li = view.querySelector(`#plist li[data-id="${s.pass_id}"]`);
-      const p = state.passes.find((x) => x.id === s.pass_id);
-      if (li && p) li.outerHTML = rowHtml(state, p);
-    } else state.bounced++;
-    renderStat(state, true);
-    renderAnalytics(state);
+  const version=liveVersion,id=state.ev.id;
+  const current=()=>version===liveVersion && view.dataset.event===id;
+  let polling=false, revision=0;
+  const refresh=()=>{
+    if(!current())return;
+    updateOrbitMetrics(state);
+    renderStat(state,true);renderAnalytics(state);
+    if(view.dataset.screen==="passes"){
+      const statusButtons=view.querySelectorAll("#statusPills [data-status]");
+      const counts={all:state.passes.length,in:state.first.size,out:Math.max(0,state.passes.length-state.first.size)};
+      statusButtons.forEach(b=>{const badge=b.querySelector(".pill-badge");if(badge)badge.textContent=counts[b.dataset.status];});
+      if(!view.querySelector("#plist")?.contains(document.activeElement))renderList(state);
+    }
   };
-  live = sb.channel(`gp-scans-${id}`)
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "gp_scans", filter: `event_id=eq.${id}` }, (msg) => apply(msg.new))
-    .subscribe();
-  // Belt and braces: re-sync every 20 s in case the socket sleeps (phones do that).
-  pollTimer = setInterval(async () => {
-    if (document.visibilityState !== "visible") return;
+  const apply=(s)=>{
+    if(!current()||!s?.id)return;
+    if(state.scans.some(x=>x.id===s.id))return;
+    state.scans.push(s);revision++;
+    if(s.is_first)state.first.set(s.pass_id,s);else state.bounced++;
+    refresh();
+  };
+  live=sb.channel("gp-scans-"+id).on("postgres_changes",{event:"INSERT",schema:"public",table:"gp_scans",filter:"event_id=eq."+id},msg=>apply(msg.new)).subscribe();
+  pollTimer=setInterval(async()=>{
+    if(!current()||polling||document.hidden)return;
+    polling=true;const before=revision;
     try {
-      const scans = await fetchAll("gp_scans", "id,pass_id,is_first,gate,scanned_at", id);
-      const before = state.first.size + state.bounced;
-      state.first = new Map(); state.bounced = 0;
-      for (const s of scans) s.is_first ? state.first.set(s.pass_id, s) : state.bounced++;
-      if (state.first.size + state.bounced !== before) { renderStat(state, true); renderAnalytics(state); renderList(state); }
-    } catch { }
-  }, 1000);
+      const scans=await fetchAll("gp_scans","id,pass_id,is_first,gate,scanned_at",id);
+      if(!current()||before!==revision)return;
+      const known=new Set(state.scans.map(x=>x.id));
+      if(scans.length===state.scans.length && scans.every(x=>known.has(x.id)))return;
+      state.scans=scans;state.first=new Map();state.bounced=0;
+      for(const s of scans)s.is_first?state.first.set(s.pass_id,s):state.bounced++;
+      refresh();
+    } catch {} finally {polling=false;}
+  },5000);
 }
 function stopLive() {
-  if (live) { sb.removeChannel(live); live = null; }
+  liveVersion++;
+  if(live && sb){sb.removeChannel(live);live=null;}
   clearInterval(pollTimer);
 }
 

@@ -43,3 +43,11 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 - Cached data is minimized to display fields; server admission checks remain authoritative. Cache is not proof of validity.
 - Theme metadata, PWA cache version and manifest updated. No database or admission RPC modifications.
 - Known backend observation: gp_pass currently returns contact data and gp_scan does not enforce qr_active; this UI release does not change either backend behavior. New pass cache does not retain contact data. Full browser, print, camera, real-account and deployment tests remain pending.
+
+## Orbit refinement — navigation and organiser workspace
+- Replaced shared navbar on all three routes, responsive links and native account menu.
+- Minimal animated dark landing, three-step flow, existing authentication and FAQ.
+- Organiser dashboard has sidebar, event card library, search/sort and actual event totals.
+- Event dashboard has registration, gate, check-in, analytics and attendee panels; pass workspace retains dispatch, export, filters, tier updates and print actions.
+- Fixed missing-element errors across event and pass routes, guarded stale async navigation and live scan updates, five-second non-overlapping scan polling, and honest tier update errors. Gate count reflects recorded activity, not connected devices.
+- No database schema changes. Browser rendering, authentication, camera and production deployment remain unverified.
