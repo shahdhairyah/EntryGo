@@ -105,3 +105,6 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 
 ## Compact organiser profile
 Removed decorative cover, reduced avatar and header size, tightened form and account panels while retaining existing profile controls and responsive layout. Source syntax checked; live browser verification outstanding.
+
+## Minimal profile workspace
+Removed redundant section navigation and standalone completion card; moved progress into editor, paired short fields, consolidated activity metrics and simplified account header. Existing save, reset, authentication and activity logic retained. Source checks only.
