@@ -1,216 +1,167 @@
-// The attendee's pass. Public at /p/#<token>; reads only its own pass through gp_pass().
-import { configured, rpc, esc, escT, typo, fmtWhen, fmtTime, qrSvg, setArt, passUrl, copyText, toast, I, ROOT, PAUSED_MSG, getTier } from "./core.js";
+
+import { configured, localBackend, rpc, esc, fmtWhen, fmtTime, qrSvg, artUrl, passUrl, copyText, getTier } from "./core.js";
 
 const view = document.getElementById("view");
+const status = document.getElementById("walletStatus");
+const local = !configured || localBackend.isDemoSession();
 let token = "";
-try { token = decodeURIComponent((location.hash || "").replace(/^#\/?/, "")).trim(); } catch {}
-let loading = false, lastRender = "";
-
-function missing(title, body) {
-  lastRender = "";
-  document.title = "Pass not found · EntryGo";
-  view.innerHTML = `
-    <section class="torn" role="alert" style="max-width:440px;margin:30px auto;text-align:center;padding:24px 18px;background:rgba(15,23,42,0.85);border:1px solid rgba(244,63,94,0.3);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,0.5)">
-      <div style="font-size:36px;margin-bottom:10px">🎫</div>
-      <h1 class="head" style="font-size:26px;color:#FDA4AF;margin:0 0 8px">${esc(title)}</h1>
-      <p class="sub" style="color:#94A3B8;font-size:15px;line-height:1.5;margin:0 0 18px">${body}</p>
-      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-        <button class="btn small" type="button" onclick="location.reload()" style="background:#1E293B;color:#F8FAFC">${I.refresh}Try again</button>
-        <a class="btn small" href="../" style="background:#0284C7;color:#fff">Go to EntryGo</a>
-      </div>
-    </section>`;
+try { const raw = location.hash.slice(1); token = decodeURIComponent(raw.startsWith("/") ? raw.slice(1) : raw).trim(); } catch {}
+const validToken = /^[A-Za-z0-9_-]{10,}$/.test(token) && token.length <= 128;
+const cacheKey = "gp_pass_cached_" + token;
+let loading = false, signature = "", state = null;
+let refreshedAt = "";
+const icon = (name) => {
+  const paths = {
+    expand: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/>',
+    print: '<path d="M7 8V3h10v5M7 17H4V9h16v8h-3"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
+    share: '<path d="M12 16V3m-4 4 4-4 4 4M5 11v9h14v-9"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',
+    pin: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
+    ticket: '<path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4V7Z"/><path d="M15 7v3m0 3v2m0 2v2"/>'
+  };
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || "") + '</svg>';
+};
+function announce(message) { status.textContent = message; const target = view.querySelector("#walletFeedback"); if (target) target.textContent = message; }
+function normalize(p) {
+  if (!p || !p.event || typeof p.event.name !== "string" || typeof p.name !== "string") return null;
+  const e = p.event;
+  return {
+    name:p.name, tier:typeof p.tier === "string" ? p.tier : "", checked_in_at:p.checked_in_at || null,
+    gate:p.gate || "", event:{id:e.id, name:e.name, club:e.club || "", starts_at:e.starts_at || "", venue:e.venue || "", art:e.art,
+      brand_accent:e.brand_accent || "", brand_tagline:e.brand_tagline || ""}
+  };
 }
-
-async function load() {
+function cached() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(cacheKey) || "null");
+    if (!raw) return null;
+    const value = normalize(raw.pass || raw);
+    if (!value) return null;
+    // Strip contact details, gate codes and other fields from pre-existing caches.
+    localStorage.setItem(cacheKey, JSON.stringify({pass:value, savedAt:raw.savedAt || null, local:raw.local ?? local}));
+    if (raw.local !== undefined && raw.local !== local) return null;
+    return value;
+  } catch { return null; }
+}
+function safeAccent(v) { return /^#[0-9a-f]{6}$/i.test(v || "") ? v : ""; }
+function missing(title, body, retry = true) {
+  const key = "error:" + title + body;
+  if (signature === key) return;
+  signature = key; state = null;
+  document.title = "Digital pass · EntryGo";
+  view.innerHTML = `<section class="wallet-error-state"><div class="wallet-error-icon">${icon("ticket")}</div><p class="wallet-kicker">ENTRYGO / DIGITAL ACCESS</p><h1>${esc(title)}</h1><p>${esc(body)}</p><div class="wallet-error-actions">${retry ? '<button class="wallet-button wallet-primary" id="walletRetry" type="button">Try again</button>' : ""}<a class="wallet-button" href="../">Return to EntryGo ↗</a></div></section>`;
+  view.querySelector("#walletRetry")?.addEventListener("click", () => load(true));
+  announce(title);
+}
+async function load(manual = false) {
   if (loading) return;
+  if (!validToken) {
+    view.setAttribute("aria-busy","false");
+    return missing(token ? "This link is incomplete." : "Your pass starts here.", "Open the individual pass link sent by your event organiser. This page cannot look up a pass by name.", false);
+  }
   loading = true;
+  if (manual) announce("Checking pass status…");
   try {
-  if (!/^[A-Za-z0-9_-]{10,}$/.test(token)) {
-    return missing("This pass link isn't valid", "Ask your event organiser for a new pass link. Make sure the entire link was copied.");
-  }
-  let p;
-  let isOffline = false;
-  try {
-    p = await rpc("gp_pass", { p_token: token });
-    if (p) {
-      try { localStorage.setItem(`gp_pass_cached_${token}`, JSON.stringify(p)); } catch {}
-    }
-  } catch (e) {
-    // Attempt to load from offline cache
+    let p = null, offline = false;
     try {
-      const cached = localStorage.getItem(`gp_pass_cached_${token}`);
-      if (cached) {
-        p = JSON.parse(cached);
-        isOffline = true;
+      if (!local && !navigator.onLine) throw new Error("offline");
+      p = normalize(await rpc("gp_pass", {p_token:token}));
+      if (!p) {
+        try { localStorage.removeItem(cacheKey); } catch {}
+        return missing("Pass unavailable.", "This pass could not be found or has been removed. Contact your organiser for a new link.", false);
       }
-    } catch {}
-
-    if (!p) {
-      if (e.offline || !navigator.onLine) {
-        return missing("You're offline", "Connect to the internet once to verify your pass. Once verified online, your ticket can be presented at the gate.");
-      }
-      if (e.paused) return missing("Database Asleep", esc(PAUSED_MSG));
-      return missing("This pass link isn't valid", "Ask your organiser for a new one.");
+      refreshedAt = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+      try { localStorage.setItem(cacheKey, JSON.stringify({pass:p, savedAt:Date.now(), local})); } catch {}
+    } catch {
+      p = state?.pass || cached();
+      if (!p) return missing("Unable to open your pass.", "Connect to the internet and try again. If the problem continues, contact your event organiser.");
+      offline = true;
     }
+    const key = JSON.stringify([p,offline,local]);
+    if (key !== signature) {
+      const priorFocus = document.activeElement?.id;
+      const wasExpanded = !!view.querySelector("#walletQrDialog[open]");
+      state = {pass:p, offline}; signature = key;
+      render(p,offline);
+      if (wasExpanded && !p.checked_in_at) view.querySelector("#walletExpand")?.click();
+      else if (priorFocus) view.querySelector("#" + (["walletExpand","walletCopy","walletShare","walletPrint","walletRefresh"].includes(priorFocus) ? priorFocus : "walletRefresh"))?.focus({preventScroll:true});
+      announce(offline ? "Cached pass. Current status could not be confirmed." : p.checked_in_at ? "This pass has been used." : local ? "Local demo pass." : "Pass loaded. Not yet checked in.");
+    }
+    const sync = view.querySelector("#walletSync");
+    if(sync) sync.textContent = offline ? "Connection unavailable · cached details" : local ? "Local demo · not for admission" : "Last checked " + refreshedAt;
+    if(manual) announce(offline ? "Still unable to connect. Staff must verify online." : "Pass status refreshed.");
+  } catch {
+    missing("Unable to display this pass.", "Try refreshing or contact your organiser.");
+  } finally {
+    loading = false;
+    view.setAttribute("aria-busy","false");
   }
-  if (!p) {
-    try { localStorage.removeItem(`gp_pass_cached_${token}`); } catch {}
-    return missing("This pass link isn't valid", "This pass doesn't exist or was removed. Ask your organiser for a new one.");
-  }
-  const signature = JSON.stringify([p, isOffline]);
-  if (signature !== lastRender) { render(p, isOffline); lastRender = signature; }
-  } finally { loading = false; }
 }
-
-function render(p, isOffline = false) {
-  const ev = p.event;
-  document.title = `${p.name} · ${typo(ev.name)} · EntryGo Pass`;
-  const used = !!p.checked_in_at;
-  const tier = getTier(p);
-  const shortToken = token.length > 12 ? `${token.slice(0, 6)}•••${token.slice(-4)}` : token;
-
+function render(p, offline) {
+  const ev = p.event, used = !!p.checked_in_at;
+  const tier = p.tier ? getTier({tier:p.tier}) : getTier(p);
+  const accent = safeAccent(ev.brand_accent);
+  const title = local ? "Demo pass" : offline ? "Cached pass" : used ? "Checked in" : "Not yet checked in";
+  const label = offline ? "Status not confirmed" : local ? "Local preview only" : used ? "Admission recorded" : "Ready to present";
+  const short = token.length > 12 ? token.slice(0,6) + "•••" + token.slice(-4) : token;
+  const qr = used ? "" : qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"QR entry pass for " + p.name});
+  document.title = "Your digital pass · EntryGo";
   view.innerHTML = `
-    <div class="pass-page-wrap">
-      ${isOffline ? `
-        <div class="offline-pass-banner" role="status" style="margin-bottom:14px;background:rgba(245,158,11,0.15);border:1px solid #F59E0B;color:#FDE68A;padding:8px 14px;border-radius:12px;font-size:12px;text-align:center;display:flex;align-items:center;justify-content:center;gap:6px">
-          <span>⚠️</span>
-          <span><b>Offline Mode:</b> This pass was loaded from cache. Gate staff verify entry online.</span>
-        </div>` : ""}
-
-      ${(() => {
-        let brand = {};
-        try { brand = JSON.parse(localStorage.getItem(`gp_brand_${ev.id}`) || "{}"); } catch {}
-        const accent = ev.brand_accent || brand.accent || "";
-        const accent2 = ev.brand_accent2 || brand.accent2 || accent;
-        const logo = ev.brand_logo || brand.logo || "";
-        const tagline = ev.brand_tagline || brand.tagline || "";
-        const accentStyle = accent ? `style="--pass-accent:${esc(accent)};--pass-accent-2:${esc(accent2)};border-color:${esc(accent)}55;box-shadow:0 24px 60px rgba(0,0,0,0.45),0 0 32px ${esc(accent)}22"` : "";
-        return `<article class="ticket ${used ? "used" : ""} ticket-${tier.id}" ${accentStyle} aria-label="Entry pass for ${esc(p.name)}">
-        <div class="ticket-hologram-scanline"></div>
-        <div class="ticket-auth-ribbon" ${accent ? `style="border-bottom-color:${esc(accent)}33"` : ""}>
-          <div class="ticket-auth-badge">
-            <span class="ticket-auth-pulse" ${accent ? `style="background:${esc(accent)}"` : ""}></span>
-            <span>ENTRYGO SECURE PASS · 192-BIT</span>
-          </div>
-          <span>KEEP YOUR LINK PRIVATE</span>
+  <section class="wallet-intro"><div><p class="wallet-kicker">YOUR EVENT / YOUR ACCESS</p><h1>Your digital pass<span>.</span></h1><p>Keep this link private. Show your pass to the gate team.</p></div><div class="wallet-sync" id="walletSync">Checking status…</div></section>
+  ${offline || local ? `<div class="wallet-notice" role="status"><strong>${local ? "Local demo — not for real admission" : "Connection unavailable"}</strong><span>${local ? "This pass belongs to the browser's demo data." : "Showing saved details. Gate staff must confirm your current status online."}</span></div>` : ""}
+  <div class="wallet-layout">
+    <article class="wallet-ticket" aria-label="Digital entry pass">
+      <div class="wallet-cover"><div class="wallet-cover-image" aria-hidden="true"></div><div class="wallet-cover-content"><div class="wallet-cover-top"><span>ENTRYGO / EVENT ACCESS</span><span>SINGLE ENTRY</span></div><p>${esc(ev.club || "EVENT ADMISSION")}</p><h2>${esc(ev.name)}</h2>${ev.brand_tagline ? `<small>${esc(ev.brand_tagline)}</small>` : ""}</div></div>
+      <div class="wallet-ticket-body">
+        <div class="wallet-status-row"><span class="wallet-tier tier-${esc(tier.id)}">${esc(tier.label)}</span><span class="wallet-pill ${offline || local ? "wallet-warn" : used ? "wallet-used" : "wallet-ok"}"><i></i>${esc(title)}</span></div>
+        <p class="wallet-field-label">PASS HOLDER</p><h3 class="wallet-holder">${esc(p.name)}</h3>
+        <dl class="wallet-meta"><div>${icon("calendar")}<dt>DATE &amp; TIME</dt><dd>${esc(ev.starts_at ? fmtWhen(ev.starts_at) : "To be announced")}</dd></div><div>${icon("pin")}<dt>VENUE</dt><dd>${esc(ev.venue || "Ask your organiser")}</dd></div></dl>
+        <div class="wallet-perforation" aria-hidden="true"></div>
+        <div class="wallet-admission">
+          ${used ? `<div class="wallet-used-card"><div>${icon("check")}</div><h3>Already checked in</h3><p>${esc(fmtTime(p.checked_in_at))}${p.gate ? " · " + esc(p.gate) : ""}</p><small>${offline ? "Last recorded admission in cache" : "This single-entry pass has been consumed."}</small></div>` : `<p class="wallet-field-label">PRESENT AT THE GATE</p><div class="wallet-qr-frame">${qr}</div><button class="wallet-expand" id="walletExpand" type="button">${icon("expand")} Enlarge QR</button><p class="wallet-qr-hint">Increase screen brightness for easier scanning.</p>`}
         </div>
-        <!-- Live Pass Status Indicator -->
-        <div class="ticket-badge">
-          <span class="dot"></span>
-          <span style="color:#CBD5E1">${tier.icon} ${tier.shortLabel}</span>
-          <span style="opacity:0.5">·</span>
-          <span style="color:${used ? "#FDA4AF" : "#34D399"}">${used ? "USED PASS" : isOffline ? "CACHED PASS" : "NOT YET USED"}</span>
-        </div>
-
-        <!-- Poster Header Art -->
-        <div class="t-art" role="img" aria-label="Event Poster"></div>
-        ${tagline ? `<div class="t-brand-tagline" style="${accent ? `border-color:${esc(accent)}33;color:${esc(accent)}` : ""}">${esc(tagline)}</div>` : ""}`;
-      })()}
-
-        <!-- Details Section -->
-        <div class="t-body">
-          <!-- Large Tier Pill -->
-          <div class="t-tier-pill ${tier.cssClass}" style="margin:0 auto 12px">
-            <span class="tier-pill-icon">${tier.icon}</span>
-            <span class="tier-pill-label">${tier.label}</span>
-          </div>
-
-          <p class="t-event">${escT(ev.name)}</p>
-          <h1 class="t-name">${esc(p.name)}</h1>
-
-          <div class="t-meta-chips">
-            <div class="t-chip">
-              <span>📅</span>
-              <span>${esc(fmtWhen(ev.starts_at))}</span>
-            </div>
-            ${ev.venue ? `
-              <div class="t-chip">
-                <span>📍</span>
-                <span>${esc(ev.venue)}</span>
-              </div>
-            ` : ""}
-          </div>
-        </div>
-
-        <!-- Perforated Tear Line with Side Notches -->
-        <div class="t-divider-perforation">
-          <span class="t-cutout-left"></span>
-          <span class="t-cutout-right"></span>
-        </div>
-
-        <!-- QR Code Body with Registration Corner Crosshairs -->
-        <div class="t-qr" id="qrContainer">
-          <div class="qr-canvas-holder ${used ? "qr-used-dim" : ""}">
-            <span class="qr-registration-corner qr-corner-tl"></span>
-            <span class="qr-registration-corner qr-corner-tr"></span>
-            <span class="qr-registration-corner qr-corner-bl"></span>
-            <span class="qr-registration-corner qr-corner-br"></span>
-            ${qrSvg(passUrl(token), { label: `Entry QR for ${p.name}`, fg: "#101827", margin: 4 })}
-            <div class="qr-token-id">PASS TOKEN: ${esc(shortToken)}</div>
-          </div>
-
-          ${used ? `
-            <div class="t-stamp-overlay" role="alert">
-              <div class="stamp-badge">
-                <div class="stamp-badge-word">USED</div>
-                <div class="stamp-badge-sub">ADMITTED AT ${esc(fmtTime(p.checked_in_at))}${p.gate ? ` · ${esc(p.gate)}` : ""}</div>
-              </div>
-            </div>` : ""}
-        </div>
-
-        <!-- Ticket Stub Base -->
-        <div class="t-stub-bar">
-          ${used 
-            ? `Checked in at ${esc(fmtTime(p.checked_in_at))} · Single entry consumed` 
-            : `Show this QR at the gate · Pass works once`}
-        </div>
-      </article>
-
-      <!-- Safety & Instructions Note -->
-      <div class="pass-notes" style="margin:16px auto 10px;text-align:center">
-        <p class="fine" style="color:#94A3B8;font-size:13px;line-height:1.45;margin:0 0 10px">
-          ${used
-            ? `✓ This pass was scanned and verified at the entrance gate. Sharing it will not get a second person in.`
-            : `A screenshot works once; sharing it will not get a second person in.`
-          }
-        </p>
-
-        <div class="brightness-hint" style="display:inline-flex;align-items:center;gap:6px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.25);padding:6px 14px;border-radius:20px;font-size:12px;color:#38BDF8">
-          <span>💡</span>
-          <span>Turn screen brightness up for fastest gate scan</span>
-        </div>
+        <div class="wallet-ticket-footer"><span>PASS REF · ${esc(short)}</span><span>ENTRYGO</span></div>
       </div>
-
-      <!-- User Action Buttons -->
-      <div class="pass-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px auto 20px">
-        <button class="btn small btn-glow-creative" type="button" id="copy" style="padding:10px 24px;font-size:14px;font-weight:700">
-          ${I.link}Copy pass link
-        </button>
-      </div>
-    </div>`;
-
-  const t = view.querySelector(".ticket");
-  setArt(view.querySelector(".t-art"), ev.art);
-
-  view.querySelector("#copy").addEventListener("click", async () => {
-    (await copyText(passUrl(token))) ? toast("Pass link copied") : toast("Couldn't copy link", "x");
+    </article>
+    <aside class="wallet-sidebar">
+      <section class="wallet-panel"><p class="wallet-kicker">01 / ADMISSION</p><h2>${esc(label)}</h2><p>${used ? "Your recorded check-in is shown on the ticket." : "Present your QR to the gate team. Admission is confirmed by their scanner, not by this page."}</p><div class="wallet-rule"></div><h3>Before you arrive</h3><ol class="wallet-steps"><li><b>01</b><span>Keep your pass link available.</span></li><li><b>02</b><span>Turn up your screen brightness.</span></li><li><b>03</b><span>Wait for staff to confirm admission.</span></li></ol></section>
+      <section class="wallet-panel"><p class="wallet-kicker">02 / PASS TOOLS</p><div class="wallet-tools"><button class="wallet-button" id="walletCopy" type="button">${icon("copy")} Copy private link</button><button class="wallet-button" id="walletShare" type="button">${icon("share")} Share pass link</button><button class="wallet-button" id="walletPrint" type="button">${icon("print")} Print / Save as PDF</button><button class="wallet-button" id="walletRefresh" type="button">${icon("refresh")} Refresh status</button></div><p class="wallet-feedback" id="walletFeedback" role="status"></p><p class="wallet-small">Share only with the intended pass holder. A production pass is accepted once.</p></section>
+      <section class="wallet-panel wallet-help"><p class="wallet-kicker">03 / NEED HELP?</p><h3>Contact your organiser.</h3><p>For incorrect event details, a missing pass or admission questions, reach out to your event organiser.</p><a href="mailto:entrygo@shahdhairyah.in">Technical support ↗</a></section>
+    </aside>
+  </div>
+  ${used ? "" : `<dialog class="wallet-qr-dialog" id="walletQrDialog" aria-labelledby="walletQrTitle"><form method="dialog"><button class="wallet-close" aria-label="Close enlarged QR" type="submit">×</button></form><p class="wallet-kicker">ENTRYGO / SCAN MODE</p><h2 id="walletQrTitle">Show at the gate</h2><p>${esc(p.name)}</p><div class="wallet-qr-frame">${qr}</div><p>${offline ? "Cached pass · verify online" : local ? "Local demo only" : "Wait for staff to confirm entry."}</p></dialog>`}
+  `;
+  const cover = view.querySelector(".wallet-cover-image");
+  cover.style.backgroundImage = "url(" + JSON.stringify(artUrl(ev.art)) + ")";
+  if(accent) view.querySelector(".wallet-ticket").style.setProperty("--wallet-event-accent",accent);
+  view.querySelector("#walletExpand")?.addEventListener("click", () => {
+    const dialog = view.querySelector("#walletQrDialog");
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else { dialog.setAttribute("open",""); dialog.querySelector(".wallet-close").focus(); }
   });
-
-
-
-
+  const dialog = view.querySelector("#walletQrDialog");
+  dialog?.querySelector("form")?.addEventListener("submit", e => {
+    if (typeof dialog.close !== "function") { e.preventDefault(); dialog.removeAttribute("open"); view.querySelector("#walletExpand")?.focus(); }
+  });
+  view.querySelector("#walletCopy").addEventListener("click", async () => {
+    try { announce(await copyText(passUrl(token)) ? "Private pass link copied." : "Unable to copy the link."); } catch { announce("Unable to copy the link."); }
+  });
+  view.querySelector("#walletShare").addEventListener("click", async () => {
+    try {
+      if (navigator.share) await navigator.share({title:"EntryGo digital pass",url:passUrl(token)});
+      else announce(await copyText(passUrl(token)) ? "Link copied for sharing." : "Sharing is unavailable.");
+    } catch(e) { if(e.name !== "AbortError") announce("Unable to share. Try copying the link."); }
+  });
+  view.querySelector("#walletPrint").addEventListener("click", () => window.print());
+  view.querySelector("#walletRefresh").addEventListener("click", () => load(true));
 }
-
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  window.deferredPwaPrompt = e;
-  const b = document.getElementById("pwaInstallBtn");
-  if (b) b.hidden = false;
-});
-
 window.addEventListener("hashchange", () => location.reload());
+window.addEventListener("online", () => load());
+window.addEventListener("offline", () => load());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("../sw.js").catch(() => {}));
 load();
-// Auto check pass status every 2 seconds so check-in stamp appears live
-setInterval(() => {
-  if (document.visibilityState === "visible" && !document.hidden && navigator.onLine) load();
-}, 2000);
+if(validToken) setInterval(() => { if (!document.hidden && (local || navigator.onLine)) load(); }, 5000);

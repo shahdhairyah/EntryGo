@@ -1,147 +1,39 @@
 <!doctype html>
-<html lang="en">
-
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Your Pass · EntryGo Official Digital Pass</title>
-  <meta name="description"
-    content="Your official EntryGo cryptographic digital entry pass. 192-bit cryptographic verification for live club events, fests, and concerts.">
-  <meta name="keywords" content="EntryGo digital pass, event entry pass, QR admission pass, mobile ticket pass">
-  <meta name="author" content="Shah Dhairya">
-  <meta name="robots" content="noindex, follow">
-  <link rel="canonical" href="https://entrygo.live/p/">
-
-  <!-- Open Graph / Facebook -->
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://entrygo.live/p/">
-  <meta property="og:title" content="Your Pass · EntryGo Official Digital Pass">
-  <meta property="og:description"
-    content="Official Cryptographic Entry Pass. Present this QR at the gate for fast check-in.">
-  <meta property="og:image" content="https://entrygo.live/assets/art/crowd.jpg">
-  <meta property="og:site_name" content="EntryGo">
-
-  <!-- Twitter / X -->
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:url" content="https://entrygo.live/p/">
-  <meta name="twitter:title" content="Your Pass · EntryGo Official Digital Pass">
-  <meta name="twitter:description"
-    content="Official Cryptographic Entry Pass. Present this QR at the gate for fast check-in.">
-  <meta name="twitter:image" content="https://entrygo.live/assets/art/crowd.jpg">
-
-  <meta name="theme-color" content="#090D16">
+  <meta name="theme-color" content="#080d14">
   <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Open your individual EntryGo event pass and present its QR at the entrance.">
+  <title>Your digital pass · EntryGo</title>
+  <link rel="canonical" href="https://entrygo.live/p/">
   <link rel="icon" href="../assets/img/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../assets/img/icon.svg">
-  <link rel="preload" href="../assets/fonts/oswald-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="manifest" href="../manifest.json">
   <link rel="stylesheet" href="../assets/css/tokens.css">
   <link rel="stylesheet" href="../assets/css/base.css">
   <link rel="stylesheet" href="../assets/css/components.css">
-  <link rel="stylesheet" href="../assets/css/gatepass.css">
-  <link rel="stylesheet" href="../assets/css/next.css">
+  <link rel="stylesheet" href="../assets/css/noir.css">
+  <link rel="stylesheet" href="../assets/css/wallet.css">
   <script defer src="../config.js"></script>
   <script type="module" src="../assets/js/pass.js"></script>
-
-  <link rel="manifest" href="../manifest.json">
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("../sw.js").catch(() => { });
-      });
-    }
-  </script>
-
 </head>
-
-<body class="pass-user-body">
-  <button class="eg-skip" type="button" onclick="document.getElementById('main-content').focus()">Skip to content</button>
-  <main class="app" id="main-content" tabindex="-1">
-    <!-- High-Level Clean Header for Attendee View -->
-    <header class="main-navbar">
-      <div class="nav-brand-container">
-        <a class="nav-brand-link" href="../" title="Return to Home">
-          <div class="nav-logo-box">
-            <img class="nav-logo-img" src="../assets/img/logo.png" alt="EntryGo Logo">
-          </div>
-          <div class="nav-title-group">
-            <span class="nav-title-text">EntryGo</span>
-            <span class="nav-version-tag">ACCESS PLATFORM</span>
-          </div>
-        </a>
-        <a class="nav-creator-pill" href="https://www.shahdhairyah.in/" target="_blank" rel="noopener">
-          <span class="creator-spark">✦</span>
-          <span>By Shah Dhairya</span>
-        </a>
-      </div>
-
-      <!-- Center Live Links for Fast Switching -->
-      <nav class="nav-links-hub">
-        <a class="nav-hub-link" href="../">Organiser</a>
-        <a class="nav-hub-link" href="../gate/">Gate Scanner</a>
-        <a class="nav-hub-link active" aria-current="page" href="./">Pass View</a>
-      </nav>
-
-      <!-- Right Actions Slot -->
-      <div class="nav-actions-slot">
-        <div class="nav-status-capsule">
-          <span class="pulse-indicator-dot"></span>
-          <span>ATTENDEE PORTAL</span>
-        </div>
-      </div>
+<body class="eg-wallet">
+  <a class="wallet-skip" href="#walletMain" onclick="event.preventDefault();document.getElementById('walletMain').focus()">Skip to pass</a>
+  <div class="wallet-shell">
+    <header class="wallet-header">
+      <a class="wallet-brand" href="../"><img src="../assets/img/logo.png" width="40" height="40" alt=""><span><strong>EntryGo<span>.</span></strong><small>DIGITAL ACCESS</small></span></a>
+      <span class="wallet-header-label">ATTENDEE PORTAL</span>
+      <a class="wallet-home" href="../">Home <span aria-hidden="true">↗</span></a>
     </header>
-
-    <!-- Pass View Slot -->
-    <div id="view" aria-live="polite">
-      <div class="skeleton" style="height:min(150vw,720px)" aria-label="Loading your pass"></div>
-    </div>
-
-    <!-- High-Level Footer with Official Support -->
-    <footer class="foot">
-      <!-- Top Brand Row with Live Pill & Neon Email Capsule -->
-      <div class="foot-top-row">
-        <div class="foot-brand-col">
-          <img src="../assets/img/logo.png" alt="EntryGo"
-            style="width:34px;height:34px;border-radius:10px;box-shadow:0 0 15px rgba(56,189,248,0.35)">
-          <div style="text-align:left">
-            <div style="display:flex;align-items:center;gap:8px">
-              <strong
-                style="font-family:var(--f-display);font-size:24px;letter-spacing:0.04em;color:#F8FAFC">EntryGo</strong>
-              <span
-                style="font-size:10px;font-weight:800;color:#38BDF8;background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);padding:2px 8px;border-radius:12px;letter-spacing:0.05em">LIVE
-                PRO</span>
-            </div>
-            <p style="margin:2px 0 0;font-size:12px;color:#94A3B8">High-Velocity QR Event Admission Engine</p>
-          </div>
-        </div>
-        <a class="foot-contact-pill" href="mailto:entrygo@shahdhairyah.in"
-          title="Direct inquiries & technical support">
-          <span class="mail-icon-glow">✉</span>
-          <span>entrygo@shahdhairyah.in</span>
-        </a>
-      </div>
-
-      <!-- Creative Navigation Pills -->
-      <div class="foot-nav-capsules">
-        <a class="foot-nav-item" href="../">🎪 Organiser Console</a>
-        <a class="foot-nav-item" href="../gate/">⚡ Gate Scanner</a>
-        <a class="foot-nav-item" href="./">🎟️ Pass Viewer</a>
-        <a class="foot-nav-item" href="../sitemap.xml" target="_blank" rel="noopener">🗺️ Sitemap</a>
-        <a class="foot-nav-item" href="https://github.com/shahdhairyah/EntryGo" target="_blank" rel="noopener">🐙 GitHub
-          Source</a>
-      </div>
-
-      <!-- Bottom Metadata with Developer Link -->
-      <div class="foot-bottom-line">
-        <span>© 2026 EntryGo · Engineered by <a href="https://www.shahdhairyah.in/" target="_blank" rel="noopener"
-            style="color:#38BDF8;font-weight:700;text-decoration:none">Shah Dhairya</a></span>
-        <span style="display:inline-flex;align-items:center;gap:6px;color:#94A3B8">
-          <span style="width:7px;height:7px;border-radius:50%;background:#10B981;box-shadow:0 0 8px #10B981"></span>
-          <span>192-bit Cryptographic QR System</span>
-        </span>
-      </div>
-    </footer>
-    <div class="scallops inked" aria-hidden="true"></div>
-  </main>
+    <main id="walletMain" tabindex="-1">
+      <div id="walletStatus" class="wallet-sr" role="status" aria-live="polite"></div>
+      <div id="view" aria-busy="true"><section class="wallet-loading"><div class="wallet-spinner" aria-hidden="true"></div><p class="wallet-kicker">ENTRYGO / DIGITAL PASS</p><h1>Opening your pass…</h1><p>Retrieving your event details.</p></section></div>
+      <noscript><p class="wallet-error">Enable JavaScript to open your digital pass.</p></noscript>
+    </main>
+    <footer class="wallet-footer"><div><strong>EntryGo.</strong><p>Better arrivals. Better events.</p></div><a href="mailto:entrygo@shahdhairyah.in">Technical support ↗</a><a href="../gate/">Staff scanner ↗</a><a href="https://www.shahdhairyah.in/" target="_blank" rel="noopener noreferrer">By Shah Dhairya ↗</a><small>© 2026 EntryGo</small></footer>
+  </div>
 </body>
-
 </html>

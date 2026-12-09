@@ -34,3 +34,12 @@ No database migrations, secrets or admission RPC changes. Browser execution, pro
 - Fixed missing toast import, camera scan loop while verdict/search is visible, photo bitmap disposal and join loading feedback.
 - No backend, database, or attendee-pass source changes. The public previews are illustrative; no fake live usage metrics or credentials.
 - Browser/device and production deployment checks remain required. The Studio CSS is loaded only by home and gate routes.
+
+
+## Noir refinement — all main routes and attendee wallet
+- Permanent dark theme on the homepage, organiser workspace, gate scanner and digital pass; no persisted light preference.
+- Rebuilt the pass HTML, JavaScript and standalone wallet CSS; responsive event ticket, tier/status, QR enlargement, copy/share, print/PDF and refresh controls.
+- Unused, used, missing, loading, offline/cache and local-demo states are distinct; used tickets no longer present an active QR.
+- Cached data is minimized to display fields; server admission checks remain authoritative. Cache is not proof of validity.
+- Theme metadata, PWA cache version and manifest updated. No database or admission RPC modifications.
+- Known backend observation: gp_pass currently returns contact data and gp_scan does not enforce qr_active; this UI release does not change either backend behavior. New pass cache does not retain contact data. Full browser, print, camera, real-account and deployment tests remain pending.

@@ -323,11 +323,7 @@ export function paintIcons(root = document) {
 
 // ── EntryGo Horizon Theme Switcher (Dark / Light) ──
 export function initTheme() {
-  try {
-    const saved = localStorage.getItem("entrygo_theme");
-    if (saved === "light" || saved === "dark") {
-      document.documentElement.setAttribute("data-theme", saved);
-    }
-  } catch {}
+  document.documentElement.setAttribute("data-theme", "dark");
+  try { localStorage.setItem("entrygo_theme", "dark"); } catch {}
 }
 initTheme();
