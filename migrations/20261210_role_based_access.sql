@@ -35,6 +35,9 @@ grant execute on function public.gp_team_role(uuid),public.gp_team_permission(uu
 -- Never expose the shared bearer gate code via direct table SELECT, including wildcard reads.
 revoke select on public.gp_events from public,anon,authenticated;
 revoke select(gate_code) on public.gp_events from public,anon,authenticated;
+revoke insert,update on public.gp_events from public,anon,authenticated;
+revoke insert(owner_id,gate_code),update(owner_id,gate_code) on public.gp_events from public,anon,authenticated;
+grant insert(name,club,starts_at,ends_at,venue,art,lifecycle_mode,event_template,max_attendees),update(name,club,starts_at,ends_at,venue,art,lifecycle_mode,event_template,max_attendees) on public.gp_events to authenticated;
 grant select(id,owner_id,name,club,starts_at,ends_at,venue,art,created_at,lifecycle_mode,event_template,max_attendees,qr_active,qr_auto_hours) on public.gp_events to authenticated;
 drop policy if exists gp_events_owner_select on public.gp_events;
 create policy gp_events_owner_select on public.gp_events for select to authenticated using(public.gp_team_permission(id,'read'));
@@ -71,6 +74,19 @@ begin
  return jsonb_build_object('role',r,'name',ev.name,'club',ev.club,'venue',ev.venue,'starts_at',ev.starts_at,'ends_at',ev.ends_at,'lifecycle_mode',ev.lifecycle_mode,'counts',public.gp_counts(p_event),
  'gate_code',case when public.gp_team_permission(p_event,'gate') then ev.gate_code else null end);
 end; $$;
+
+-- Lightweight periodic permission check; no attendee counts.
+create or replace function public.gp_team_access_state(p_event uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare r text; code text;
+begin
+ r:=public.gp_team_role(p_event);
+ if r is null then raise exception 'Event unavailable' using errcode='42501'; end if;
+ if public.gp_team_permission(p_event,'gate') then select gate_code into code from public.gp_events where id=p_event; end if;
+ return jsonb_build_object('role',r,'gate_code',code);
+end; $$;
+revoke all on function public.gp_team_access_state(uuid) from public,anon,authenticated;
+grant execute on function public.gp_team_access_state(uuid) to authenticated;
 
 -- Role management is owner-only; ownership is not an assignable member role.
 create or replace function public.gp_team_set_role(p_event uuid,p_user uuid,p_role text)

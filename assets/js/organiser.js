@@ -137,7 +137,8 @@ let registrationCleanup=null;
 let eventAccess=null,accessTimer=null;
 const EVENT_COLUMNS="id,owner_id,name,club,starts_at,ends_at,venue,art,created_at,lifecycle_mode,event_template,max_attendees,qr_active,qr_auto_hours";
 const ROLE_LABELS={owner:"Owner","co-organiser":"Co-organiser","registration-manager":"Registration manager","programme-manager":"Programme manager","gate-operator":"Gate operator",viewer:"Viewer"};
-const canEvent=(permission,role=eventAccess?.role)=>role==="owner"||role==="co-organiser"||role==="registration-manager"&&["passes","registrations"].includes(permission)||role==="programme-manager"&&permission==="programme"||role==="gate-operator"&&permission==="gate";
+const ROLE_PERMISSIONS={owner:["read","settings","registrations","passes","programme","gate","team"],"co-organiser":["read","settings","registrations","passes","programme","gate","team"],"registration-manager":["read","registrations","passes"],"programme-manager":["read","programme"],"gate-operator":["read","gate"],viewer:["read"]};
+const canEvent=(permission,role=eventAccess?.role)=>Object.hasOwn(ROLE_PERMISSIONS,role)&&ROLE_PERMISSIONS[role].includes(permission);
 
 const organiserMilestones = new Map();
 
@@ -257,6 +258,7 @@ async function organiserProfile(version=routeVersion){
 function route() {
   const version = ++routeVersion;
   stopLive();clearInterval(accessTimer);accessTimer=null;eventAccess=null;
+  document.querySelectorAll(".mail-modal-overlay,.queue-modal-overlay").forEach(el=>el.remove());
   organiserMilestones.clear();
   delete view.dataset.event;
   delete view.dataset.screen;
@@ -289,9 +291,9 @@ function route() {
         view.innerHTML='<section class="orbit-loading" role="status">Checking event permissions…</section>';
         const access=await sb.rpc("gp_team_context",{p_event:m[1]});
         if(!routeCurrent(version))return;
-        if(access.error||!ROLE_LABELS[access.data?.role])return fail(access.error||new Error("Event unavailable. Apply the role-based access migration."));
+        if(access.error||!Object.hasOwn(ROLE_LABELS,access.data?.role))return fail(access.error||new Error("Event unavailable. Apply the role-based access migration."));
         eventAccess=access.data;
-        let checking=false;accessTimer=setInterval(async()=>{if(checking||!routeCurrent(version)||document.hidden)return;checking=true;try{const r=await sb.rpc("gp_team_context",{p_event:m[1]});if(routeCurrent(version)&&(r.error?.code==="42501"||(!r.error&&r.data?.role!==eventAccess?.role)))route();}catch{}finally{checking=false;}},10000);
+        let checking=false;accessTimer=setInterval(async()=>{if(checking||!routeCurrent(version)||document.hidden)return;checking=true;try{const r=await sb.rpc("gp_team_access_state",{p_event:m[1]});if(!routeCurrent(version))return;if(r.error?.code==="42501"||(!r.error&&r.data?.role!==eventAccess?.role))return route();if(!r.error&&r.data?.gate_code!==eventAccess?.gate_code){if(view.dataset.screen==="event"||view.dataset.screen==="restricted")return route();eventAccess.gate_code=r.data?.gate_code||null;}}catch{}finally{checking=false;}},10000);
       }
       const permission=({"/edit":"settings","/duplicate":"settings","/passes":"passes","/sessions":"programme","/registrations":"registrations","/registrations/review":"registrations","/team":"team"})[m[2]];
       if(permission&&!canEvent(permission))return restrictedEventView(m[1],true);
@@ -444,7 +446,7 @@ async function listView(version = routeVersion) {
     const roles=await sb.rpc("gp_team_my_roles");
     if(!routeCurrent(version))return;
     if(roles.error)return fail(roles.error);
-    data=(res.data||[]).map(e=>({...e,team_role:roles.data?.[e.id]})).filter(e=>ROLE_LABELS[e.team_role]);
+    data=(res.data||[]).map(e=>({...e,team_role:roles.data?.[e.id]})).filter(e=>Object.hasOwn(ROLE_LABELS,e.team_role));
   }
   if (!routeCurrent(version)) return;
   const counts = e => ({total:Number(e.gp_passes?.[0]?.count || 0),checked:Number(e.gp_scans?.[0]?.count || 0)});
@@ -733,11 +735,11 @@ async function eventView(id, version = routeVersion) {
   <div class="eo-section-head"><div><p class="eo-overline">02 / ADMISSION INTELLIGENCE</p><h2>Attendance &amp; activity</h2></div><span class="eo-context">${localBackend.isDemoSession()?"Demo records":"Recorded scan data"}</span></div>
   <section class="orbit-panel eo-panel"><div id="stat"></div></section>
   <section class="orbit-panel eo-panel"><div id="analyticsSlot"></div></section>
-  <details class="orbit-panel eo-panel eo-details"><summary><div><p class="eo-overline">03 / CONFIGURATION</p><h3>Event information</h3><p>Host, schedule, location and identifier</p></div><span class="eo-link">View details</span></summary><dl class="orbit-details-grid"><div><dt>Event name</dt><dd>${esc(ev.name)}</dd></div><div><dt>Organiser / host</dt><dd>${esc(ev.club||"Not specified")}</dd></div><div><dt>Date &amp; time</dt><dd>${esc(date)}</dd></div><div><dt>Venue</dt><dd>${esc(ev.venue||"Not specified")}</dd></div><div><dt>Event ID</dt><dd class="orbit-id">${esc(id)}</dd></div><div><dt>Gate setup</dt><dd>${ev.gate_code?"Gate code configured":"No gate code configured"}</dd></div></dl><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit event details ↗</a></details>
+  <details class="orbit-panel eo-panel eo-details"><summary><div><p class="eo-overline">03 / CONFIGURATION</p><h3>Event information</h3><p>Host, schedule, location and identifier</p></div><span class="eo-link">View details</span></summary><dl class="orbit-details-grid"><div><dt>Event name</dt><dd>${esc(ev.name)}</dd></div><div><dt>Organiser / host</dt><dd>${esc(ev.club||"Not specified")}</dd></div><div><dt>Date &amp; time</dt><dd>${esc(date)}</dd></div><div><dt>Venue</dt><dd>${esc(ev.venue||"Not specified")}</dd></div><div><dt>Event ID</dt><dd class="orbit-id">${esc(id)}</dd></div><div><dt>Gate setup</dt><dd>${!canEvent("gate")?"Restricted to gate-authorised roles":ev.gate_code?"Gate code configured":"No gate code configured"}</dd></div></dl><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit event details ↗</a></details>
   <section class="eo-danger" ${localBackend.isDemoSession()||ev.owner_id===session?.user?.id?"":"hidden"}><div><strong>Delete event</strong><p>Permanent removal of the event and its associated data.</p></div><button class="orbit-btn orbit-danger-btn" type="button" id="del">${I.trash}Delete event</button></section></main></div>`;
   if(!canEvent("settings")){view.querySelectorAll(".eo-hero-actions a[href$=\"/edit\"],.eo-hero-actions a[href$=\"/duplicate\"],.eo-details a[href$=\"/edit\"],#lcToggle,#lcArchive").forEach(e=>e.remove());}
   if(!canEvent("programme"))view.querySelectorAll(".sc-agenda-link a[href$=\"/sessions\"]").forEach(e=>e.closest("section")?.remove());
-  if(!canEvent("gate")){view.querySelector("#orbitOpenGate")?.remove();view.querySelector(".eo-gate")?.remove();}
+  if(!canEvent("gate")){view.querySelector("#orbitOpenGate")?.remove();view.querySelector(".eo-gate")?.remove();const ops=view.querySelector(".eo-operations");if(ops)ops.style.gridTemplateColumns="minmax(0,1fr)";}
   view.querySelector("#poster").style.backgroundImage="url("+JSON.stringify(artUrl(ev.art))+")";
   view.querySelector("#eoRefresh").addEventListener("click",()=>route());
   renderDailySchedule(state);
@@ -1235,6 +1237,7 @@ Direct Link: ${fullGateUrl}`;
       data = res.data;
     }
     ev.gate_code = data;
+    if(eventAccess&&view.dataset.event===ev.id)eventAccess.gate_code=data;
     if(view.dataset.event===ev.id){renderGate(state, showQr);updateOrbitMetrics(state);}
     toast("New gate code active. Previous code has been revoked.");
   });
