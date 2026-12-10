@@ -176,3 +176,36 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 - Five assignable member roles; owner remains immutable. Invite role selection, owner-only role changes and role-aware event navigation, scoped summary dashboards.
 - Restricted event column grants prevent direct gate-code reads. Database RLS, registration RPC and capacity/session guards enforce capabilities; existing shared-code scanner remains bearer-authorized. Role downgrade from gate-enabled to non-gate rotates code.
 - Required migration: `migrations/20261210_role_based_access.sql`. Existing members/invites keep their roles; browser reload needed after coordinated deployment.
+
+
+## What has been updated and why?
+
+Consolidated release inventory. The existing redesigns below were retained rather than rebuilt; the latest release additionally improves filter reset, scan-sync feedback, monochrome printing and static caching.
+
+| Updated module | What has changed | Why it was updated |
+| --- | --- | --- |
+| Homepage | Minimal animated dark landing, product walkthrough and authentication | Improve first impressions and brand identity |
+| Navbar | Responsive shared navigation and account menu | Simplify navigation across the platform |
+| Footer | Compact brand, product links, support contact and developer attribution | Maintain a clean professional appearance |
+| Organiser workspace | Sidebar dashboard, role-aware navigation and event metrics | Simplify event operations |
+| Event library | Event cards, search, lifecycle filter, sorting, admission progress and new Reset filters action with accessible result count | Manage multiple events efficiently |
+| Event dashboard | Command centre, registration, gate, capacity, agenda, analytics and event information sections | Improve operational visibility |
+| Event creation | Sectioned setup form, validation, schedule and illustrative pass preview | Simplify event setup |
+| Gate scanner | Responsive Gate Terminal 2.0, camera controls, manual admission and confirmed scan verdicts | Improve gate staff workflow |
+| Digital pass page | Dark attendee wallet, status, QR enlargement, countdown and sharing | Provide an accessible attendee experience |
+| Pass management | Searchable directory, filters, pagination, selection and explicit action scope | Manage large attendee lists efficiently |
+| Print Badges (PDF) | Four signature passes per A4 portrait sheet; browser Print / Save as PDF | Reduce paper usage and improve physical credentials |
+| Ink-saving mode | Optional white-background monochrome badges; latest update removes decorative image and colour accents while retaining QR and credential text | Reduce ink consumption |
+| Live analytics | Realtime scan inserts, non-overlapping five-second polling and new stale/recovered status on dashboard and pass management | Avoid misleading users when scan refresh fails |
+| Bug fixes | Event loading, filtering, stale navigation, rendering and refresh feedback corrections | Improve stability |
+| PWA cache | Version 35; manifest precaching; runtime cache restricted to public shell/static assets with current-cache fallback and nonfatal write errors | Load refreshed assets without caching authentication callbacks or arbitrary endpoints |
+| Registration & sessions | Editable form revisions, roll number directory, 10-row registration pagination and programme studio | Improve registration review and event planning |
+| Collaboration & access | Multi-organiser access, server-enforced roles, direct invitation links, copy and prefilled email | Share event access with authorised accounts |
+
+### Release verification
+
+- Existing implementation source inspected for all 15 requested modules. New JavaScript source parse checks passed.
+- Cache eligibility checks with simulated URLs passed for public shell, manifest and art, and excluded authentication query callbacks, API paths, other origins, authorised requests, POST requests and out-of-scope paths.
+- Existing SQL migrations and server-side QR admission rules are unchanged. No additional database migration is required by this refinement.
+- Scan freshness applies to scan records only; refresh the page for changes to the attendee roster. Network failures keep the last loaded records and display a warning.
+- No new browser rendering, real-camera, physical print, Supabase authentication or production deployment verification was performed.
