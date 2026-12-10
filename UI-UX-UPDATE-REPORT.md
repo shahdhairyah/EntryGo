@@ -167,3 +167,7 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 ## Programme Studio
 - Dedicated responsive timeline and cards, date/status filters, local search, session metrics, duration and timezone information, create/edit/duplicate/delete dialogs, refresh, error and empty states, reduced-motion support.
 - Existing Supabase session CRUD and schedule guard preserved. Explicit demo only; no production fallback to local data. No SQL changes.
+
+## Multi-organiser collaboration
+- Event Team & access workspace, verified-email invitations inbox, seven-day expiry, acceptance/decline, cancellation and removal, shared event library and owner/co-organiser labels.
+- Database-authoritative RLS and RPC access, owner-only destructive event and team controls, automatic gate code rotation on member removal. Existing capacity, schedule, registration rules preserved. Requires new multi-organiser SQL migration.
