@@ -860,10 +860,10 @@ revoke all on public.gp_registration_forms,public.gp_registrations,public.gp_reg
 grant select on public.gp_registration_forms,public.gp_registrations to authenticated;
 drop policy if exists gp_registration_forms_owner on public.gp_registration_forms;
 create policy gp_registration_forms_owner on public.gp_registration_forms for select to authenticated
-using (exists(select 1 from public.gp_events e where e.id=event_id and e.owner_id=(select auth.uid())));
+using (exists(select 1 from public.gp_events e where e.id=gp_registration_forms.event_id and e.owner_id=(select auth.uid())));
 drop policy if exists gp_registrations_owner on public.gp_registrations;
 create policy gp_registrations_owner on public.gp_registrations for select to authenticated
-using (exists(select 1 from public.gp_events e where e.id=event_id and e.owner_id=(select auth.uid())));
+using (exists(select 1 from public.gp_events e where e.id=gp_registrations.event_id and e.owner_id=(select auth.uid())));
 
 -- Validate and canonicalize the form. Stable keys are separate from display labels.
 create or replace function public.gp_reg_validate_fields(p_fields jsonb)
@@ -946,13 +946,13 @@ begin
   if exists(select 1 from jsonb_object_keys(p_answers) as a(key) where not exists(select 1 from jsonb_array_elements(form.fields) as b(field) where b.field->>'key'=a.key)) then raise exception 'Unknown form field'; end if;
   for f in select value from jsonb_array_elements(form.fields) loop
     k:=f->>'key'; t:=f->>'type';
-    if p_answers?k and jsonb_typeof(p_answers->k) is distinct from 'string' then raise exception 'Invalid answer type'; end if;
+    if p_answers ? k and jsonb_typeof(p_answers->k) is distinct from 'string' then raise exception 'Invalid answer type'; end if;
     v:=btrim(coalesce(p_answers->>k,''));
     if v='' then
       if (f->>'required')::boolean then raise exception 'Complete all required fields'; end if;
       cleaned:=cleaned||jsonb_build_object(k,''); continue;
     end if;
-    if char_length(v)>case when t='textarea' then 1000 else 160 end then raise exception 'Answer too long'; end if;
+    if char_length(v)>(case when t='textarea' then 1000 else 160 end) then raise exception 'Answer too long'; end if;
     norm:=lower(regexp_replace(v,'[[:space:]]+',' ','g'));
     if t='email' then
       if v !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'Invalid email address'; end if;
@@ -961,6 +961,7 @@ begin
       if v !~ '^\+?[0-9() .-]+$' then raise exception 'Invalid phone number'; end if;
       norm:=regexp_replace(v,'[^0-9]','','g');
       if char_length(norm) not between 7 and 15 then raise exception 'Invalid phone number'; end if;
+      if (f->>'unique')::boolean and (v !~ '^\+[1-9]' or norm !~ '^[1-9][0-9]{6,14}$') then raise exception 'Unique phone fields require international format with +country code'; end if;
       if contact_phone='' then contact_phone:=v; end if;
     elsif t='number' then
       if v !~ '^-?[0-9]{1,15}(\.[0-9]{1,10})?$' then raise exception 'Invalid number'; end if;

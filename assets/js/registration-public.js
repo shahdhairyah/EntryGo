@@ -20,7 +20,7 @@ export function renderField(f){
   let input;
   if(f.type==="select")input='<select id="'+id+'" name="'+key+'"'+req+'><option value="">Choose an option</option>'+f.options.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")+'</select>';
   else if(f.type==="textarea")input='<textarea id="'+id+'" name="'+key+'" maxlength="1000" rows="4"'+req+'></textarea>';
-  else{const type=f.type==="email"?"email":f.type==="phone"?"tel":"text",mode=f.type==="number"?' inputmode="decimal"':"",auto=f.type==="email"?' autocomplete="email"':f.type==="phone"?' autocomplete="tel"':"";input='<input id="'+id+'" name="'+key+'" type="'+type+'" maxlength="160"'+mode+auto+req+'>';}
+  else{const type=f.type==="email"?"email":f.type==="phone"?"tel":"text",mode=f.type==="number"?' inputmode="decimal"':"",auto=f.type==="email"?' autocomplete="email"':f.type==="phone"?' autocomplete="tel"':"",phone=f.type==="phone"&&f.unique?' placeholder="+91 98765 43210" title="Include +country code"':"";input='<input id="'+id+'" name="'+key+'" type="'+type+'" maxlength="160"'+mode+auto+phone+req+'>';}
   return '<label for="'+id+'"><span>'+label+star+(f.unique?' <small class="rg-unique">Unique</small>':"")+'</span>'+input+'</label>';
 }
 async function statusView(token,v){
