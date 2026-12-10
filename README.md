@@ -20,7 +20,7 @@
 
 ---
 
-> **Release note · 10 December 2026:** Event duplication, lifecycle controls, editable templates, multi-day scheduling and the manual-admission repair are included in the current source. Existing Supabase installations must apply the [latest SQL migration](migrations/20261210_manual_admission_fix.sql). Production database execution and real-device verification are not confirmed by this repository update.
+> **Release note · 10 December 2026:** Event duplication, lifecycle controls, editable templates, multi-day scheduling and the manual-admission repair are included in the current source. Session planning and capacity limits are also included. Existing Supabase installations must apply the [manual admission repair](migrations/20261210_manual_admission_fix.sql), then the [sessions and capacity migration](migrations/20261210_sessions_capacity.sql). Production database execution and real-device verification are not confirmed by this repository update.
 
 ## Contents
 
@@ -67,6 +67,8 @@ The current interface uses a cohesive dark design, responsive layouts, purposefu
 | Event setup studio | Create/edit form, live illustrative preview, artwork, colour presets, browser-local logo and branding |
 | Event command centre | Event information, registration tools, gate credentials, admission overview, analytics and event actions |
 | Event management | Duplicate as draft, publish, archive, restore, template selection and start/end scheduling |
+| Session management | Individual agenda items, day grouping, speaker/venue, CRUD and schedule bounds |
+| Event capacity | Optional issued-pass limit, remaining slots and server-side enforcement |
 | Registration import | CSV/TSV, pasted spreadsheet rows, column detection, duplicate filtering and single-pass creation |
 | Pass management studio | Search, tier/admission/dispatch filters, sorting, pagination, selection and explicit action scope |
 | Distribution | Copy private links, CSV export, prefilled email/WhatsApp handoff and guided dispatch queue |
@@ -251,6 +253,7 @@ flowchart TB
 | `/#/e/{event-id}/edit` | Event owner | Edit event |
 | `/#/e/{event-id}/duplicate` | Event owner | Copy configuration |
 | `/#/e/{event-id}/passes` | Event owner | Attendee directory |
+| `/#/e/{event-id}/sessions` | Event owner | Session agenda |
 | `/gate/` | Gate code | Gate terminal |
 | `/p/#<token>` | Private token | Individual digital pass |
 
@@ -353,14 +356,15 @@ Use HTTPS in production for camera and other secure-context APIs. Configure the 
 ## Database upgrades
 
 > [!IMPORTANT]
-> Existing installations must run [20261210_manual_admission_fix.sql](migrations/20261210_manual_admission_fix.sql) in Supabase SQL Editor. A GitHub deployment alone cannot update PostgreSQL functions.
+> Existing installations must run [20261210_manual_admission_fix.sql](migrations/20261210_manual_admission_fix.sql), then [20261210_sessions_capacity.sql](migrations/20261210_sessions_capacity.sql) in Supabase SQL Editor (skip the earlier migration if already applied). A GitHub deployment alone cannot update PostgreSQL functions.
 
 | Migration | Purpose |
 | :--- | :--- |
 | [Event lifecycle](migrations/20261210_event_lifecycle.sql) | Adds end time, lifecycle mode, template and schedule constraints |
 | [Manual admission repair](migrations/20261210_manual_admission_fix.sql) | Includes lifecycle changes, replaces gate RPCs and removes the obsolete five-argument admission overload |
+| [Sessions and capacity](migrations/20261210_sessions_capacity.sql) | Adds owner-only session records, event capacity and database enforcement |
 
-For an existing database, the latest migration is sufficient for these two releases; it is designed to be rerunnable and preserve existing records. Back up your database and test in a staging project first.
+The manual admission repair includes the lifecycle upgrade; apply the sessions/capacity migration afterwards. Both are designed to be rerunnable and preserve existing records. Back up your database and test in a staging project first.
 
 The manual-admission repair resolves the error `function public.gp_admit(uuid, uuid, text, text, text) is not unique` by using explicit six-argument calls and removing the obsolete signature with `RESTRICT`. It retains the first-admission unique index and revokes direct client access to the internal helper. No additional QR-lock column is required.
 
@@ -462,7 +466,8 @@ EntryGo/
 ├── schema.sql                  # Complete database setup
 ├── migrations/
 │   ├── 20261210_event_lifecycle.sql
-│   └── 20261210_manual_admission_fix.sql
+│   ├── 20261210_manual_admission_fix.sql
+│   └── 20261210_sessions_capacity.sql
 ├── assets/
 │   ├── css/                    # Shared themes, workspace, wallet, gate styles
 │   ├── js/

@@ -268,7 +268,7 @@ function route() {
     try { sessionStorage.removeItem("eg_return_route"); } catch {}
     if (location.hash) location.hash = ""; else route();
   });
-  const m = h.match(/^#\/e\/([a-zA-Z0-9-]{1,80})(\/edit|\/passes|\/duplicate)?$/);
+  const m = h.match(/^#\/e\/([a-zA-Z0-9-]{1,80})(\/edit|\/passes|\/duplicate|\/sessions)?$/);
   const validId = m && (isDemo || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(m[1]));
   const run = () => {
     if (h === "#/profile") return organiserProfile(version);
@@ -457,6 +457,7 @@ function parseEventCapacity(raw){
 function capacityRemaining(state){return state.ev.max_attendees==null?Infinity:Math.max(0,Number(state.ev.max_attendees)-state.passes.length);}
 function renderCapacity(state){
   const el=view.querySelector("#eventCapacity");if(!el)return;
+  if(state.ev.max_attendees===undefined&&sb&&!localBackend.isDemoSession()){el.innerHTML='<p class="eo-overline">REGISTRATION CAPACITY</p><h3>Database upgrade required</h3><p>Apply the sessions and capacity SQL migration to configure limits.</p>';return;}
   const max=state.ev.max_attendees,used=state.passes.length,left=capacityRemaining(state);
   el.innerHTML='<div class="sc-cap-head"><div><p class="eo-overline">REGISTRATION CAPACITY</p><h3>'+ (max==null?"Unlimited":used.toLocaleString()+" / "+Number(max).toLocaleString())+'</h3><p>'+used.toLocaleString()+' issued · '+(max==null?"No limit":left.toLocaleString()+" remaining")+'</p></div><a class="orbit-btn" href="#/e/'+esc(state.ev.id)+'/edit">Edit limit</a></div>'+(max==null?"":'<div class="sc-track" role="progressbar" aria-label="Issued pass capacity" aria-valuemin="0" aria-valuemax="'+Number(max)+'" aria-valuenow="'+Math.min(used,Number(max))+'"><i style="width:'+Math.min(100,100*used/Number(max))+'%"></i></div><p class="ef-hint">'+(left===0?"Capacity reached. New pass issuance is blocked.":"Capacity counts issued passes, not gate occupancy.")+'</p>');
 }
@@ -479,7 +480,7 @@ async function sessionsView(id,version=routeVersion){
   }catch(e){if(routeCurrent(version))fail(e);return;}
   if(!routeCurrent(version))return;
   view.dataset.event=id;view.dataset.screen="sessions";document.title="Sessions · "+ev.name+" · EntryGo";
-  view.innerHTML='<div class="orbit-workspace"><aside class="sc-nav">'+orbitEventNav(id,"sessions")+'</aside><main class="orbit-work-main sc-main"><header class="pm-hero"><div><a class="pm-back" href="#/e/'+esc(id)+'">← Event overview</a><p class="pm-overline">ENTRYGO / PROGRAMME STUDIO</p><h1>Sessions &amp; agenda<span>.</span></h1><p>'+esc(ev.name)+' · '+esc(eventSchedule(ev))+'</p></div><button class="orbit-btn" id="scRefresh">Refresh</button></header><div class="sc-layout"><section class="orbit-panel sc-editor"><p class="eo-overline">SESSION EDITOR</p><h2 id="scFormTitle">Create session</h2><p class="ef-hint">Times use your device time zone. Parallel sessions are allowed. Sessions are planning records, not separate QR access permissions.</p><form id="scForm" class="stack"><label class="ef-field"><span>Session title *</span><input class="input" name="title" maxlength="120" required></label><div class="ef-two"><label class="ef-field"><span>Starts *</span><input class="input" name="starts" type="datetime-local" required></label><label class="ef-field"><span>Ends *</span><input class="input" name="ends" type="datetime-local" required></label></div><label class="ef-field"><span>Room / venue</span><input class="input" name="venue" maxlength="120"></label><label class="ef-field"><span>Speaker / host</span><input class="input" name="speaker" maxlength="120"></label><label class="ef-field"><span>Notes</span><textarea class="input" name="notes" maxlength="1000" rows="3"></textarea></label><p id="scError" role="alert" class="ef-error" hidden></p><div class="orbit-actions"><button class="orbit-btn orbit-primary" type="submit">Save session</button><button class="orbit-btn" type="button" id="scReset">Clear</button></div></form></section><section class="orbit-panel sc-list-panel"><p class="eo-overline">EVENT TIMELINE</p><h2>Programme <span id="scCount"></span></h2><div id="scList"></div></section></div></main></div>';
+  view.innerHTML='<div class="orbit-workspace">'+orbitEventNav(id,"sessions")+'<main class="orbit-work-main sc-main"><header class="pm-hero"><div><a class="pm-back" href="#/e/'+esc(id)+'">← Event overview</a><p class="pm-overline">ENTRYGO / PROGRAMME STUDIO</p><h1>Sessions &amp; agenda<span>.</span></h1><p>'+esc(ev.name)+' · '+esc(eventSchedule(ev))+'</p></div><button class="orbit-btn" id="scRefresh">Refresh</button></header><div class="sc-layout"><section class="orbit-panel sc-editor"><p class="eo-overline">SESSION EDITOR</p><h2 id="scFormTitle">Create session</h2><p class="ef-hint">Times use your device time zone. Parallel sessions are allowed. Sessions are planning records, not separate QR access permissions.</p><form id="scForm" class="stack"><label class="ef-field"><span>Session title *</span><input class="input" name="title" maxlength="120" required></label><div class="ef-two"><label class="ef-field"><span>Starts *</span><input class="input" name="starts" type="datetime-local" required></label><label class="ef-field"><span>Ends *</span><input class="input" name="ends" type="datetime-local" required></label></div><label class="ef-field"><span>Room / venue</span><input class="input" name="venue" maxlength="120"></label><label class="ef-field"><span>Speaker / host</span><input class="input" name="speaker" maxlength="120"></label><label class="ef-field"><span>Notes</span><textarea class="input" name="notes" maxlength="1000" rows="3"></textarea></label><p id="scError" role="alert" class="ef-error" hidden></p><div class="orbit-actions"><button class="orbit-btn orbit-primary" type="submit">Save session</button><button class="orbit-btn" type="button" id="scReset">Clear</button></div></form></section><section class="orbit-panel sc-list-panel"><p class="eo-overline">EVENT TIMELINE</p><h2>Programme <span id="scCount"></span></h2><div id="scList"></div></section></div></main></div>';
   const get=x=>view.querySelector("#"+x),form=get("scForm"),field=n=>form.elements.namedItem(n),err=get("scError"),list=get("scList");
   let editing=null,busy=false;
   const active=()=>routeCurrent(version)&&form.isConnected;
@@ -779,7 +780,7 @@ async function passManagementView(id, version = routeVersion) {
   // Issue passes lives on the existing registration workspace.
   view.querySelector("#pmRefresh").addEventListener("click",()=>route());
   view.querySelector("#pmSelectPage").addEventListener("change",e=>{for(const p of state.visible||[])e.target.checked?state.selected.add(p.id):state.selected.delete(p.id);renderList(state);});
-  renderPassTools(state);renderList(state);
+  renderCapacity(state);renderPassTools(state);renderList(state);
   if(sb&&!localBackend.isDemoSession())startLive(state);
 }
 
