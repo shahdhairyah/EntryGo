@@ -3,3 +3,15 @@
 .eo-danger[hidden],#rot[hidden]{display:none!important}
 
 .tm-role-select{width:155px;max-width:100%;min-height:36px;font-size:12px}.tm-role-guide{display:grid;gap:8px;margin:12px 0}.tm-role-guide strong{color:#eef4f7}.tm-invite .input{min-width:130px}.tm-panel .tm-actions{margin-top:14px}
+
+/* Shareable invitations */
+.tm-invite #tmShare{grid-column:1/-1;min-width:0}
+.tm-share-card{display:grid;gap:10px;padding:16px;border:1px solid #49684f;border-radius:12px;background:#172c25;animation:tm-in .24s ease both}
+.tm-share-card label{margin:0}
+.tm-share-card .input{width:100%;min-width:0;font-size:13px}
+.tm-link-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tm-link-actions a{text-decoration:none}
+.tm-share-card .tm-link-actions{margin-top:2px}
+.tm-empty .orbit-btn{display:inline-flex;margin-top:12px}
+@media(max-width:700px){.tm-row .tm-link-actions{width:100%;padding-left:44px}.tm-share-card .input{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.tm-share-card{animation:none}}
