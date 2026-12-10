@@ -142,3 +142,7 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 - Rebuilt the public registration and receipt pages with a responsive two-column dark layout, CSS-only animated ticket artwork, event metadata, required-field progress, accessible controls, application journey, and distinct approval/rejection states.
 - Private receipt copy and status polling remain; unchanged status no longer replaces the pass link every five seconds. Existing Supabase RPCs, uniqueness rules, approval decisions, and organiser UI are unchanged. No new migration is needed for this visual update.
 - Motion preferences supported; source-level and mocked-flow checks are not a substitute for live browser validation.
+
+## Registration review — application inbox
+- Dedicated `#/e/<event-id>/registrations/review` route; settings loads counts only. Server-side 25/50/100-row pagination, status filters, name/contact/custom-field search, stable sorting, direct page navigation, full detail dialog and explicit final decision confirmation.
+- Existing atomic review RPC, owner RLS, Realtime and five-second polling preserved. Directory selects no receipt hashes or pass tokens. Existing 50,000-application queue limit remains. No SQL migration needed; production performance depends on Supabase resources.

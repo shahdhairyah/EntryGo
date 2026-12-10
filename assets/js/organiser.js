@@ -130,6 +130,7 @@ import {
 import { parseTable, analyse, toPasses, toCsv, isEmail, isPhone } from "./csv.js";
 import { observeMilestone, celebrateMilestone } from "./experience.js";
 import { mountRegistrationAdmin } from "./registration-admin.js";
+import { mountRegistrationReview } from "./registration-review.js";
 let registrationCleanup=null;
 const organiserMilestones = new Map();
 
@@ -192,7 +193,7 @@ async function boot() {
     history.replaceState(null, "", location.pathname);
     return signInView(/expired|invalid/i.test(hashErr) ? "That sign-in link expired or was already used. Send a new one." : hashErr);
   }
-  if (session && !location.hash) { try { const pending=sessionStorage.getItem("eg_return_route"); sessionStorage.removeItem("eg_return_route"); if (pending && /^#\/e\/[0-9a-f-]{36}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations)?$/i.test(pending)) { history.replaceState(null,"",location.pathname+location.search+pending); } } catch {} }
+  if (session && !location.hash) { try { const pending=sessionStorage.getItem("eg_return_route"); sessionStorage.removeItem("eg_return_route"); if (pending && /^#\/e\/[0-9a-f-]{36}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?)?$/i.test(pending)) { history.replaceState(null,"",location.pathname+location.search+pending); } } catch {} }
   route();
 }
 
@@ -256,7 +257,7 @@ function route() {
   if (/access_token|error_description|refresh_token/.test(h)) return; // the SDK is still reading a sign-in link
   if (route.last !== undefined && route.last !== h) window.scrollTo(0, 0);
   route.last = h;
-  if (!session) { if (/^#\/e\/[a-zA-Z0-9-]{1,80}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations)?$/.test(h)) { try { sessionStorage.setItem("eg_return_route",h); } catch {} } return signInView(); }
+  if (!session) { if (/^#\/e\/[a-zA-Z0-9-]{1,80}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?)?$/.test(h)) { try { sessionStorage.setItem("eg_return_route",h); } catch {} } return signInView(); }
   document.body.classList.remove("eg-public");
   document.querySelector(".orbit-nav-links a:first-child span").textContent = "Workspace";
   const emailStr = session?.user?.email || "organiser";
@@ -270,7 +271,7 @@ function route() {
     try { sessionStorage.removeItem("eg_return_route"); } catch {}
     if (location.hash) location.hash = ""; else route();
   });
-  const m = h.match(/^#\/e\/([a-zA-Z0-9-]{1,80})(\/edit|\/passes|\/duplicate|\/sessions|\/registrations)?$/);
+  const m = h.match(/^#\/e\/([a-zA-Z0-9-]{1,80})(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?)?$/);
   const validId = m && (isDemo || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(m[1]));
   const run = () => {
     if (h === "#/profile") return organiserProfile(version);
@@ -281,6 +282,7 @@ function route() {
       if (m[2] === "/passes") return passManagementView(m[1], version);
       if (m[2] === "/sessions") return sessionsView(m[1],version);
       if (m[2] === "/registrations") return registrationView(m[1],version);
+      if (m[2] === "/registrations/review") return registrationView(m[1],version,true);
       return eventView(m[1], version);
     }
     return listView(version);
@@ -439,7 +441,7 @@ async function listView(version = routeVersion) {
   render();
 }
 function orbitMetric(label,value,id="") { return `<div class="orbit-metric"><span>${esc(label)}</span><strong ${id?'id="'+id+'"':""}>${esc(String(value))}</strong></div>`; }
-function orbitEventNav(id,screen) { return `<aside class="orbit-sidebar"><p class="orbit-kicker">EVENT WORKSPACE</p><a href="#">← All events</a><a href="#/e/${esc(id)}" ${screen==="event"?'aria-current="page"':""}>Overview</a><a href="#/e/${esc(id)}/passes" ${screen==="passes"?'aria-current="page"':""}>Passes &amp; attendees</a><a href="#/e/${esc(id)}/sessions" ${screen==="sessions"?'aria-current="page"':""}>Sessions &amp; agenda</a><a href="#/e/${esc(id)}/registrations" ${screen==="registrations"?'aria-current="page"':""}>Public registration</a><a href="#/e/${esc(id)}/edit" ${screen==="edit"?'aria-current="page"':""}>Event settings</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside>`; }
+function orbitEventNav(id,screen) { return `<aside class="orbit-sidebar"><p class="orbit-kicker">EVENT WORKSPACE</p><a href="#">← All events</a><a href="#/e/${esc(id)}" ${screen==="event"?'aria-current="page"':""}>Overview</a><a href="#/e/${esc(id)}/passes" ${screen==="passes"?'aria-current="page"':""}>Passes &amp; attendees</a><a href="#/e/${esc(id)}/sessions" ${screen==="sessions"?'aria-current="page"':""}>Sessions &amp; agenda</a><a href="#/e/${esc(id)}/registrations" ${(screen==="registrations"||screen==="registration-review")?'aria-current="page"':""}>Public registration</a><a href="#/e/${esc(id)}/edit" ${screen==="edit"?'aria-current="page"':""}>Event settings</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside>`; }
 function orbitCounts(state) { const t=state.passes.length,c=state.passes.filter(p=>state.first.has(p.id)).length; return [t,c,Math.max(0,t-c),t?Math.round(100*c/t)+"%":"—"]; }
 function updateOrbitMetrics(state) {
   if (view.dataset.event!==state.ev.id) return;
@@ -453,13 +455,13 @@ function updateOrbitMetrics(state) {
 }
 // ─────────────────────────────────────────────── create / edit event
 
-async function registrationView(id,version=routeVersion){
+async function registrationView(id,version=routeVersion,review=false){
   const active=()=>routeCurrent(version);
-  view.dataset.event=id;view.dataset.screen="registrations";
+  view.dataset.event=id;view.dataset.screen=review?"registration-review":"registrations";
   view.innerHTML='<div class="orbit-workspace">'+orbitEventNav(id,"registrations")+'<main class="orbit-work-main" id="registrationAdmin"><section class="orbit-panel sc-capacity" role="status">Loading registration workspace…</section></main></div>';
   const root=view.querySelector("#registrationAdmin");
   if(localBackend.isDemoSession()||!sb){root.innerHTML='<section class="orbit-panel sc-capacity"><h2>Public registration requires Supabase</h2><p>Sign in to a real organiser account to publish forms and review live registrations. Demo mode never creates public applications.</p></section>';return;}
-  const cleanup=await mountRegistrationAdmin({root,sb,id,active,esc,toast,eventSchedule});
+  const cleanup=await (review?mountRegistrationReview:mountRegistrationAdmin)({root,sb,id,active,esc,toast,eventSchedule});
   if(active())registrationCleanup=cleanup;else cleanup?.();
 }
 function parseEventCapacity(raw){
