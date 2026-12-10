@@ -163,3 +163,6 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 - Redesigned All registrations header, compact KPI cards, count-bearing status tabs and streamlined search/sort controls.
 - Unified Attendee records panel with six columns, 12px table typography, compact rows, two-line timestamps, match count, and optional Comfortable density. Mobile horizontal scrolling and reduced-motion support retained.
 - No database changes. Existing review decisions, roll numbers, pagination, and Realtime remain intact.
+
+## Programme studio redesign
+Responsive dark agenda, session statistics, search, status/day filters, duration preview, duplicate draft, collapsible notes, accessible controls and reduced-motion animations. No schema changes.

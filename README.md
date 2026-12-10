@@ -540,3 +540,6 @@ Run the [field updates migration](migrations/20261210_registration_field_updates
 The application inbox defaults to 10 records per page (10/25/50/100 selectable). A dedicated Roll number column recognizes roll/enrollment keys and labels from each submission's saved form revision, preserves leading zeros, and shows a dash when no matching answer exists. Current-page answers are fetched to derive the roll number and discarded from list state; full details remain owner-only. The refreshed dark directory includes staggered row transitions and reduced-motion support.
 
 The review directory uses compact 12px table typography by default, with an optional Comfortable density control, live status counts, a matched-record counter, and two-line submission timestamps. Density changes are presentation-only; page size remains 10 by default.
+
+### Programme studio
+Sessions now include a compact statistics overview, searchable day-grouped agenda, status/day filters, duration preview and duplicate-to-editor action. Duplicate sessions are only saved on explicit submission. Status is calculated when the agenda renders; refresh to update time-based status. Existing event schedule validation and owner-only Supabase CRUD remain unchanged.
