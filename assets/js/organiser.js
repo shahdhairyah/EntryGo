@@ -134,6 +134,11 @@ import { mountRegistrationReview } from "./registration-review.js";
 import { mountSessionsStudio } from "./sessions-studio.js";
 import { mountTeamStudio } from "./team-studio.js";
 let registrationCleanup=null;
+let eventAccess=null,accessTimer=null;
+const EVENT_COLUMNS="id,owner_id,name,club,starts_at,ends_at,venue,art,created_at,lifecycle_mode,event_template,max_attendees,qr_active,qr_auto_hours";
+const ROLE_LABELS={owner:"Owner","co-organiser":"Co-organiser","registration-manager":"Registration manager","programme-manager":"Programme manager","gate-operator":"Gate operator",viewer:"Viewer"};
+const canEvent=(permission,role=eventAccess?.role)=>role==="owner"||role==="co-organiser"||role==="registration-manager"&&["passes","registrations"].includes(permission)||role==="programme-manager"&&permission==="programme"||role==="gate-operator"&&permission==="gate";
+
 const organiserMilestones = new Map();
 
 const view = document.getElementById("view");
@@ -251,7 +256,7 @@ async function organiserProfile(version=routeVersion){
 
 function route() {
   const version = ++routeVersion;
-  stopLive();
+  stopLive();clearInterval(accessTimer);accessTimer=null;eventAccess=null;
   organiserMilestones.clear();
   delete view.dataset.event;
   delete view.dataset.screen;
@@ -275,11 +280,22 @@ function route() {
   });
   const m = h.match(/^#\/e\/([a-zA-Z0-9-]{1,80})(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team)?$/);
   const validId = m && (isDemo || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(m[1]));
-  const run = () => {
+  const run = async () => {
     if (h === "#/profile") return organiserProfile(version);
     if (h === "#/new") return eventForm(null, version);
     if (h === "#/invitations") return teamView(null,version);
     if (validId) {
+      if(isDemo)eventAccess={role:"owner"};else{
+        view.innerHTML='<section class="orbit-loading" role="status">Checking event permissions…</section>';
+        const access=await sb.rpc("gp_team_context",{p_event:m[1]});
+        if(!routeCurrent(version))return;
+        if(access.error||!ROLE_LABELS[access.data?.role])return fail(access.error||new Error("Event unavailable. Apply the role-based access migration."));
+        eventAccess=access.data;
+        let checking=false;accessTimer=setInterval(async()=>{if(checking||!routeCurrent(version)||document.hidden)return;checking=true;try{const r=await sb.rpc("gp_team_context",{p_event:m[1]});if(routeCurrent(version)&&(r.error?.code==="42501"||(!r.error&&r.data?.role!==eventAccess?.role)))route();}catch{}finally{checking=false;}},10000);
+      }
+      const permission=({"/edit":"settings","/duplicate":"settings","/passes":"passes","/sessions":"programme","/registrations":"registrations","/registrations/review":"registrations","/team":"team"})[m[2]];
+      if(permission&&!canEvent(permission))return restrictedEventView(m[1],true);
+      if(!m[2]&&!canEvent("passes"))return restrictedEventView(m[1],false);
       if (m[2] === "/edit") return eventForm(m[1], version);
       if (m[2] === "/duplicate") return eventForm(null, version, m[1]);
       if (m[2] === "/passes") return passManagementView(m[1], version);
@@ -420,24 +436,27 @@ async function listView(version = routeVersion) {
     });
   } else {
     const res = await sb.from("gp_events")
-      .select("*,gp_passes(count),gp_scans(count)")
+      .select(EVENT_COLUMNS+",gp_passes(count),gp_scans(count)")
       .eq("gp_scans.is_first", true)
       .order("starts_at", { ascending: false });
     if (!routeCurrent(version)) return;
     if (res.error) return fail(res.error);
-    data = res.data || [];
+    const roles=await sb.rpc("gp_team_my_roles");
+    if(!routeCurrent(version))return;
+    if(roles.error)return fail(roles.error);
+    data=(res.data||[]).map(e=>({...e,team_role:roles.data?.[e.id]})).filter(e=>ROLE_LABELS[e.team_role]);
   }
   if (!routeCurrent(version)) return;
   const counts = e => ({total:Number(e.gp_passes?.[0]?.count || 0),checked:Number(e.gp_scans?.[0]?.count || 0)});
   const total = data.reduce((n,e)=>n+counts(e).total,0), checked = data.reduce((n,e)=>n+counts(e).checked,0);
-  const stats = [["Events",data.length],["Issued passes",total],["Checked in",checked],["Admission rate",total?Math.round(100*checked/total)+"%":"—"]];
+  const stats = [["Events",data.length],["Accessible passes",total],["Accessible check-ins",checked],["Admission rate",total?Math.round(100*checked/total)+"%":"—"]];
   view.innerHTML = `<div class="orbit-workspace"><aside class="orbit-sidebar"><p class="orbit-kicker">WORKSPACE</p><a href="#" aria-current="page">Overview</a><a href="#/new">Create event</a><a href="#/profile">My profile</a><a href="#/invitations">Team invitations</a><a href="gate/">Gate scanner ↗</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside><div class="orbit-work-main"><div class="orbit-page-head"><div><p class="orbit-kicker">ORGANISER / OVERVIEW</p><h1>Your events.</h1><p>Manage registrations, digital passes and admission in one place.</p></div><a class="orbit-btn orbit-primary" href="#/new">+ Create event</a></div><div class="orbit-kpis">${stats.map(([label,value])=>orbitMetric(label,value)).join("")}</div><section class="orbit-panel"><div class="orbit-panel-title"><div><p class="orbit-kicker">EVENT LIBRARY</p><h2>All events <span id="orbitEventCount">${data.length}</span></h2></div><div class="orbit-event-filters"><input id="orbitEventSearch" type="search" placeholder="Search events" aria-label="Search events"><select id="orbitEventStatus" aria-label="Filter event lifecycle"><option value="all">All statuses</option>${["draft","upcoming","ongoing","completed","archived"].map(x=>`<option value="${x}">${x[0].toUpperCase()+x.slice(1)}</option>`).join("")}</select><select id="orbitEventSort" aria-label="Sort events"><option value="recent">Latest event date</option><option value="old">Earliest event date</option><option value="name">Name A–Z</option></select></div></div><div id="orbitEventGrid" class="orbit-event-grid"></div></section></div></div>`;
   const render = () => {
     const q=view.querySelector("#orbitEventSearch").value.trim().toLowerCase(), sort=view.querySelector("#orbitEventSort").value;
     const status=view.querySelector("#orbitEventStatus").value;
     const items=data.filter(e=>(status==="all"||eventLifecycle(e)===status)&&[e.name,e.club,e.venue].some(v=>String(v||"").toLowerCase().includes(q))).sort((a,b)=>sort==="name"?String(a.name).localeCompare(String(b.name)):sort==="old"?new Date(a.starts_at)-new Date(b.starts_at):new Date(b.starts_at)-new Date(a.starts_at));
     view.querySelector("#orbitEventCount").textContent=items.length;
-    view.querySelector("#orbitEventGrid").innerHTML=items.map(e=>{const {total,checked}=counts(e);const pct=total?Math.min(100,Math.round(100*checked/total)):0;return `<a class="orbit-event-card" href="#/e/${esc(e.id)}"><div class="orbit-card-art" style="background-image:url('${artUrl(e.art,true)}')"><span class="lc-status lc-${eventLifecycle(e)}">${esc(eventLifecycle(e))}</span></div><div class="orbit-card-body"><p class="orbit-kicker">${esc(e.club||"EVENT WORKSPACE")} · ${localBackend.isDemoSession()||e.owner_id===session?.user?.id?"OWNER":"CO-ORGANISER"}</p><h3>${esc(e.name)}</h3><p>${esc(eventSchedule(e))}${e.venue?" · "+esc(e.venue):""}</p><div class="orbit-card-progress"><span>Checked in</span><b>${checked} / ${total}</b></div><progress max="100" value="${pct}" aria-label="Admission progress"></progress><div class="orbit-card-bottom">Open dashboard <span>↗</span></div></div></a>`;}).join("") || `<div class="orbit-empty"><h3>${data.length?"No matching events":"Create your first event."}</h3><p>${data.length?"Try another search.":"Create an event, then issue your first digital pass."}</p>${data.length?"":'<a class="orbit-btn orbit-primary" href="#/new">Create event ↗</a>'}</div>`;
+    view.querySelector("#orbitEventGrid").innerHTML=items.map(e=>{const {total,checked}=counts(e);const pct=total?Math.min(100,Math.round(100*checked/total)):0;return `<a class="orbit-event-card" href="#/e/${esc(e.id)}"><div class="orbit-card-art" style="background-image:url('${artUrl(e.art,true)}')"><span class="lc-status lc-${eventLifecycle(e)}">${esc(eventLifecycle(e))}</span></div><div class="orbit-card-body"><p class="orbit-kicker">${esc(e.club||"EVENT WORKSPACE")} · ${esc((ROLE_LABELS[e.team_role]||"Owner").toUpperCase())}</p><h3>${esc(e.name)}</h3><p>${esc(eventSchedule(e))}${e.venue?" · "+esc(e.venue):""}</p>${localBackend.isDemoSession()||canEvent("passes",e.team_role)?`<div class="orbit-card-progress"><span>Checked in</span><b>${checked} / ${total}</b></div><progress max="100" value="${pct}" aria-label="Admission progress"></progress>`:`<p class="orbit-kicker">Scoped access · Open workspace</p>`}<div class="orbit-card-bottom">Open dashboard <span>↗</span></div></div></a>`;}).join("") || `<div class="orbit-empty"><h3>${data.length?"No matching events":"Create your first event."}</h3><p>${data.length?"Try another search.":"Create an event, then issue your first digital pass."}</p>${data.length?"":'<a class="orbit-btn orbit-primary" href="#/new">Create event ↗</a>'}</div>`;
   };
   view.querySelector("#orbitEventSearch").addEventListener("input",render);
   view.querySelector("#orbitEventSort").addEventListener("change",render);
@@ -445,7 +464,17 @@ async function listView(version = routeVersion) {
   render();
 }
 function orbitMetric(label,value,id="") { return `<div class="orbit-metric"><span>${esc(label)}</span><strong ${id?'id="'+id+'"':""}>${esc(String(value))}</strong></div>`; }
-function orbitEventNav(id,screen) { return `<aside class="orbit-sidebar"><p class="orbit-kicker">EVENT WORKSPACE</p><a href="#">← All events</a><a href="#/e/${esc(id)}" ${screen==="event"?'aria-current="page"':""}>Overview</a><a href="#/e/${esc(id)}/passes" ${screen==="passes"?'aria-current="page"':""}>Passes &amp; attendees</a><a href="#/e/${esc(id)}/sessions" ${screen==="sessions"?'aria-current="page"':""}>Sessions &amp; agenda</a><a href="#/e/${esc(id)}/registrations" ${(screen==="registrations"||screen==="registration-review")?'aria-current="page"':""}>Public registration</a><a href="#/e/${esc(id)}/team" ${screen==="team"?'aria-current="page"':""}>Team &amp; access</a><a href="#/e/${esc(id)}/edit" ${screen==="edit"?'aria-current="page"':""}>Event settings</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside>`; }
+function orbitEventNav(id,screen) {
+  const links=[["event","","Overview",null],["passes","/passes","Passes & attendees","passes"],["sessions","/sessions","Sessions & agenda","programme"],["registrations","/registrations","Public registration","registrations"],["team","/team","Team & access","team"],["edit","/edit","Event settings","settings"]];
+  return '<aside class="orbit-sidebar"><p class="orbit-kicker">EVENT WORKSPACE · '+esc(ROLE_LABELS[eventAccess?.role]||"Owner")+'</p><a href="#">← All events</a>'+links.filter(x=>!x[3]||canEvent(x[3])).map(([key,path,label])=>'<a href="#/e/'+esc(id)+path+'" '+((screen===key||key==="registrations"&&screen==="registration-review")?'aria-current="page"':'')+'>'+esc(label)+'</a>').join("")+'<a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside>';
+}
+function restrictedEventView(id,denied){
+  const ctx=eventAccess||{},counts=ctx.counts||{};
+  view.dataset.event=id;view.dataset.screen="restricted";
+  document.title=(ctx.name||"Event")+" · EntryGo";
+  view.innerHTML='<div class="orbit-workspace">'+orbitEventNav(id,"event")+'<main class="orbit-work-main tm-studio"><header class="tm-hero"><div><a class="pm-back" href="#">← All events</a><p class="tm-kicker">'+esc(ROLE_LABELS[ctx.role]||"Restricted access")+'</p><h1>'+esc(ctx.name||"Event")+'<span>.</span></h1><p>'+esc(eventSchedule(ctx))+' · '+esc(ctx.venue||"Venue not specified")+'</p></div><button class="orbit-btn" id="scopedRefresh">Refresh</button></header>'+(denied?'<p class="tm-error" role="alert">Your assigned role cannot open that page.</p>':"")+'<div class="orbit-kpis">'+[["Issued passes",counts.total??"—"],["Checked in",counts.checked??"—"],["Duplicate scans",counts.bounced??"—"]].map(([k,v])=>orbitMetric(k,v)).join("")+'</div><section class="orbit-panel tm-panel"><p class="tm-kicker">YOUR PERMISSIONS</p><h2>'+esc(ROLE_LABELS[ctx.role]||"Restricted role")+'</h2><p>'+(ctx.role==="viewer"?"Read-only event summary and aggregate attendance. Individual attendee data and gate credentials are not available.":ctx.role==="programme-manager"?"Manage the programme and session schedules. Registration and pass data are restricted.":ctx.role==="gate-operator"?"Open the gate scanner to admit attendees. Full registration and pass records are restricted.":"Use the permitted sections in the event navigation.")+'</p><div class="tm-actions">'+(canEvent("programme")?'<a class="orbit-btn orbit-primary" href="#/e/'+esc(id)+'/sessions">Manage sessions ↗</a>':"")+(canEvent("registrations")?'<a class="orbit-btn orbit-primary" href="#/e/'+esc(id)+'/registrations">Manage registrations ↗</a>':"")+(canEvent("gate")&&ctx.gate_code?'<a class="orbit-btn orbit-primary" href="'+esc(gateUrl(ctx.gate_code))+'" target="_blank" rel="noopener noreferrer">Open gate scanner ↗</a>':"")+'</div></section></main></div>';
+  view.querySelector("#scopedRefresh").onclick=()=>route();
+}
 function orbitCounts(state) { const t=state.passes.length,c=state.passes.filter(p=>state.first.has(p.id)).length; return [t,c,Math.max(0,t-c),t?Math.round(100*c/t)+"%":"—"]; }
 function updateOrbitMetrics(state) {
   if (view.dataset.event!==state.ev.id) return;
@@ -486,7 +515,7 @@ function renderCapacity(state){
   const el=view.querySelector("#eventCapacity");if(!el)return;
   if(state.ev.max_attendees===undefined&&sb&&!localBackend.isDemoSession()){el.innerHTML='<p class="eo-overline">REGISTRATION CAPACITY</p><h3>Database upgrade required</h3><p>Apply the sessions and capacity SQL migration to configure limits.</p>';return;}
   const max=state.ev.max_attendees,used=state.passes.length,left=capacityRemaining(state);
-  el.innerHTML='<div class="sc-cap-head"><div><p class="eo-overline">REGISTRATION CAPACITY</p><h3>'+ (max==null?"Unlimited":used.toLocaleString()+" / "+Number(max).toLocaleString())+'</h3><p>'+used.toLocaleString()+' issued · '+(max==null?"No limit":left.toLocaleString()+" remaining")+'</p></div><a class="orbit-btn" href="#/e/'+esc(state.ev.id)+'/edit">Edit limit</a></div>'+(max==null?"":'<div class="sc-track" role="progressbar" aria-label="Issued pass capacity" aria-valuemin="0" aria-valuemax="'+Number(max)+'" aria-valuenow="'+Math.min(used,Number(max))+'"><i style="width:'+Math.min(100,100*used/Number(max))+'%"></i></div><p class="ef-hint">'+(left===0?"Capacity reached. New pass issuance is blocked.":"Capacity counts issued passes, not gate occupancy.")+'</p>');
+  el.innerHTML='<div class="sc-cap-head"><div><p class="eo-overline">REGISTRATION CAPACITY</p><h3>'+ (max==null?"Unlimited":used.toLocaleString()+" / "+Number(max).toLocaleString())+'</h3><p>'+used.toLocaleString()+' issued · '+(max==null?"No limit":left.toLocaleString()+" remaining")+'</p></div>'+(canEvent("settings")?'<a class="orbit-btn" href="#/e/'+esc(state.ev.id)+'/edit">Edit limit</a>':"")+'</div>'+(max==null?"":'<div class="sc-track" role="progressbar" aria-label="Issued pass capacity" aria-valuemin="0" aria-valuemax="'+Number(max)+'" aria-valuenow="'+Math.min(used,Number(max))+'"><i style="width:'+Math.min(100,100*used/Number(max))+'%"></i></div><p class="ef-hint">'+(left===0?"Capacity reached. New pass issuance is blocked.":"Capacity counts issued passes, not gate occupancy.")+'</p>');
 }
 function validateSession(ev,row){
   const start=Date.parse(row.starts_at),end=Date.parse(row.ends_at);
@@ -532,7 +561,7 @@ async function eventForm(id=null,version=routeVersion,sourceId=null){
   const loadId=id||sourceId;
   if(loadId){
     if(localBackend.isDemoSession()||!sb){ev=localBackend.getEvent(loadId);if(!ev){if(routeCurrent(version))fail(new Error("Event not found"));return;}}
-    else{const {data,error}=await sb.from("gp_events").select("*").eq("id",loadId).maybeSingle();if(!routeCurrent(version))return;if(error||!data)return fail(error||new Error("Event not found"));ev=data;}
+    else{const {data,error}=await sb.from("gp_events").select(EVENT_COLUMNS).eq("id",loadId).maybeSingle();if(!routeCurrent(version))return;if(error||!data)return fail(error||new Error("Event not found"));ev=data;}
   }
   if(!routeCurrent(version))return;
   if(sourceId)ev={...ev,name:String(ev.name||"Event").slice(0,73)+" (copy)",lifecycle_mode:"draft"};
@@ -650,10 +679,10 @@ async function loadEventState(id) {
     passes = localBackend.getPasses(id);
     scans = localBackend.getScans(id).map(s => ({ ...s, is_first: s.accepted }));
   } else {
-    const r = await sb.from("gp_events").select("*").eq("id", id).maybeSingle();
+    const r = await sb.from("gp_events").select(EVENT_COLUMNS).eq("id", id).maybeSingle();
     if (r.error) throw r.error;
     if (!r.data) return null;
-    ev = r.data;
+    ev = {...r.data,gate_code:canEvent("gate")?eventAccess?.gate_code||"":"",team_role:eventAccess?.role};
     [passes, scans] = await Promise.all([
       fetchAll("gp_passes", "id,name,contact,tier,token,created_at", id),
       fetchAll("gp_scans", "id,pass_id,is_first,gate,scanned_at", id),
@@ -696,7 +725,7 @@ async function eventView(id, version = routeVersion) {
   const date=eventSchedule(ev);
   const lifecycle=eventLifecycle(ev);
   view.innerHTML=`<div id="organiserMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div><div class="orbit-workspace eo-workspace">${orbitEventNav(id,"event")}<main class="orbit-work-main eo-main">
-  <header class="eo-hero"><div class="eo-hero-art" id="poster" aria-hidden="true"></div><div class="eo-hero-content"><a href="#" class="eo-back">← All events</a><p class="eo-overline">ENTRYGO / EVENT COMMAND CENTRE</p><h1>${esc(ev.name)}<span>.</span></h1><p class="eo-host">${esc(ev.club||"Your event workspace")}</p><div class="eo-hero-meta"><span>${pmIcon("clock")} ${esc(date)}</span><span>${esc(ev.venue||"Venue not specified")}</span></div><div class="eo-hero-actions"><a class="orbit-btn orbit-primary" id="orbitOpenGate" ${ev.gate_code?`href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener noreferrer"`:'aria-disabled="true"'}>Open gate scanner ↗</a><a class="orbit-btn" href="#/e/${esc(id)}/passes">Manage passes ↗</a><a class="eo-link" href="#/e/${esc(id)}/edit">Edit event</a><a class="orbit-btn" href="#/e/${esc(id)}/duplicate">Duplicate event ↗</a></div></div><div class="eo-hero-side"><img src="assets/img/logo.png?v=qr-2026" alt="" width="40" height="40"><span>EVENT OPERATIONS</span><strong class="lc-status lc-${lifecycle}">${esc(lifecycle)}</strong><small>${localBackend.isDemoSession()?"Local demo workspace":"Authenticated workspace"}</small></div></header>
+  <header class="eo-hero"><div class="eo-hero-art" id="poster" aria-hidden="true"></div><div class="eo-hero-content"><a href="#" class="eo-back">← All events</a><p class="eo-overline">ENTRYGO / EVENT COMMAND CENTRE</p><h1>${esc(ev.name)}<span>.</span></h1><p class="eo-host">${esc(ev.club||"Your event workspace")}</p><div class="eo-hero-meta"><span>${pmIcon("clock")} ${esc(date)}</span><span>${esc(ev.venue||"Venue not specified")}</span></div><div class="eo-hero-actions"><a class="orbit-btn orbit-primary" id="orbitOpenGate" ${ev.gate_code?`href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener noreferrer"`:'aria-disabled="true"'}>Open gate scanner ↗</a><a class="orbit-btn" href="#/e/${esc(id)}/passes">Manage passes ↗</a><a class="eo-link" href="#/e/${esc(id)}/edit">Edit event</a><a class="orbit-btn" href="#/e/${esc(id)}/duplicate">Duplicate event ↗</a></div></div><div class="eo-hero-side"><img src="assets/img/logo.png?v=qr-2026" alt="" width="40" height="40"><span>EVENT OPERATIONS</span><strong class="lc-status lc-${lifecycle}">${esc(lifecycle)}</strong><small>${localBackend.isDemoSession()?"Local demo workspace":esc(ROLE_LABELS[eventAccess?.role]||"Authenticated workspace")}</small></div></header>
   <section class="orbit-panel lc-panel"><div class="lc-heading"><div><p class="eo-overline">EVENT LIFECYCLE / SCHEDULE</p><h2>${esc(lifecycle[0].toUpperCase()+lifecycle.slice(1))}</h2><p>${esc(date)} · ${esc(ev.event_template?ev.event_template.replaceAll("_"," "):"custom event")}</p></div><div class="orbit-actions">${(ev.lifecycle_mode!==undefined||localBackend.isDemoSession())?`<button id="lcToggle" class="orbit-btn orbit-primary" type="button">${(ev.lifecycle_mode||"published")==="published"?"Move to draft":"Publish event"}</button><button id="lcArchive" class="orbit-btn" type="button">${ev.lifecycle_mode==="archived"?"Restore as draft":"Archive event"}</button>`:'<a class="orbit-btn" href="#/e/'+esc(id)+'/edit">Configure schedule</a>'}</div></div><p class="ef-hint">${ev.ends_at?"Admissions close at the scheduled end.":"No end date is set for this existing event."} Draft and archived events cannot admit attendees. Published events allow early admission.</p><div id="lcDaily"></div></section><section class="eo-metrics" aria-label="Event statistics">${[["Issued passes","Total credentials","ticket"],["Checked in","Recorded admissions","check"],["Awaiting entry","Not yet admitted","clock"],["Admission rate","Share checked in","chart"]].map(([label,sub,ico],i)=>`<article class="eo-metric"><span class="eo-metric-icon">${pmIcon(ico)}</span><p>${label}</p><strong id="orbitMetric${i}">${esc(String(orbitCounts(state)[i]))}</strong><small>${sub}</small>${i===3?'<div class="eo-mini-track"><i id="eoProgress"></i></div>':""}</article>`).join("")}</section>
   <section id="eventCapacity" class="orbit-panel sc-capacity" aria-live="polite"></section><section class="orbit-panel sc-agenda-link"><div><p class="eo-overline">REGISTRATION / APPLICATIONS</p><h3>Public registration</h3><p>Publish a custom form, review applications and issue passes only after approval.</p></div><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/registrations">Manage registrations ↗</a></section><section class="orbit-panel sc-agenda-link"><div><p class="eo-overline">PROGRAMME / AGENDA</p><h3>Session management</h3><p>Plan talks, workshops and parallel tracks within this event.</p></div><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/sessions">Manage sessions ↗</a></section><div class="eo-section-head"><div><p class="eo-overline">01 / EVENT OPERATIONS</p><h2>Run your event</h2></div><button id="eoRefresh" class="orbit-btn" type="button">${pmIcon("refresh")} Refresh data</button></div>
   <div class="eo-operations"><section class="orbit-panel eo-panel eo-registration"><div class="eo-panel-head"><span class="eo-panel-icon">${pmIcon("ticket")}</span><div><h3>Issue digital passes</h3><p>Import registrations or add attendees individually.</p></div></div><div id="regSlot" class="stack"></div><div class="eo-directory-link"><div><strong id="pcount">${esc(plural(state.passes.length,"pass","passes"))}</strong><small>Manage, filter and print your credentials.</small></div><a class="orbit-btn" href="#/e/${esc(id)}/passes">Pass management ↗</a></div></section>
@@ -706,6 +735,9 @@ async function eventView(id, version = routeVersion) {
   <section class="orbit-panel eo-panel"><div id="analyticsSlot"></div></section>
   <details class="orbit-panel eo-panel eo-details"><summary><div><p class="eo-overline">03 / CONFIGURATION</p><h3>Event information</h3><p>Host, schedule, location and identifier</p></div><span class="eo-link">View details</span></summary><dl class="orbit-details-grid"><div><dt>Event name</dt><dd>${esc(ev.name)}</dd></div><div><dt>Organiser / host</dt><dd>${esc(ev.club||"Not specified")}</dd></div><div><dt>Date &amp; time</dt><dd>${esc(date)}</dd></div><div><dt>Venue</dt><dd>${esc(ev.venue||"Not specified")}</dd></div><div><dt>Event ID</dt><dd class="orbit-id">${esc(id)}</dd></div><div><dt>Gate setup</dt><dd>${ev.gate_code?"Gate code configured":"No gate code configured"}</dd></div></dl><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit event details ↗</a></details>
   <section class="eo-danger" ${localBackend.isDemoSession()||ev.owner_id===session?.user?.id?"":"hidden"}><div><strong>Delete event</strong><p>Permanent removal of the event and its associated data.</p></div><button class="orbit-btn orbit-danger-btn" type="button" id="del">${I.trash}Delete event</button></section></main></div>`;
+  if(!canEvent("settings")){view.querySelectorAll(".eo-hero-actions a[href$=\"/edit\"],.eo-hero-actions a[href$=\"/duplicate\"],.eo-details a[href$=\"/edit\"],#lcToggle,#lcArchive").forEach(e=>e.remove());}
+  if(!canEvent("programme"))view.querySelectorAll(".sc-agenda-link a[href$=\"/sessions\"]").forEach(e=>e.closest("section")?.remove());
+  if(!canEvent("gate")){view.querySelector("#orbitOpenGate")?.remove();view.querySelector(".eo-gate")?.remove();}
   view.querySelector("#poster").style.backgroundImage="url("+JSON.stringify(artUrl(ev.art))+")";
   view.querySelector("#eoRefresh").addEventListener("click",()=>route());
   renderDailySchedule(state);
@@ -750,6 +782,7 @@ function renderDailySchedule(state){
 function renderEventPanels(state) {
   const panels=[["#regSlot",renderReg],["#stat",renderStat],["#analyticsSlot",renderAnalytics],["#gatebox",renderGate]];
   for (const [selector,render] of panels) {
+    if(!view.querySelector(selector))continue;
     try { render(state); }
     catch(error) {
       console.error("EntryGo panel failed:",selector,error);

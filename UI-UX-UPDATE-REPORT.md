@@ -171,3 +171,8 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 ## Multi-organiser collaboration
 - Event Team & access workspace, verified-email invitations inbox, seven-day expiry, acceptance/decline, cancellation and removal, shared event library and owner/co-organiser labels.
 - Database-authoritative RLS and RPC access, owner-only destructive event and team controls, automatic gate code rotation on member removal. Existing capacity, schedule, registration rules preserved. Requires new multi-organiser SQL migration.
+
+## Role-based event access
+- Five assignable member roles; owner remains immutable. Invite role selection, owner-only role changes and role-aware event navigation, scoped summary dashboards.
+- Restricted event column grants prevent direct gate-code reads. Database RLS, registration RPC and capacity/session guards enforce capabilities; existing shared-code scanner remains bearer-authorized. Role downgrade from gate-enabled to non-gate rotates code.
+- Required migration: `migrations/20261210_role_based_access.sql`. Existing members/invites keep their roles; browser reload needed after coordinated deployment.
