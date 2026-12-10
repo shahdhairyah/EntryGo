@@ -136,6 +136,7 @@ import { mountTeamStudio } from "./team-studio.js";
 let registrationCleanup=null;
 let eventAccess=null,accessTimer=null;
 const EVENT_COLUMNS="id,owner_id,name,club,starts_at,ends_at,venue,art,created_at,lifecycle_mode,event_template,max_attendees,qr_active,qr_auto_hours";
+const invitationRoute = /^#\/invitations(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?$/i;
 const ROLE_LABELS={owner:"Owner","co-organiser":"Co-organiser","registration-manager":"Registration manager","programme-manager":"Programme manager","gate-operator":"Gate operator",viewer:"Viewer"};
 const ROLE_PERMISSIONS={owner:["read","settings","registrations","passes","programme","gate","team"],"co-organiser":["read","settings","registrations","passes","programme","gate","team"],"registration-manager":["read","registrations","passes"],"programme-manager":["read","programme"],"gate-operator":["read","gate"],viewer:["read"]};
 const canEvent=(permission,role=eventAccess?.role)=>Object.hasOwn(ROLE_PERMISSIONS,role)&&ROLE_PERMISSIONS[role].includes(permission);
@@ -201,7 +202,7 @@ async function boot() {
     history.replaceState(null, "", location.pathname);
     return signInView(/expired|invalid/i.test(hashErr) ? "That sign-in link expired or was already used. Send a new one." : hashErr);
   }
-  if (session && !location.hash) { try { const pending=sessionStorage.getItem("eg_return_route"); sessionStorage.removeItem("eg_return_route"); if (pending && (pending==="#/invitations"||/^#\/e\/[0-9a-f-]{36}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team)?$/i.test(pending))) { history.replaceState(null,"",location.pathname+location.search+pending); } } catch {} }
+  if (session && !location.hash) { try { const pending=sessionStorage.getItem("eg_return_route"); sessionStorage.removeItem("eg_return_route"); if (pending && (invitationRoute.test(pending)||/^#\/e\/[0-9a-f-]{36}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team)?$/i.test(pending))) { history.replaceState(null,"",location.pathname+location.search+pending); } } catch {} }
   route();
 }
 
@@ -266,7 +267,7 @@ function route() {
   if (/access_token|error_description|refresh_token/.test(h)) return; // the SDK is still reading a sign-in link
   if (route.last !== undefined && route.last !== h) window.scrollTo(0, 0);
   route.last = h;
-  if (!session) { if (h==="#/invitations"||/^#\/e\/[a-zA-Z0-9-]{1,80}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team)?$/.test(h)) { try { sessionStorage.setItem("eg_return_route",h); } catch {} } return signInView(); }
+  if (!session) { if (invitationRoute.test(h)||/^#\/e\/[a-zA-Z0-9-]{1,80}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team)?$/.test(h)) { try { sessionStorage.setItem("eg_return_route",h); } catch {} } return signInView(); }
   document.body.classList.remove("eg-public");
   document.querySelector(".orbit-nav-links a:first-child span").textContent = "Workspace";
   const emailStr = session?.user?.email || "organiser";
@@ -285,7 +286,7 @@ function route() {
   const run = async () => {
     if (h === "#/profile") return organiserProfile(version);
     if (h === "#/new") return eventForm(null, version);
-    if (h === "#/invitations") return teamView(null,version);
+    if (invitationRoute.test(h)) return teamView(null,version,h.match(invitationRoute)[1]||null);
     if (validId) {
       if(isDemo)eventAccess={role:"owner"};else{
         view.innerHTML='<section class="orbit-loading" role="status">Checking event permissions…</section>';
@@ -490,13 +491,13 @@ function updateOrbitMetrics(state) {
 }
 // ─────────────────────────────────────────────── create / edit event
 
-async function teamView(id,version=routeVersion){
+async function teamView(id,version=routeVersion,inviteId=null){
   const active=()=>routeCurrent(version);
   if(id)view.dataset.event=id;view.dataset.screen=id?"team":"invitations";
   view.innerHTML='<div class="orbit-workspace">'+(id?orbitEventNav(id,"team"):'<aside class="orbit-sidebar"><p class="orbit-kicker">WORKSPACE</p><a href="#">← All events</a><a href="#/invitations" aria-current="page">Team invitations</a></aside>')+'<main class="orbit-work-main" id="teamStudio"><section class="orbit-panel" role="status">Loading team workspace…</section></main></div>';
   const root=view.querySelector("#teamStudio");
   if(localBackend.isDemoSession()||!sb){root.innerHTML='<section class="orbit-panel"><h2>Collaboration requires a real account</h2><p>Sign in with a verified email to invite or join organisers.</p></section>';return;}
-  const cleanup=await mountTeamStudio({root,sb,id,active,esc,toast});
+  const cleanup=await mountTeamStudio({root,sb,id,active,esc,toast,copyText,inviteId});
   if(active())registrationCleanup=cleanup;else cleanup?.();
 }
 async function registrationView(id,version=routeVersion,review=false){
