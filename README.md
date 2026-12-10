@@ -356,15 +356,16 @@ Use HTTPS in production for camera and other secure-context APIs. Configure the 
 ## Database upgrades
 
 > [!IMPORTANT]
-> Existing installations must run [20261210_manual_admission_fix.sql](migrations/20261210_manual_admission_fix.sql), then [20261210_sessions_capacity.sql](migrations/20261210_sessions_capacity.sql) in Supabase SQL Editor (skip the earlier migration if already applied). A GitHub deployment alone cannot update PostgreSQL functions.
+> Existing installations must run [20261210_manual_admission_fix.sql](migrations/20261210_manual_admission_fix.sql), then [20261210_sessions_capacity.sql](migrations/20261210_sessions_capacity.sql) in Supabase SQL Editor (skip the earlier migration if already applied). Then run [20261210_public_registration.sql](migrations/20261210_public_registration.sql). A GitHub deployment alone cannot update PostgreSQL functions.
 
 | Migration | Purpose |
 | :--- | :--- |
 | [Event lifecycle](migrations/20261210_event_lifecycle.sql) | Adds end time, lifecycle mode, template and schedule constraints |
 | [Manual admission repair](migrations/20261210_manual_admission_fix.sql) | Includes lifecycle changes, replaces gate RPCs and removes the obsolete five-argument admission overload |
 | [Sessions and capacity](migrations/20261210_sessions_capacity.sql) | Adds owner-only session records, event capacity and database enforcement |
+| [Public registration](migrations/20261210_public_registration.sql) | Custom forms, unique values, pending applications and transactional approval |
 
-The manual admission repair includes the lifecycle upgrade; apply the sessions/capacity migration afterwards. Both are designed to be rerunnable and preserve existing records. Back up your database and test in a staging project first.
+The manual admission repair includes the lifecycle upgrade; apply sessions/capacity and then public registration. These migrations are designed to be rerunnable and preserve existing records. Back up your database and test in a staging project first.
 
 The manual-admission repair resolves the error `function public.gp_admit(uuid, uuid, text, text, text) is not unique` by using explicit six-argument calls and removing the obsolete signature with `RESTRICT`. It retains the first-admission unique index and revokes direct client access to the internal helper. No additional QR-lock column is required.
 
@@ -525,3 +526,9 @@ EntryGo is distributed under the [MIT License](LICENSE). Third-party libraries a
 ## Session management and event capacity
 
 Apply [sessions and capacity migration](migrations/20261210_sessions_capacity.sql) **after** the manual-admission migration. Organisers can create, edit and delete scheduled sessions (title, start/end, venue, speaker and notes) from the event sidebar. Sessions must fit the event schedule; parallel sessions are allowed. They are agenda records, not independent admission permissions. Event capacity is an optional maximum issued-pass count (1–1,000,000); blank means unlimited. Database triggers serialize issuance and reject over-capacity inserts, prevent lowering capacity below issued passes, and prevent event schedule edits that exclude sessions. Existing events remain unlimited. Duplicates copy capacity but not sessions. CSV imports use existing batches of 100; a concurrent limit change can stop a later batch, leaving earlier successful batches intact. Production insert failures no longer fall back to fake local passes. Demo capacity is browser-local, not cross-device authoritative. No change to single-entry QR admission or messaging. Production SQL execution and browser validation remain pending.
+
+## Public registration & approval
+
+Apply [public registration migration](migrations/20261210_public_registration.sql) **after** the sessions/capacity migration. From an event, choose **Public registration**, configure fields and unique constraints, save and enable the form, then share the generated `/register/#<event-id>` link. Attendees submit without organiser login. Each submission stores answers in Supabase as pending and receives a private status link. The owner sees applications with live Realtime events and five-second polling, filters by status/name, and accepts or rejects. Approval atomically creates one Standard pass using the existing capacity guard; rejection creates no pass. Attendees retrieve the pass through their private status link. No email or WhatsApp delivery is added.
+
+Form types: text (including roll/enrollment numbers), email, phone, number, dropdown and long text. Full name is always required. Organisers choose required/unique flags; unique fields must be required and cannot be long text. Email ignores case, phone ignores punctuation (country-code formats must be consistent), short text ignores case and repeated whitespace, numeric values are canonicalized. Uniqueness is per public form/event across all application statuses, not across manual/CSV passes. Rejected applications reserve unique values. Form fields lock after the first submission; opening/closing remains editable. Pending applications do not reserve capacity; decisions are final and existing events start with registration disabled. Maximum 20 custom fields and 50,000 applications per event. No CAPTCHA or identity verification is included; add abuse protection before high-volume public launch. Receipt secrets are hashed in the database and must be saved by attendees; no recovery by email/phone. Registration requires real Supabase, not demo mode. Production SQL execution, concurrency and browser testing remain pending.

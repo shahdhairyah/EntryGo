@@ -132,3 +132,8 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 - Dedicated session route with CRUD, chronological day grouping, schedule bounds, venue/speaker/notes, and owner-only RLS. Sessions are planning records; no session-specific QR admission.
 - Optional event max_attendees, issued/remaining display, frontend preflight, serialized database triggers for pass issuance and capacity/schedule edits. Existing events unlimited; duplicates retain capacity but not agenda. Removed unsafe production-to-local issuance fallback. Existing QR lock and messaging untouched.
 - Migration: migrations/20261210_sessions_capacity.sql, after manual admission repair. Production SQL and browser verification pending.
+
+## Registration Studio
+- Public dark registration page and private receipt status page; configurable required/unique custom fields; Supabase owner-only application review with Realtime and polling.
+- Transactional approval issues one Standard pass through existing capacity enforcement; rejection issues none. No messaging changes. Public registration defaults closed; fields lock after first submission. Unique rules cover public applications only; pending requests do not reserve capacity.
+- Migration: migrations/20261210_public_registration.sql after sessions/capacity. SQL deployment and browser validation pending.
