@@ -535,3 +535,6 @@ Form types: text (including roll/enrollment numbers), email, phone, number, drop
 
 ### Editable registration fields
 Run the [field updates migration](migrations/20261210_registration_field_updates.sql) after public registration, during a quiet period. It snapshots existing definitions, adds submission revision references and updates the configuration and submission RPCs. Existing answers, receipts, review statuses and passes are preserved. Older open forms must reload after a revision change. Historical removed fields remain visible in individual application details; custom-field search uses the current form. Always apply this migration after the older public registration migration.
+
+### Registration review directory
+The application inbox defaults to 10 records per page (10/25/50/100 selectable). A dedicated Roll number column recognizes roll/enrollment keys and labels from each submission's saved form revision, preserves leading zeros, and shows a dash when no matching answer exists. Current-page answers are fetched to derive the roll number and discarded from list state; full details remain owner-only. The refreshed dark directory includes staggered row transitions and reduced-motion support.

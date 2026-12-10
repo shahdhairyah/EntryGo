@@ -152,3 +152,9 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 - Owner-only form revision snapshots preserve original field labels and removed answers in review details. Current-field search remains unchanged.
 - Unique rule changes backfill historical nonempty answers when newly enabled or when type changes; conflicts reject the edit. Disabling/removing a rule releases its derived reservations.
 - Required migration: `migrations/20261210_registration_field_updates.sql` after public registration. Existing answers, passes, receipts and decisions remain intact.
+
+## Registration review directory refinement
+- Six-column table with roll/enrollment number, using original form definitions for renamed or removed fields. Missing answers display a dash; no fabricated roll numbers.
+- Default 10 rows per page, with 25/50/100 alternatives. Server-side pagination, filters and review actions retained.
+- Dark gradient header, improved metrics, roll-number chips, issued-pass indicators, responsive horizontal scrolling, subtle row transitions and reduced-motion support.
+- No new SQL migration; requires the previously supplied registration field updates migration.
