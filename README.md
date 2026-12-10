@@ -93,3 +93,6 @@ MIT. Fonts are SIL OFL; vendored libraries keep their own licences ([vendor/LICE
 ## Next-generation interface
 
 See [UI/UX redesign and release report](UI-UX-UPDATE-REPORT.md) for implementation details and production verification checklist.
+
+### Event lifecycle upgrade (existing databases)
+Run [`migrations/20261210_event_lifecycle.sql`](migrations/20261210_event_lifecycle.sql) in Supabase SQL Editor before using the new event form. Existing events remain published without an inferred end date. New events default to draft; publish to allow admission, including early admission. Multi-day schedules retain one first admission per pass for the entire event. Daily stats use the viewing device time zone. Duplicates copy editable configuration only, with new IDs and gate codes; attendees/scans are not copied. Browser-local branding is copied on the same device only.

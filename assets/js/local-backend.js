@@ -91,6 +91,7 @@ export function initDemoData() {
   }
 }
 
+function localEventClosed(ev){if(["draft","archived"].includes(ev.lifecycle_mode))return ev.lifecycle_mode;return ev.ends_at&&Date.parse(ev.ends_at)<=Date.now()?"completed":"";}
 export const localBackend = {
   isDemoSession() {
     return localStorage.getItem("zx_demo_active") === "true";
@@ -188,6 +189,7 @@ export const localBackend = {
     const p = passes.find(x => x.token === token);
     if (!p) return { status: "unknown" };
     if (p.event_id !== ev.id) return { status: "wrong_event" };
+    const closed=localEventClosed(ev);if(closed)return {status:"event_closed",lifecycle:closed};
 
     const scans = getStorage(STORAGE_KEY_SCANS, []);
     const existing = scans.find(s => s.pass_id === p.id && s.accepted);
@@ -272,6 +274,8 @@ export const localBackend = {
       name: ev.name,
       club: ev.club,
       starts_at: ev.starts_at,
+      ends_at: ev.ends_at || null,
+      lifecycle_mode: ev.lifecycle_mode || "published",
       venue: ev.venue,
       counts: { total: passes.length, checked: checkedInCount, checked_in: checkedInCount }
     };
@@ -309,8 +313,9 @@ export const localBackend = {
     const ev = this.getEvents().find(e => (e.gate_code || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase() === cleanCode);
     if (!ev) return { status: "bad_code" };
     const passes = getStorage(STORAGE_KEY_PASSES, []);
-    const p = passes.find(x => x.id === passId);
+    const p = passes.find(x => x.id === passId && x.event_id === ev.id);
     if (!p) return { status: "unknown" };
+    const closed=localEventClosed(ev);if(closed)return {status:"event_closed",lifecycle:closed};
     const scans = getStorage(STORAGE_KEY_SCANS, []);
     const existing = scans.find(s => s.pass_id === p.id && s.accepted);
     if (existing) {

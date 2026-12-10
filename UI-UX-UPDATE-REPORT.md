@@ -118,3 +118,7 @@ Removed redundant section navigation and standalone completion card; moved progr
 
 ## Gate Terminal 2.0
 Replaced the complete gate body with a standalone dark terminal layout, new join form, scanner camera panel, manual fallback tools, event activity, result screen and minimal header/footer. Dedicated CSS replaces all legacy gate styles on this page. Added explicit camera pause/resume, manual count refresh and working event-bound scan retry without inline handlers. Offline admission remains blocked by existing RPC flow. Source syntax and required DOM hooks verified; real browsers and hardware not tested.
+
+## Event lifecycle & multi-day release
+- Editable templates, start/end validation, copy-as-new draft, lifecycle labels and filters, publish/draft/archive/restore controls, daily first admission summary.
+- Migration adds three columns, constraints and column grants; both QR and manual admission use the updated gp_admit. Existing owner RLS and single-entry uniqueness preserved. Legacy missing end remains ongoing. Apply migration before production use. Browser and SQL execution pending.

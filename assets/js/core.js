@@ -102,6 +102,14 @@ export function fmtDay(d) {
   return `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]}`;
 }
 export const fmtWhen = (d) => `${fmtDay(d)} · ${fmtTime(d)}`;
+export function eventLifecycle(ev, now=Date.now()){
+  if(["draft","archived"].includes(ev?.lifecycle_mode))return ev.lifecycle_mode;
+  const end=ev?.ends_at?Date.parse(ev.ends_at):NaN,start=ev?.starts_at?Date.parse(ev.starts_at):NaN;
+  return Number.isFinite(end)&&now>=end?"completed":Number.isFinite(start)&&now<start?"upcoming":"ongoing";
+}
+export function eventSchedule(ev){
+  return ev?.starts_at&&Number.isFinite(Date.parse(ev.starts_at))?fmtWhen(ev.starts_at)+(ev.ends_at&&Number.isFinite(Date.parse(ev.ends_at))?" → "+fmtWhen(ev.ends_at):""):"Date to be announced";
+}
 export function fmtAgo(d) {
   const s = Math.max(0, (Date.now() - new Date(d).getTime()) / 1000);
   if (s < 50) return "just now";

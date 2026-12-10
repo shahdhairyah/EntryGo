@@ -61,7 +61,7 @@ function normalize(p) {
   const e = p.event;
   return {
     name:p.name, tier:typeof p.tier === "string" ? p.tier : "", checked_in_at:p.checked_in_at || null,
-    gate:p.gate || "", event:{id:e.id, name:e.name, club:e.club || "", starts_at:e.starts_at || "", venue:e.venue || "", art:e.art,
+    gate:p.gate || "", event:{id:e.id, name:e.name, club:e.club || "", starts_at:e.starts_at || "", ends_at:e.ends_at || "", lifecycle_mode:e.lifecycle_mode || "published", venue:e.venue || "", art:e.art,
       brand_accent:e.brand_accent || "", brand_tagline:e.brand_tagline || ""}
   };
 }
@@ -135,12 +135,13 @@ async function load(manual = false) {
 }
 function render(p, offline) {
   const ev = p.event, used = !!p.checked_in_at;
+  const closed=["draft","archived"].includes(ev.lifecycle_mode)||Boolean(ev.ends_at&&Date.parse(ev.ends_at)<=Date.now());
   const tier = p.tier ? getTier({tier:p.tier}) : getTier(p);
   const accent = safeAccent(ev.brand_accent);
-  const title = local ? "Demo pass" : offline ? "Cached pass" : used ? "Checked in" : "Not yet checked in";
-  const label = offline ? "Status not confirmed" : local ? "Local preview only" : used ? "Admission recorded" : "Ready to present";
+  const title = local ? "Demo pass" : offline ? "Cached pass" : used ? "Checked in" : closed ? "Admission closed" : "Not yet checked in";
+  const label = offline ? "Status not confirmed" : local ? "Local preview only" : used ? "Admission recorded" : closed ? "Admission unavailable" : "Ready to present";
   const short = token.length > 12 ? token.slice(0,6) + "•••" + token.slice(-4) : token;
-  const qr = used ? "" : qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"QR entry pass for " + p.name});
+  const qr = used || closed ? "" : qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"QR entry pass for " + p.name});
   document.title = "Your digital pass · EntryGo";
   view.innerHTML = `
   <section class="wallet-intro"><div><p class="wallet-kicker">YOUR EVENT / YOUR ACCESS</p><h1>Your digital pass<span>.</span></h1><p>Keep this link private. Show your pass to the gate team.</p></div><div class="wallet-sync" id="walletSync">Checking status…</div></section>
@@ -149,13 +150,13 @@ function render(p, offline) {
     <article class="wallet-ticket" aria-label="Digital entry pass">
       <div class="wallet-cover"><div class="wallet-cover-image" aria-hidden="true"></div><div class="wallet-cover-content"><div class="wallet-cover-top"><span>ENTRYGO / EVENT ACCESS</span><span>SINGLE ENTRY</span></div><p>${esc(ev.club || "EVENT ADMISSION")}</p><h2>${esc(ev.name)}</h2>${ev.brand_tagline ? `<small>${esc(ev.brand_tagline)}</small>` : ""}</div></div>
       <div class="wallet-ticket-body">
-        <div class="wallet-status-row"><span class="wallet-tier tier-${esc(tier.id)}">${esc(tier.label)}</span><span class="wallet-pill ${offline || local ? "wallet-warn" : used ? "wallet-used" : "wallet-ok"}"><i></i>${esc(title)}</span></div>
+        <div class="wallet-status-row"><span class="wallet-tier tier-${esc(tier.id)}">${esc(tier.label)}</span><span class="wallet-pill ${offline || local ? "wallet-warn" : used ? "wallet-used" : closed ? "wallet-warn" : "wallet-ok"}"><i></i>${esc(title)}</span></div>
         <p class="wallet-field-label">PASS HOLDER</p><h3 class="wallet-holder">${esc(p.name)}</h3>
-        <dl class="wallet-meta"><div>${icon("calendar")}<dt>DATE &amp; TIME</dt><dd>${esc(ev.starts_at ? fmtWhen(ev.starts_at) : "To be announced")}</dd></div><div>${icon("pin")}<dt>VENUE</dt><dd>${esc(ev.venue || "Ask your organiser")}</dd></div></dl>
+        <dl class="wallet-meta"><div>${icon("calendar")}<dt>DATE &amp; TIME</dt><dd>${esc(ev.starts_at ? fmtWhen(ev.starts_at)+(ev.ends_at?" → "+fmtWhen(ev.ends_at):"") : "To be announced")}</dd></div><div>${icon("pin")}<dt>VENUE</dt><dd>${esc(ev.venue || "Ask your organiser")}</dd></div></dl>
         <section class="experience-countdown" id="walletCountdown" hidden><div class="experience-countdown-head"><span>EVENT COUNTDOWN</span><strong id="walletCountdownLabel">Event starts in</strong></div><div class="experience-countdown-digits" role="timer" aria-live="off">${["days","hours","minutes","seconds"].map(k=>`<div><b data-countdown="${k}">00</b><small>${k}</small></div>`).join("")}</div></section>
         <div class="wallet-perforation" aria-hidden="true"></div>
         <div class="wallet-admission">
-          ${used ? `<div class="wallet-used-card"><div>${icon("check")}</div><h3>Already checked in</h3><p>${esc(fmtTime(p.checked_in_at))}${p.gate ? " · " + esc(p.gate) : ""}</p><small>${offline ? "Last recorded admission in cache" : "This single-entry pass has been consumed."}</small></div>` : `<p class="wallet-field-label">PRESENT AT THE GATE</p><div class="wallet-qr-frame">${qr}</div><button class="wallet-expand" id="walletExpand" type="button">${icon("expand")} Smart scan mode</button><p class="wallet-qr-hint">Open the high-contrast QR screen for easier scanning.</p>`}
+          ${used ? `<div class="wallet-used-card"><div>${icon("check")}</div><h3>Already checked in</h3><p>${esc(fmtTime(p.checked_in_at))}${p.gate ? " · " + esc(p.gate) : ""}</p><small>${offline ? "Last recorded admission in cache" : "This single-entry pass has been consumed."}</small></div>` : closed ? `<div class="wallet-used-card"><h3>Admission unavailable</h3><p>This event is not open for admission. Contact your organiser.</p></div>` : `<p class="wallet-field-label">PRESENT AT THE GATE</p><div class="wallet-qr-frame">${qr}</div><button class="wallet-expand" id="walletExpand" type="button">${icon("expand")} Smart scan mode</button><p class="wallet-qr-hint">Open the high-contrast QR screen for easier scanning.</p>`}
         </div>
         <div class="wallet-ticket-footer"><span>PASS REF · ${esc(short)}</span><span>ENTRYGO</span></div>
       </div>
@@ -166,7 +167,7 @@ function render(p, offline) {
       <section class="wallet-panel wallet-help"><p class="wallet-kicker">03 / NEED HELP?</p><h3>Contact your organiser.</h3><p>For incorrect event details, a missing pass or admission questions, reach out to your event organiser.</p><a href="mailto:entrygo@shahdhairyah.in">Technical support ↗</a></section>
     </aside>
   </div>
-  ${used ? "" : `<dialog class="wallet-qr-dialog experience-scan-dialog" id="walletQrDialog" aria-labelledby="walletQrTitle"><form method="dialog"><button class="wallet-close" aria-label="Close enlarged QR" type="submit">×</button></form><p class="wallet-kicker">ENTRYGO / SMART SCAN MODE</p><h2 id="walletQrTitle">Ready to scan</h2><p class="experience-scan-name">${esc(p.name)}</p><div class="wallet-qr-frame">${qr}</div><p>${offline ? "Cached pass · verify online" : local ? "Local demo only" : "Wait for staff to confirm entry."}</p><p class="experience-brightness-note">For best results, turn up your device brightness. This mode keeps your screen awake on supported browsers.</p></dialog>`}
+  ${used || closed ? "" : `<dialog class="wallet-qr-dialog experience-scan-dialog" id="walletQrDialog" aria-labelledby="walletQrTitle"><form method="dialog"><button class="wallet-close" aria-label="Close enlarged QR" type="submit">×</button></form><p class="wallet-kicker">ENTRYGO / SMART SCAN MODE</p><h2 id="walletQrTitle">Ready to scan</h2><p class="experience-scan-name">${esc(p.name)}</p><div class="wallet-qr-frame">${qr}</div><p>${offline ? "Cached pass · verify online" : local ? "Local demo only" : "Wait for staff to confirm entry."}</p><p class="experience-brightness-note">For best results, turn up your device brightness. This mode keeps your screen awake on supported browsers.</p></dialog>`}
   `;
   tickCountdown();
   const cover = view.querySelector(".wallet-cover-image");

@@ -150,6 +150,9 @@ function showResult(r) {
     case "dup":
       showResultOverlay("dup", "ALREADY SCANNED", r.name, tier, `First admitted at <strong>${esc(fmtTime(r.first_at))}</strong> at <strong>${esc(r.first_gate)}</strong>${r.same_device ? " (this device)" : ""} · ${plural(r.repeats, "repeat scan")}`);
       break;
+    case "event_closed":
+      showResultOverlay("warn","EVENT NOT OPEN", "", null, "Admission is disabled for this "+esc(r.lifecycle||"closed")+" event. Contact the organiser.");
+      break;
     case "wrong_event":
       showResultOverlay("warn", "WRONG EVENT PASS", "", null, "This pass was issued for another event. Do not let them enter on this pass.");
       break;
