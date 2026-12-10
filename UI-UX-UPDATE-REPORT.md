@@ -137,3 +137,8 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 - Public dark registration page and private receipt status page; configurable required/unique custom fields; Supabase owner-only application review with Realtime and polling.
 - Transactional approval issues one Standard pass through existing capacity enforcement; rejection issues none. No messaging changes. Public registration defaults closed; fields lock after first submission. Unique rules cover public applications only; pending requests do not reserve capacity.
 - Migration: migrations/20261210_public_registration.sql after sessions/capacity. SQL deployment and browser validation pending.
+
+## Registration Portal — Aurora redesign
+- Rebuilt the public registration and receipt pages with a responsive two-column dark layout, CSS-only animated ticket artwork, event metadata, required-field progress, accessible controls, application journey, and distinct approval/rejection states.
+- Private receipt copy and status polling remain; unchanged status no longer replaces the pass link every five seconds. Existing Supabase RPCs, uniqueness rules, approval decisions, and organiser UI are unchanged. No new migration is needed for this visual update.
+- Motion preferences supported; source-level and mocked-flow checks are not a substitute for live browser validation.

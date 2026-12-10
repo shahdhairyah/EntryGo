@@ -1,5 +1,5 @@
 // EntryGo Offline Service Worker (Network-First with Offline Local Cache Fallback)
-const CACHE_NAME = "entrygo-pwa-registration-24";
+const CACHE_NAME = "entrygo-pwa-registration-25";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const ASSETS_TO_CACHE = [
   "./register/",
   "./register/index.html",
   "./assets/css/registration.css",
+  "./assets/css/registration-portal.css",
   "./assets/js/registration-admin.js",
   "./assets/js/registration-public.js",
   "./assets/css/gatepass.css",
