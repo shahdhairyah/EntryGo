@@ -15,7 +15,7 @@ begin
   if not exists (select 1 from pg_constraint where conrelid='public.gp_events'::regclass and conname='gp_events_valid_template') then
     alter table public.gp_events add constraint gp_events_valid_template check (event_template in ('custom','hackathon','conference','college_fest'));
   end if;
-end
+end;
 $migration$;
 grant insert (ends_at, lifecycle_mode, event_template), update (ends_at, lifecycle_mode, event_template) on public.gp_events to authenticated;
 create or replace function public.gp_admit(p_event uuid, p_pass uuid, p_name text, p_gate text, p_device text, p_tier text default 'Standard')

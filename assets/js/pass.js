@@ -112,7 +112,7 @@ async function load(manual = false) {
       if (!p) return missing("Unable to open your pass.", "Connect to the internet and try again. If the problem continues, contact your event organiser.");
       offline = true;
     }
-    const key = JSON.stringify([p,offline,local]);
+    const key = JSON.stringify([p,offline,local,Boolean(p.event.ends_at&&Date.parse(p.event.ends_at)<=Date.now())]);
     if (key !== signature) {
       const priorFocus = document.activeElement?.id;
       const wasExpanded = !!view.querySelector("#walletQrDialog[open]");
