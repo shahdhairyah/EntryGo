@@ -541,5 +541,5 @@ The application inbox defaults to 10 records per page (10/25/50/100 selectable).
 
 The review directory uses compact 12px table typography by default, with an optional Comfortable density control, live status counts, a matched-record counter, and two-line submission timestamps. Density changes are presentation-only; page size remains 10 by default.
 
-### Programme studio
-Sessions now include a compact statistics overview, searchable day-grouped agenda, status/day filters, duration preview and duplicate-to-editor action. Duplicate sessions are only saved on explicit submission. Status is calculated when the agenda renders; refresh to update time-based status. Existing event schedule validation and owner-only Supabase CRUD remain unchanged.
+### Programme Studio — sessions
+Open `#/e/<event-id>/sessions` for timeline or card-based agendas, date/status filters, search by title/venue/speaker/notes, session totals, and create/edit/duplicate/delete dialogs. Duration shortcuts and local-time validation use existing schedule bounds. Session statuses update locally every 15 seconds; Refresh reloads Supabase. Existing session data and owner RLS remain unchanged; sessions are not separate admission permissions. No new migration beyond the existing sessions/capacity migration.

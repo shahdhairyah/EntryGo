@@ -131,6 +131,7 @@ import { parseTable, analyse, toPasses, toCsv, isEmail, isPhone } from "./csv.js
 import { observeMilestone, celebrateMilestone } from "./experience.js";
 import { mountRegistrationAdmin } from "./registration-admin.js";
 import { mountRegistrationReview } from "./registration-review.js";
+import { mountSessionsStudio } from "./sessions-studio.js";
 let registrationCleanup=null;
 const organiserMilestones = new Map();
 
@@ -485,59 +486,13 @@ function validateSession(ev,row){
 }
 async function sessionsView(id,version=routeVersion){
   const demo=localBackend.isDemoSession();
-  view.innerHTML='<section class="orbit-loading" role="status"><h2>Loading event agenda…</h2></section>';
-  let ev,rows;
-  try{
-    if(demo){ev=localBackend.getEvent(id);rows=localBackend.getSessions(id);}
-    else{const r=await sb.from("gp_events").select("*").eq("id",id).maybeSingle();if(r.error)throw r.error;ev=r.data;if(ev)rows=await fetchAll("gp_sessions","id,event_id,title,starts_at,ends_at,venue,speaker,notes",id);}
-    if(!ev)throw new Error("Event unavailable.");
-  }catch(e){if(routeCurrent(version))fail(e);return;}
-  if(!routeCurrent(version))return;
-  view.dataset.event=id;view.dataset.screen="sessions";document.title="Sessions · "+ev.name+" · EntryGo";
-  view.innerHTML='<div class="orbit-workspace">'+orbitEventNav(id,"sessions")+'<main class="orbit-work-main sc-main sc-studio"><header class="pm-hero"><div><a class="pm-back" href="#/e/'+esc(id)+'">← Event overview</a><p class="pm-overline">ENTRYGO / PROGRAMME STUDIO</p><h1>Sessions &amp; agenda<span>.</span></h1><p>'+esc(ev.name)+' · '+esc(eventSchedule(ev))+'</p></div><div class="sc-hero-actions"><button class="orbit-btn" id="scRefresh">↻ Refresh</button><button class="orbit-btn orbit-primary" id="scNew">+ New session</button></div></header><section class="sc-metrics" id="scMetrics" aria-label="Programme statistics"></section><div class="sc-layout"><section class="orbit-panel sc-editor"><p class="eo-overline">SESSION EDITOR</p><h2 id="scFormTitle">Create session</h2><p class="ef-hint">Times use your device time zone. Parallel sessions are allowed. Sessions are planning records, not separate QR access permissions.</p><form id="scForm" class="stack"><label class="ef-field"><span>Session title *</span><input class="input" name="title" maxlength="120" placeholder="e.g. Opening keynote" required></label><div class="ef-two"><label class="ef-field"><span>Starts *</span><input class="input" name="starts" type="datetime-local" required></label><label class="ef-field"><span>Ends *</span><input class="input" name="ends" type="datetime-local" required></label></div><label class="ef-field"><span>Room / venue</span><input class="input" name="venue" maxlength="120" placeholder="e.g. Main auditorium"></label><label class="ef-field"><span>Speaker / host</span><input class="input" name="speaker" maxlength="120" placeholder="Speaker or host name"></label><label class="ef-field"><span>Notes</span><textarea class="input" name="notes" maxlength="1000" rows="3"></textarea></label><div class="sc-duration" id="scDuration" role="status"></div><p id="scError" role="alert" class="ef-error" hidden></p><div class="orbit-actions"><button class="orbit-btn orbit-primary" type="submit">Save session</button><button class="orbit-btn" type="button" id="scReset">Clear</button></div></form></section><section class="orbit-panel sc-list-panel"><p class="eo-overline">EVENT TIMELINE</p><h2>Programme <span id="scCount"></span></h2><div class="sc-tools"><label>Search sessions<input class="input" id="scSearch" type="search" placeholder="Title, speaker, venue…"></label><label>Status<select class="input" id="scFilter"><option value="all">All sessions</option><option value="Upcoming">Upcoming</option><option value="Ongoing">Ongoing</option><option value="Completed">Completed</option></select></label><label>Day<select class="input" id="scDay"><option value="all">All days</option></select></label></div><p id="scListError" class="ef-error" role="alert" hidden></p><div id="scList"></div></section></div></main></div>';
-  const get=x=>view.querySelector("#"+x),form=get("scForm"),field=n=>form.elements.namedItem(n),err=get("scError"),list=get("scList");
-  let editing=null,busy=false;const sessionStatus=(r,now)=>now<Date.parse(r.starts_at)?"Upcoming":now>=Date.parse(r.ends_at)?"Completed":"Ongoing";const duration=ms=>{const m=Math.max(0,Math.round(ms/60000));return (Math.floor(m/60)?Math.floor(m/60)+"h ":"")+(m%60||!Math.floor(m/60)?m%60+"m":"");};function updateDuration(){const ms=Date.parse(field("ends").value)-Date.parse(field("starts").value);get("scDuration").textContent=Number.isFinite(ms)&&ms>0?"Duration · "+duration(ms):"Choose a valid time range";}
-  const active=()=>routeCurrent(version)&&form.isConnected;
-  const localTime=d=>ymd(d)+"T"+hm(d);
-  const error=m=>{err.textContent=m;err.hidden=!m;};
-  const setBusy=v=>{busy=v;form.querySelectorAll("button,input,textarea").forEach(x=>x.disabled=v);list.querySelectorAll("button").forEach(x=>x.disabled=v);get("scRefresh").disabled=v;get("scNew").disabled=v;};
-  function reset(){editing=null;form.reset();get("scFormTitle").textContent="Create session";const start=new Date(ev.starts_at),end=new Date(Math.min(start.getTime()+3600000,ev.ends_at?Date.parse(ev.ends_at):Infinity));field("starts").value=localTime(start);field("ends").value=localTime(end);error("");updateDuration();}
-  function draw(){
-    const now=Date.now();rows.sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)||a.title.localeCompare(b.title));
-    const days=[...new Set(rows.map(r=>ymd(new Date(r.starts_at))))],daySelect=get("scDay"),selected=daySelect.value;
-    daySelect.innerHTML='<option value="all">All days</option>'+days.map(d=>'<option value="'+esc(d)+'">'+esc(new Date(d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}))+'</option>').join("");daySelect.value=days.includes(selected)?selected:"all";
-    const stats=[["Total sessions",rows.length],["Upcoming",rows.filter(r=>sessionStatus(r,now)==="Upcoming").length],["Ongoing",rows.filter(r=>sessionStatus(r,now)==="Ongoing").length],["Completed",rows.filter(r=>sessionStatus(r,now)==="Completed").length]];
-    get("scMetrics").innerHTML=stats.map(([label,n])=>'<div class="sc-metric"><span>'+label+'</span><strong>'+n+'</strong></div>').join("");
-    const q=get("scSearch").value.trim().toLowerCase(),filter=get("scFilter").value,shown=rows.filter(r=>(daySelect.value==="all"||ymd(new Date(r.starts_at))===daySelect.value)&&(filter==="all"||sessionStatus(r,now)===filter)&&[r.title,r.venue,r.speaker,r.notes].join(" ").toLowerCase().includes(q));
-    get("scCount").textContent=shown.length+" / "+rows.length;
-    let day="";list.innerHTML=shown.length?shown.map((r,i)=>{const d=new Date(r.starts_at),end=new Date(r.ends_at),key=ymd(d),heading=key!==day?'<h3 class="sc-day">'+esc(d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric",year:"numeric"}))+'</h3>':"";day=key;const status=sessionStatus(r,now);return heading+'<article class="sc-session" style="--sc-delay:'+Math.min(i,8)*25+'ms"><div class="sc-time">'+esc(hm(d))+'<small>to '+esc(hm(end))+(ymd(end)!==key?' · '+esc(ymd(end)):"")+'</small><small>'+esc(duration(+end-+d))+'</small></div><div class="sc-content"><span class="sc-status sc-'+status.toLowerCase()+'">'+status+'</span><h3>'+esc(r.title)+'</h3><div class="sc-meta"><span>Venue · '+esc(r.venue||"Not set")+'</span><span>Host · '+esc(r.speaker||"Not set")+'</span></div>'+(r.notes?'<details class="sc-notes"><summary>Session notes</summary><p>'+esc(r.notes)+'</p></details>':"")+'<div class="orbit-actions"><button class="orbit-btn" data-edit="'+esc(r.id)+'">Edit</button><button class="orbit-btn" data-copy="'+esc(r.id)+'">Duplicate</button><button class="orbit-btn sc-delete" data-delete="'+esc(r.id)+'">Delete</button></div></div></article>';}).join(""):'<div class="sc-empty"><strong>'+(rows.length?"No matching sessions":"Your programme starts here")+'</strong><p>'+(rows.length?"Change your search or filters.":"Create a session to build your event agenda.")+'</p><button class="orbit-btn" data-empty>'+(rows.length?"Clear filters":"Create session")+'</button></div>';
-  }
-  get("scSearch").oninput=draw;get("scFilter").onchange=draw;get("scDay").onchange=draw;form.oninput=updateDuration;
-  get("scNew").onclick=()=>{if(busy)return;reset();field("title").focus();};
-  get("scReset").onclick=reset;get("scRefresh").onclick=()=>{if(!busy&&confirm("Refresh the agenda? Unsaved editor changes will be discarded."))route();};
-  form.onsubmit=async e=>{
-    e.preventDefault();if(busy)return;error("");
-    const start=new Date(field("starts").value),end=new Date(field("ends").value);
-    const row={event_id:id,title:field("title").value.trim(),starts_at:Number.isFinite(+start)?start.toISOString():"",ends_at:Number.isFinite(+end)?end.toISOString():"",venue:field("venue").value.trim(),speaker:field("speaker").value.trim(),notes:field("notes").value.trim()};
-    const invalid=validateSession(ev,row);if(invalid)return error(invalid);
-    setBusy(true);
-    try{
-      let saved;
-      if(demo)saved=localBackend.saveSession({...row,...(editing?{id:editing}:{})});
-      else{const {event_id,...fields}=row;const q=editing?sb.from("gp_sessions").update(fields).eq("event_id",id).eq("id",editing):sb.from("gp_sessions").insert(row);const r=await q.select("*").single();if(r.error)throw r.error;saved=r.data;}
-      if(!saved)throw new Error("Session save not confirmed.");
-      if(!active())return;rows=rows.filter(r=>r.id!==saved.id).concat(saved);reset();draw();toast("Session saved");
-    }catch(e){if(active())error(e?.message||"Could not save session.");}finally{if(active())setBusy(false);}
-  };
-  list.onclick=async e=>{
-    const b=e.target.closest("button");if(!b||busy)return;
-    if(b.hasAttribute("data-empty")){get("scSearch").value="";get("scFilter").value="all";get("scDay").value="all";draw();if(!rows.length)field("title").focus();return;}
-    const r=rows.find(x=>x.id===(b.dataset.edit||b.dataset.copy||b.dataset.delete));if(!r)return;
-    if(b.dataset.edit||b.dataset.copy){editing=b.dataset.edit?r.id:null;get("scFormTitle").textContent=editing?"Edit session":"Duplicate session";for(const k of ["title","venue","speaker","notes"])field(k).value=r[k]||"";if(!editing)field("title").value=(r.title.slice(0,113)+" (copy)");field("starts").value=localTime(new Date(r.starts_at));field("ends").value=localTime(new Date(r.ends_at));error("");updateDuration();field("title").focus();return;}
-    if(!confirm("Delete this session? Existing event passes are unaffected."))return;
-    get("scListError").hidden=true;setBusy(true);try{if(demo)localBackend.deleteSession(id,r.id);else{const res=await sb.from("gp_sessions").delete().eq("event_id",id).eq("id",r.id).select("id").single();if(res.error)throw res.error;}if(active()){rows=rows.filter(x=>x.id!==r.id);if(editing===r.id)reset();draw();toast("Session deleted");}}catch(e){if(active()){get("scListError").textContent=e?.message||"Could not delete session.";get("scListError").hidden=false;}}finally{if(active())setBusy(false);}
-  };
-  reset();draw();
+  const active=()=>routeCurrent(version);
+  view.dataset.event=id;view.dataset.screen="sessions";
+  view.innerHTML='<div class="orbit-workspace">'+orbitEventNav(id,"sessions")+'<main class="orbit-work-main" id="sessionsStudio"><section class="orbit-panel" role="status">Loading event agenda…</section></main></div>';
+  const root=view.querySelector("#sessionsStudio");
+  if(!demo&&!sb){root.innerHTML='<section class="orbit-panel"><h2>Session service unavailable</h2><p>Sign in to Supabase or use explicit demo mode.</p></section>';return;}
+  const cleanup=await mountSessionsStudio({root,id,demo,sb,localBackend,fetchAll,active,esc,toast,eventSchedule,validateSession,ymd,hm});
+  if(active())registrationCleanup=cleanup;else cleanup?.();
 }
 
 function nextSaturday() {

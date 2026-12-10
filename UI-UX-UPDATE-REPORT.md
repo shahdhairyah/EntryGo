@@ -164,5 +164,6 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 - Unified Attendee records panel with six columns, 12px table typography, compact rows, two-line timestamps, match count, and optional Comfortable density. Mobile horizontal scrolling and reduced-motion support retained.
 - No database changes. Existing review decisions, roll numbers, pagination, and Realtime remain intact.
 
-## Programme studio redesign
-Responsive dark agenda, session statistics, search, status/day filters, duration preview, duplicate draft, collapsible notes, accessible controls and reduced-motion animations. No schema changes.
+## Programme Studio
+- Dedicated responsive timeline and cards, date/status filters, local search, session metrics, duration and timezone information, create/edit/duplicate/delete dialogs, refresh, error and empty states, reduced-motion support.
+- Existing Supabase session CRUD and schedule guard preserved. Explicit demo only; no production fallback to local data. No SQL changes.
