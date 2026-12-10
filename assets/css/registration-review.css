@@ -23,3 +23,74 @@
 @keyframes rr-spin{to{transform:rotate(360deg)}}@keyframes rr-row-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:520px){.rr-hero{padding:18px 14px}.rr-hero .rr-actions{width:100%}.rr-hero .rr-actions>a{flex:1;text-align:center}.rr-pagination>.rr-actions{width:100%;justify-content:space-between}.rr-table-caption{font-size:10px}.rr-table{min-width:790px}}
 @media(prefers-reduced-motion:reduce){.rr-record,.rr-spinner{animation:none}.rr-tabs button,.rr-table td,.rr-view{transition:none}.rr-view:hover{transform:none}}
+
+/* Compact data console: prioritise records, not oversized controls. */
+.rr-workspace .rr-hero{padding:18px 22px;margin-bottom:14px;border-radius:16px}
+.rr-workspace .rr-hero h1{font:750 clamp(25px,3vw,36px)/1.12 system-ui,sans-serif;letter-spacing:-.045em}
+.rr-workspace .rr-hero p:not(.eo-overline){font-size:12px;margin:5px 0}
+.rr-workspace .rr-kpis{gap:10px;margin-bottom:14px}
+.rr-workspace .rr-kpi{padding:12px 15px;gap:4px;border-radius:12px}
+.rr-workspace .rr-kpi strong{font-size:clamp(22px,2.4vw,29px)}
+.rr-workspace .rr-kpi span,.rr-workspace .rr-kpi small{font-size:11px}
+.rr-workspace .rr-directory{padding:16px;border-radius:16px!important;background:#101a24!important;box-shadow:0 12px 35px #0002}
+.rr-directory-head{gap:12px;align-items:center}
+.rr-heading-group,.rr-head-controls{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.rr-heading-group{flex-wrap:nowrap}
+.rr-directory-icon{width:40px;height:40px;display:grid;place-items:center;flex:none;border-radius:11px;background:#1d342c;border:1px solid #3b5845;color:#b8f579}
+.rr-directory-icon svg{width:21px;height:21px}
+.rr-directory .rr-heading-group .eo-overline{font-size:10px;letter-spacing:.1em;color:#91b49b;margin:0 0 3px}
+.rr-directory .rr-heading-group h2{font:700 20px/1.2 system-ui,sans-serif;letter-spacing:-.025em;margin:0}
+.rr-directory .rr-heading-group .rr-directory-subtitle{font-size:11px;margin:4px 0 0;color:#aab9c2}
+.rr-directory .rr-head-controls .rr-sync{font-size:11px;margin:0;line-height:1.4}
+.rr-directory .rr-refresh-btn{font-size:11px;min-height:34px;padding:6px 10px;gap:5px;border-radius:8px}
+.rr-refresh-btn svg{width:15px;height:15px}.rr-refreshing svg{animation:rr-spin .8s linear infinite}
+.rr-directory .rr-tabs{gap:5px;margin:16px 0 12px;padding:0 0 10px;border-bottom:1px solid #293a47}
+.rr-directory .rr-tabs button{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:6px 10px;min-height:34px;border-radius:7px}
+.rr-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;padding:2px 5px;border-radius:5px;background:#22313e;color:#c4d1db;font:600 10px/1.2 system-ui;font-variant-numeric:tabular-nums}
+.rr-tabs button[aria-pressed=true] .rr-tab-count{background:#38513a;color:#d9ffb9}
+.rr-directory .rr-tools{gap:10px;margin:0 0 14px;grid-template-columns:minmax(115px,.8fr) minmax(150px,1.7fr) minmax(115px,.7fr)}
+.rr-directory .rr-tools label,.rr-directory .rr-pagination label{font-size:11px;gap:4px}
+.rr-directory .input{font:500 12px/1.4 system-ui,sans-serif;min-height:35px;padding:7px 10px!important;border-radius:7px!important;box-sizing:border-box}
+.rr-records-shell{border:1px solid #2e404e;border-radius:12px;background:#0e1721;overflow:hidden}
+.rr-directory .rr-table-caption{align-items:center;gap:10px;padding:11px 12px;margin:0;letter-spacing:0;border-bottom:1px solid #2e404e;background:#14212c}
+.rr-records-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rr-records-heading h3{font:650 13px/1.3 system-ui,sans-serif;letter-spacing:0;color:#eaf1f7;margin:0}
+.rr-match-count{font:550 11px/1.3 system-ui,sans-serif;color:#aab9c2;font-variant-numeric:tabular-nums}
+.rr-density{display:flex;align-items:center;gap:2px;background:#0b141d;border:1px solid #344653;border-radius:7px;padding:2px}
+.rr-density button{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:4px 7px;border:1px solid transparent;border-radius:5px;background:transparent;color:#aab9c2;font:550 11px/1.3 system-ui,sans-serif;cursor:pointer;transition:background .18s,color .18s}
+.rr-density button svg{width:13px;height:13px}.rr-density button:hover{color:#f4f7fb}.rr-density button[aria-pressed=true]{background:#263b32;border-color:#405b48;color:#c8f99e}
+.rr-directory .rr-table-wrap{border:0;border-radius:0;max-height:68vh}
+.rr-directory .rr-table{table-layout:fixed;min-width:690px;font:500 12px/1.4 system-ui,sans-serif}
+.rr-col-person{width:29%}.rr-col-roll{width:19%}.rr-col-date{width:17%}.rr-col-status{width:13%}.rr-col-pass{width:11%}.rr-col-action{width:11%}
+.rr-directory .rr-table th{font:650 10px/1.4 system-ui,sans-serif;letter-spacing:.055em;padding:10px 9px;background:#1b2935;border-bottom:1px solid #354754}
+.rr-directory .rr-table td{padding:8px 9px;border-top:0;border-bottom:1px solid #253542;background:#101a24;overflow-wrap:anywhere}
+.rr-directory .rr-table tbody tr:last-child td{border-bottom:0}
+.rr-directory .rr-table tr:nth-child(even) td{background:#121e29}
+.rr-directory .rr-table tr:hover td,.rr-directory .rr-table tr:focus-within td{background:#1a2b35}
+.rr-directory .rr-person{gap:8px;min-width:0;max-width:none}
+.rr-directory .rr-avatar{width:29px;height:29px;border-radius:8px;font-size:10px}
+.rr-directory .rr-person strong{font:650 12px/1.35 system-ui,sans-serif;color:#edf3f7}
+.rr-directory .rr-person small{font-size:11px;line-height:1.35;margin-top:2px}
+.rr-directory .rr-roll{font-size:11px;padding:4px 6px;max-width:100%;box-sizing:border-box;border-radius:5px}
+.rr-directory .rr-date{display:grid;gap:2px;font-size:11px;line-height:1.3}
+.rr-directory .rr-date strong{font-weight:550;color:#d7e2e9}.rr-directory .rr-date small{font-size:11px;color:#aab9c2}
+.rr-directory .rr-status{font-size:10px;padding:4px 6px;gap:4px;line-height:1.3}
+.rr-directory .rr-status i{width:5px;height:5px}
+.rr-directory .rr-pass{font-size:11px;white-space:normal}.rr-directory .rr-pass-issued span{width:14px;height:14px;margin-right:1px;font-size:10px}
+.rr-directory .rr-view{font:650 11px/1.3 system-ui,sans-serif!important;min-height:30px;padding:5px 7px;gap:3px;border-radius:6px!important;white-space:normal;max-width:100%;text-align:center}
+.rr-directory .rr-view-pending{background:#253a2c;color:#c8f99e!important;border-color:#49684c}
+.rr-directory .rr-view:hover{background:#2c4436}
+.rr-directory[data-density=comfortable] .rr-table td{padding:14px 10px}
+.rr-directory[data-density=comfortable] .rr-table,.rr-directory[data-density=comfortable] .rr-person strong{font-size:13px}
+.rr-directory[data-density=comfortable] .rr-avatar{width:36px;height:36px}
+.rr-directory[data-density=comfortable] .rr-view{min-height:38px}
+.rr-directory .rr-pagination{margin:0;padding:10px 12px;border-top:1px solid #2e404e;gap:8px;background:#14212c;font-size:11px}
+.rr-directory .rr-pagination .orbit-btn{min-height:32px;padding:5px 9px;font-size:11px}
+.rr-directory .rr-pagination .input{min-height:32px}.rr-directory .rr-pagination>label select{width:68px}.rr-directory .rr-jump input{width:55px!important}
+.rr-directory .rr-empty{padding:32px 12px}.rr-empty-icon{display:grid;place-items:center;width:36px;height:36px;margin:0 auto 8px;border-radius:10px;background:#233644;color:#c4d1db;font-size:24px}
+.rr-directory .rr-empty h3{font-size:14px;margin:4px 0}.rr-directory .rr-empty p{font-size:12px;margin:6px 0 12px}
+.rr-directory-help{margin:12px 0 0;font-size:11px;color:#aab9c2}.rr-directory-help summary{cursor:pointer;width:fit-content}.rr-directory-help .rr-note{font-size:11px;margin:8px 0 0;line-height:1.6}
+.rr-directory .rr-record{animation:rr-row-in .22s ease-out both}
+@media(max-width:850px){.rr-directory .rr-tools{grid-template-columns:1fr 1fr}.rr-directory .rr-search{grid-column:1/-1;grid-row:1}}
+@media(max-width:520px){.rr-workspace .rr-directory{padding:10px}.rr-workspace .rr-hero{padding:14px}.rr-workspace .rr-kpi{padding:10px}.rr-directory .rr-heading-group h2{font-size:18px}.rr-head-controls{width:100%;justify-content:space-between}.rr-directory .rr-tools{grid-template-columns:1fr 1fr;gap:8px}.rr-directory .rr-tools .input{font-size:16px;min-height:40px}.rr-directory .rr-table-caption{padding:9px}.rr-density button{min-height:34px}.rr-directory .rr-table-wrap{max-height:65vh}.rr-directory .rr-view{min-height:36px}.rr-directory .rr-pagination{padding:9px}.rr-directory .rr-pagination .orbit-btn{min-height:36px}.rr-directory .rr-pagination .input{font-size:16px;min-height:36px}.rr-directory .rr-pagination>.rr-actions{width:100%;justify-content:space-between}}
+@media(prefers-reduced-motion:reduce){.rr-refreshing svg,.rr-directory .rr-record{animation:none}.rr-density button{transition:none}}

@@ -158,3 +158,8 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 - Default 10 rows per page, with 25/50/100 alternatives. Server-side pagination, filters and review actions retained.
 - Dark gradient header, improved metrics, roll-number chips, issued-pass indicators, responsive horizontal scrolling, subtle row transitions and reduced-motion support.
 - No new SQL migration; requires the previously supplied registration field updates migration.
+
+## Compact registration data console
+- Redesigned All registrations header, compact KPI cards, count-bearing status tabs and streamlined search/sort controls.
+- Unified Attendee records panel with six columns, 12px table typography, compact rows, two-line timestamps, match count, and optional Comfortable density. Mobile horizontal scrolling and reduced-motion support retained.
+- No database changes. Existing review decisions, roll numbers, pagination, and Realtime remain intact.
