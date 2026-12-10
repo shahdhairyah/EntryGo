@@ -122,3 +122,8 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 ## Event lifecycle & multi-day release
 - Editable templates, start/end validation, copy-as-new draft, lifecycle labels and filters, publish/draft/archive/restore controls, daily first admission summary.
 - Migration adds three columns, constraints and column grants; both QR and manual admission use the updated gp_admit. Existing owner RLS and single-entry uniqueness preserved. Legacy missing end remains ongoing. Apply migration before production use. Browser and SQL execution pending.
+
+## Manual admission / single-entry repair
+- Repair deployed gp_gate_admit and gp_scan RPCs; remove obsolete five-argument gp_admit overload with RESTRICT, retain internal six-argument helper and atomic first-scan index, preserve lifecycle restrictions and data.
+- Find attendee: prevent stale search responses, allow 15 seconds for ID confirmation, explicit manual success/duplicate feedback and clear migration error. No offline production admission. Local demo uses shared QR/manual logic. Wallet refreshes on focus/reconnect and demo storage change; online polling retained.
+- Required Supabase migration: migrations/20261210_manual_admission_fix.sql. Production SQL execution and real-device tests pending.

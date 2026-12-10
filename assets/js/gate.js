@@ -138,17 +138,17 @@ function setCounts(c) {
   }
 }
 
-function showResult(r) {
+function showResult(r, method = "qr") {
   if (!r) return;
   setCounts(r.counts);
   const tier = getTier(r);
 
   switch (r.status) {
     case "ok":
-      showResultOverlay("ok", "ENTRY ACCEPTED", r.name, tier, `First scan admitted at <strong>${esc(r.gate || S.gate)}</strong> · ${esc(fmtTime(r.scanned_at))}`);
+      showResultOverlay("ok", "ENTRY ACCEPTED", r.name, tier, `${method==="manual"?"ID verified · manually admitted":"First scan admitted"} at <strong>${esc(r.gate || S.gate)}</strong> · ${esc(fmtTime(r.scanned_at))}<br><strong>Single-entry pass locked</strong>`);
       break;
     case "dup":
-      showResultOverlay("dup", "ALREADY SCANNED", r.name, tier, `First admitted at <strong>${esc(fmtTime(r.first_at))}</strong> at <strong>${esc(r.first_gate)}</strong>${r.same_device ? " (this device)" : ""} · ${plural(r.repeats, "repeat scan")}`);
+      showResultOverlay("dup", "ALREADY ADMITTED", r.name, tier, `First admitted at <strong>${esc(fmtTime(r.first_at))}</strong> at <strong>${esc(r.first_gate)}</strong>${r.same_device ? " (this device)" : ""} · ${plural(r.repeats, "repeat scan")}`);
       break;
     case "event_closed":
       showResultOverlay("warn","EVENT NOT OPEN", "", null, "Admission is disabled for this "+esc(r.lifecycle||"closed")+" event. Contact the organiser.");
@@ -413,22 +413,24 @@ function openFind() {
       <ul class="passlist" id="found" style="margin-top:12px"></ul>
     </div>`;
   document.body.append(bg);
-  const close = () => { bg.remove(); document.removeEventListener("keydown", onKey); if(!scanEl.hidden)$("findBtn").focus(); };
+  let t, seq = 0, confirmationTimer;
+  const close = () => { clearTimeout(t);clearTimeout(confirmationTimer);seq++;bg.remove(); document.removeEventListener("keydown", onKey); if(!scanEl.hidden)$("findBtn").focus(); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
   bg.addEventListener("click", (e) => { if (e.target === bg) close(); });
   bg.querySelector("#closeFind").addEventListener("click", close);
   const q = bg.querySelector("#q"), list = bg.querySelector("#found");
   q.focus();
-  let t, seq = 0;
   q.addEventListener("input", () => {
-    clearTimeout(t);
+    clearTimeout(t);clearTimeout(confirmationTimer);
+    const mine = ++seq, query=q.value.trim();
+    list.innerHTML = "";
+    if(query.length<2)return;
     t = setTimeout(async () => {
-      const mine = ++seq;
-      if (q.value.trim().length < 2) { list.innerHTML = ""; return; }
       let rows = [];
-      try { rows = await rpc("gp_gate_find", { p_code: S.code, p_query: q.value }); } catch { list.innerHTML = `<li><p class="err">Couldn't search. Check your connection.</p></li>`; return; }
-      if (mine !== seq) return;
+      try { rows = await rpc("gp_gate_find", { p_code: searchCode, p_query: query }); } catch { if(mine===seq&&bg.isConnected)list.innerHTML = `<li><p class="err">Couldn't search. Check your connection.</p></li>`; return; }
+      if (mine !== seq || !bg.isConnected || S.code!==searchCode || scanEl.hidden) return;
+      if(!Array.isArray(rows))rows=[];
       list.innerHTML = rows.length ? rows.map((r) => {
         const tier = getTier(r);
         return `
@@ -438,7 +440,7 @@ function openFind() {
           <div class="pl-actions">
             ${r.checked_in_at 
               ? `<span style="font-size:11px;color:#FB7185;font-weight:700">Already In</span>` 
-              : `<button class="btn small find-admit-btn" type="button" data-id="${r.id}" data-name="${esc(r.name)}">Admit</button>`
+              : `<button class="btn small find-admit-btn" type="button" data-id="${esc(r.id)}" data-name="${esc(r.name)}">Admit</button>`
             }
           </div>
         </li>`;
@@ -452,25 +454,28 @@ function openFind() {
 
     // Two-step confirmation: "Admit" -> "Check ID, then admit"
     if (!b.dataset.armed) {
+      clearTimeout(confirmationTimer);
+      list.querySelectorAll("button[data-armed]").forEach(other=>{delete other.dataset.armed;other.classList.remove("btn-confirm");other.textContent="Admit";});
       b.dataset.armed = "1";
       b.classList.add("btn-confirm");
       b.innerHTML = `Check ID, then admit`;
-      setTimeout(() => {
+      confirmationTimer=setTimeout(() => {
         if (b && b.isConnected) {
           delete b.dataset.armed;
           b.classList.remove("btn-confirm");
           b.textContent = "Admit";
         }
-      }, 4000);
+      }, 15000);
       return;
     }
 
-    b.disabled = true;S.busy=true;
+    b.disabled = true;b.textContent="Verifying…";S.busy=true;
     close();
     try { 
-      const result=await rpc("gp_gate_admit",{p_code:searchCode,p_pass:b.dataset.id,p_gate:S.gate,p_device:S.device});if(S.code===searchCode&&!scanEl.hidden)showResult(result); 
+      const result=await rpc("gp_gate_admit",{p_code:searchCode,p_pass:b.dataset.id,p_gate:S.gate,p_device:S.device});
+      if(S.code===searchCode&&!scanEl.hidden){if(result&&["ok","dup","event_closed","wrong_event","unknown","bad_code"].includes(result.status))showResult(result,"manual");else showResultOverlay("warn","ADMISSION NOT CONFIRMED",b.dataset.name,null,"No valid confirmation was received. Search again to verify their status before allowing entry.");} 
     } catch (err) { 
-      if(S.code===searchCode&&!scanEl.hidden)showResultOverlay("warn", "COULDN'T ADMIT", b.dataset.name, null, err.offline ? "No connection. Connect and try again." : esc(err.message));
+      if(S.code===searchCode&&!scanEl.hidden)showResultOverlay("warn", "COULDN'T ADMIT", b.dataset.name, null, err.code==="42725"||/gp_admit.*not unique/i.test(err.message||"") ? "Database admission upgrade required. Ask the organiser to run the manual admission SQL migration. No entry was confirmed." : err.offline ? "No connection. Reconnect and search again to confirm status before allowing entry." : esc(err.message||"Admission was not confirmed. Search again before allowing entry."));
     }finally{S.busy=false;}
   });
 }

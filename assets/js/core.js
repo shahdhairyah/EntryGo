@@ -67,9 +67,10 @@ export async function rpc(fn, args = {}, { token, signal } = {}) {
   const text = await res.text();
 
   if (!res.ok) {
-    let msg = text;
-    try { msg = JSON.parse(text).message || text; } catch {}
+    let msg = text, code;
+    try { const payload=JSON.parse(text);msg=payload.message||text;code=payload.code; } catch {}
     const err = new RpcError(msg);
+    err.code = code;
     err.status = res.status;
     err.paused = res.status >= 500;
     err.offline = res.status >= 500;

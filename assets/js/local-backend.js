@@ -309,29 +309,14 @@ export const localBackend = {
   },
 
   admitPass(code, passId, gate, device) {
-    const cleanCode = (code || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-    const ev = this.getEvents().find(e => (e.gate_code || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase() === cleanCode);
-    if (!ev) return { status: "bad_code" };
-    const passes = getStorage(STORAGE_KEY_PASSES, []);
-    const p = passes.find(x => x.id === passId && x.event_id === ev.id);
-    if (!p) return { status: "unknown" };
-    const closed=localEventClosed(ev);if(closed)return {status:"event_closed",lifecycle:closed};
-    const scans = getStorage(STORAGE_KEY_SCANS, []);
-    const existing = scans.find(s => s.pass_id === p.id && s.accepted);
-    if (existing) {
-      return {
-        status: "dup",
-        name: p.name,
-        tier: p.tier || "Standard",
-        first_at: existing.scanned_at,
-        first_gate: existing.gate,
-        repeats: scans.filter(s => s.pass_id === p.id && !s.accepted).length,
-        same_device: existing.device === device
-      };
-    }
-    const now = new Date().toISOString();
-    scans.push({ event_id: ev.id, pass_id: p.id, token: p.token, gate, device, scanned_at: now, accepted: true });
-    setStorage(STORAGE_KEY_SCANS, scans);
-    return { status: "ok", name: p.name, tier: p.tier || "Standard", scanned_at: now, gate };
+    const cleanCode=(code||"").replace(/[^a-zA-Z0-9]/g,"").toUpperCase();
+    const ev=this.getEvents().find(e=>(e.gate_code||"").replace(/[^a-zA-Z0-9]/g,"").toUpperCase()===cleanCode);
+    if(!ev)return {status:"bad_code"};
+    const p=this.getPasses(ev.id).find(x=>x.id===passId);
+    if(!p)return {status:"unknown"};
+    // Both admission methods share the same single-entry logic and repeat logging.
+    const result=this.scanToken(code,p.token,gate,device);
+    return {...result,gate:result.gate||gate,counts:this.gateStats(code)?.counts};
+
   }
 };
