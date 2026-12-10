@@ -352,7 +352,7 @@ function signInView(errMsg = "") {
     </section>
     <div class="orbit-trust"><span>BUILT FOR</span><b>College festivals</b><b>Hackathons</b><b>Conferences</b><b>Live events</b></div>
     <section class="orbit-flow"><div class="orbit-section-title"><p class="orbit-kicker">HOW IT WORKS</p><h2>Three steps. One workflow.</h2></div><div class="orbit-flow-grid"><article><span>01 / ORGANISE</span><h3>Create your event.</h3><p>Set your schedule and import attendee registrations.</p></article><article><span>02 / ISSUE</span><h3>Send individual passes.</h3><p>Generate unique links and share them with attendees.</p></article><article><span>03 / ADMIT</span><h3>Scan at the entrance.</h3><p>Check admission and identify repeat scans across gates.</p></article></div></section>
-    <section class="orbit-auth-section"><div><p class="orbit-kicker">YOUR NEXT EVENT</p><h2>Ready when<br>you are.</h2><p>Start with your guest list. We'll bring the entry workflow together.</p></div><div class="hero-auth-console studio-auth" id="egAuth" tabindex="-1"><p class="studio-eyebrow">ORGANISER WORKSPACE</p><h3>Sign in to EntryGo</h3><p class="studio-muted">Create events and manage digital passes.</p><p class="err" id="sErr" role="alert" ${errMsg ? "" : "hidden"}>${esc(errMsg)}</p>
+    <section class="orbit-auth-section"><div><p class="orbit-kicker">YOUR NEXT EVENT</p><h2>Ready when<br>you are.</h2><p>Start with your guest list. We'll bring the entry workflow together.</p></div><div class="hero-auth-console studio-auth" id="egAuth" tabindex="-1"><p class="studio-eyebrow">ORGANISER WORKSPACE</p><h3>Sign in to EntryGo</h3><p class="studio-muted">${invitationRoute.test(location.hash)?"Sign in with the verified email address that received your team invitation. You can then review and accept it.":"Create events and manage digital passes."}</p><p class="err" id="sErr" role="alert" ${errMsg ? "" : "hidden"}>${esc(errMsg)}</p>
         ${(!sb || cfg.googleSignIn !== false) ? `<button class="google-auth-btn" type="button" id="google"><span class="gdisc">${sb ? I.google : I.arrow}</span><span>${sb ? "Continue with Google" : "Open local demo"}</span></button>` : ""}
         ${sb && cfg.emailSignIn ? `<form id="signin" class="stack" novalidate><label for="email">Email address</label><input class="input" type="email" id="email" placeholder="you@example.com" autocomplete="email" required><button class="btn" type="submit" id="sendBtn"><span class="label">Send sign-in link</span></button></form>` : ""}
         ${sb && cfg.googleSignIn === false && !cfg.emailSignIn ? '<p class="err">Sign-in methods are disabled. Contact your administrator.</p>' : ""}
@@ -362,6 +362,7 @@ function signInView(errMsg = "") {
   const goAuth = () => { const el = view.querySelector("#egAuth"); el.focus({preventScroll:true}); el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"}); };
   view.querySelector("#egGetStarted").addEventListener("click",goAuth);
   roleEl.querySelector("#egNavLogin").addEventListener("click",goAuth);
+  if(invitationRoute.test(location.hash))goAuth();
   const redirectTarget = location.hostname === "localhost" || location.hostname === "127.0.0.1"
     ? location.origin + location.pathname
     : "https://entrygo.live/";
