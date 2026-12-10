@@ -4,6 +4,7 @@
 const STORAGE_KEY_EVENTS = "zx_demo_events";
 const STORAGE_KEY_PASSES = "zx_demo_passes";
 const STORAGE_KEY_SCANS = "zx_demo_scans";
+const STORAGE_KEY_SESSIONS="zx_demo_sessions";
 
 function getStorage(key, def) {
   try {
@@ -111,6 +112,9 @@ export const localBackend = {
 
   saveEvent(ev) {
     const events = this.getEvents();
+    const merged={...(ev.id?this.getEvent(ev.id):{}),...ev};
+    if(merged.max_attendees!=null&&(!Number.isInteger(merged.max_attendees)||merged.max_attendees<1||merged.max_attendees>1000000||this.getPasses(ev.id).length>merged.max_attendees))throw new Error("Capacity cannot be lower than issued passes or outside 1–1,000,000.");
+    if(ev.id&&this.getSessions(ev.id).some(s=>Date.parse(s.starts_at)<Date.parse(merged.starts_at)||(merged.ends_at&&Date.parse(s.ends_at)>Date.parse(merged.ends_at))))throw new Error("Adjust existing sessions before changing the event schedule.");
     if (!ev.id) {
       ev.id = "e-" + Math.random().toString(36).substring(2, 10);
       ev.gate_code = Math.random().toString(36).substring(2, 10).toUpperCase();
@@ -120,14 +124,19 @@ export const localBackend = {
       const idx = events.findIndex(e => e.id === ev.id);
       if (idx !== -1) events[idx] = { ...events[idx], ...ev };
     }
-    setStorage(STORAGE_KEY_EVENTS, events);
+    localStorage.setItem(STORAGE_KEY_EVENTS,JSON.stringify(events));
     return ev;
   },
 
   deleteEvent(id) {
     const events = this.getEvents().filter(e => e.id !== id);
     setStorage(STORAGE_KEY_EVENTS, events);
+    setStorage(STORAGE_KEY_SESSIONS,getStorage(STORAGE_KEY_SESSIONS,[]).filter(s=>s.event_id!==id));
   },
+
+  getSessions(id){return getStorage(STORAGE_KEY_SESSIONS,[]).filter(s=>s.event_id===id);},
+  saveSession(row){const ev=this.getEvent(row.event_id);if(!ev||!row.title?.trim()||row.title.length>120||!Number.isFinite(Date.parse(row.starts_at))||!Number.isFinite(Date.parse(row.ends_at))||Date.parse(row.ends_at)<=Date.parse(row.starts_at)||Date.parse(row.starts_at)<Date.parse(ev.starts_at)||(ev.ends_at&&Date.parse(row.ends_at)>Date.parse(ev.ends_at)))throw new Error("Invalid session or outside event schedule.");const all=getStorage(STORAGE_KEY_SESSIONS,[]);if(row.id){const i=all.findIndex(s=>s.id===row.id&&s.event_id===row.event_id);if(i<0)throw new Error("Session unavailable.");all[i]={...all[i],...row};}else{row={...row,id:"s-"+Math.random().toString(36).slice(2)};all.push(row);}localStorage.setItem(STORAGE_KEY_SESSIONS,JSON.stringify(all));return row;},
+  deleteSession(eventId,id){localStorage.setItem(STORAGE_KEY_SESSIONS,JSON.stringify(getStorage(STORAGE_KEY_SESSIONS,[]).filter(s=>s.event_id!==eventId||s.id!==id)));},
 
   getPasses(eventId) {
     return getStorage(STORAGE_KEY_PASSES, []).filter(p => p.event_id === eventId);
@@ -135,6 +144,7 @@ export const localBackend = {
 
   addPasses(newPasses) {
     const passes = getStorage(STORAGE_KEY_PASSES, []);
+    const counts=new Map();for(const p of newPasses){const ev=this.getEvent(p.event_id);if(!ev)throw new Error("Event unavailable.");const n=(counts.get(p.event_id)||passes.filter(x=>x.event_id===p.event_id).length)+1;counts.set(p.event_id,n);if(ev.max_attendees!=null&&n>ev.max_attendees)throw new Error("Event capacity reached. No more passes can be issued.");}
     for (const p of newPasses) {
       if (!p.id) p.id = "p-" + Math.random().toString(36).substring(2, 10);
       if (!p.token) p.token = "ZX" + Array.from(crypto.getRandomValues(new Uint8Array(15)), b => b.toString(16).padStart(2, "0")).join("");
@@ -142,7 +152,7 @@ export const localBackend = {
       if (!p.created_at) p.created_at = new Date().toISOString();
       passes.push(p);
     }
-    setStorage(STORAGE_KEY_PASSES, passes);
+    localStorage.setItem(STORAGE_KEY_PASSES,JSON.stringify(passes));
     return newPasses;
   },
 

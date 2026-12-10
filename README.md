@@ -516,3 +516,7 @@ EntryGo is distributed under the [MIT License](LICENSE). Third-party libraries a
   <p><a href="https://entrygo.live/">entrygo.live</a> · <a href="https://www.shahdhairyah.in/">Shah Dhairya</a> · <a href="https://github.com/shahdhairyah/EntryGo">GitHub</a></p>
   <sub>EntryGo · Open-source event entry management · 2026</sub>
 </div>
+
+## Session management and event capacity
+
+Apply [sessions and capacity migration](migrations/20261210_sessions_capacity.sql) **after** the manual-admission migration. Organisers can create, edit and delete scheduled sessions (title, start/end, venue, speaker and notes) from the event sidebar. Sessions must fit the event schedule; parallel sessions are allowed. They are agenda records, not independent admission permissions. Event capacity is an optional maximum issued-pass count (1–1,000,000); blank means unlimited. Database triggers serialize issuance and reject over-capacity inserts, prevent lowering capacity below issued passes, and prevent event schedule edits that exclude sessions. Existing events remain unlimited. Duplicates copy capacity but not sessions. CSV imports use existing batches of 100; a concurrent limit change can stop a later batch, leaving earlier successful batches intact. Production insert failures no longer fall back to fake local passes. Demo capacity is browser-local, not cross-device authoritative. No change to single-entry QR admission or messaging. Production SQL execution and browser validation remain pending.

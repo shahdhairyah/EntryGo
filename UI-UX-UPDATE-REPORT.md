@@ -127,3 +127,8 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 - Repair deployed gp_gate_admit and gp_scan RPCs; remove obsolete five-argument gp_admit overload with RESTRICT, retain internal six-argument helper and atomic first-scan index, preserve lifecycle restrictions and data.
 - Find attendee: prevent stale search responses, allow 15 seconds for ID confirmation, explicit manual success/duplicate feedback and clear migration error. No offline production admission. Local demo uses shared QR/manual logic. Wallet refreshes on focus/reconnect and demo storage change; online polling retained.
 - Required Supabase migration: migrations/20261210_manual_admission_fix.sql. Production SQL execution and real-device tests pending.
+
+## Programme Studio & capacity controls
+- Dedicated session route with CRUD, chronological day grouping, schedule bounds, venue/speaker/notes, and owner-only RLS. Sessions are planning records; no session-specific QR admission.
+- Optional event max_attendees, issued/remaining display, frontend preflight, serialized database triggers for pass issuance and capacity/schedule edits. Existing events unlimited; duplicates retain capacity but not agenda. Removed unsafe production-to-local issuance fallback. Existing QR lock and messaging untouched.
+- Migration: migrations/20261210_sessions_capacity.sql, after manual admission repair. Production SQL and browser verification pending.

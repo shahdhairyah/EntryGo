@@ -190,7 +190,7 @@ async function boot() {
     history.replaceState(null, "", location.pathname);
     return signInView(/expired|invalid/i.test(hashErr) ? "That sign-in link expired or was already used. Send a new one." : hashErr);
   }
-  if (session && !location.hash) { try { const pending=sessionStorage.getItem("eg_return_route"); sessionStorage.removeItem("eg_return_route"); if (pending && /^#\/e\/[0-9a-f-]{36}(\/edit|\/passes|\/duplicate)?$/i.test(pending)) { history.replaceState(null,"",location.pathname+location.search+pending); } } catch {} }
+  if (session && !location.hash) { try { const pending=sessionStorage.getItem("eg_return_route"); sessionStorage.removeItem("eg_return_route"); if (pending && /^#\/e\/[0-9a-f-]{36}(\/edit|\/passes|\/duplicate|\/sessions)?$/i.test(pending)) { history.replaceState(null,"",location.pathname+location.search+pending); } } catch {} }
   route();
 }
 
@@ -254,7 +254,7 @@ function route() {
   if (/access_token|error_description|refresh_token/.test(h)) return; // the SDK is still reading a sign-in link
   if (route.last !== undefined && route.last !== h) window.scrollTo(0, 0);
   route.last = h;
-  if (!session) { if (/^#\/e\/[a-zA-Z0-9-]{1,80}(\/edit|\/passes|\/duplicate)?$/.test(h)) { try { sessionStorage.setItem("eg_return_route",h); } catch {} } return signInView(); }
+  if (!session) { if (/^#\/e\/[a-zA-Z0-9-]{1,80}(\/edit|\/passes|\/duplicate|\/sessions)?$/.test(h)) { try { sessionStorage.setItem("eg_return_route",h); } catch {} } return signInView(); }
   document.body.classList.remove("eg-public");
   document.querySelector(".orbit-nav-links a:first-child span").textContent = "Workspace";
   const emailStr = session?.user?.email || "organiser";
@@ -277,6 +277,7 @@ function route() {
       if (m[2] === "/edit") return eventForm(m[1], version);
       if (m[2] === "/duplicate") return eventForm(null, version, m[1]);
       if (m[2] === "/passes") return passManagementView(m[1], version);
+      if (m[2] === "/sessions") return sessionsView(m[1],version);
       return eventView(m[1], version);
     }
     return listView(version);
@@ -435,10 +436,11 @@ async function listView(version = routeVersion) {
   render();
 }
 function orbitMetric(label,value,id="") { return `<div class="orbit-metric"><span>${esc(label)}</span><strong ${id?'id="'+id+'"':""}>${esc(String(value))}</strong></div>`; }
-function orbitEventNav(id,screen) { return `<aside class="orbit-sidebar"><p class="orbit-kicker">EVENT WORKSPACE</p><a href="#">← All events</a><a href="#/e/${esc(id)}" ${screen==="event"?'aria-current="page"':""}>Overview</a><a href="#/e/${esc(id)}/passes" ${screen==="passes"?'aria-current="page"':""}>Passes &amp; attendees</a><a href="#/e/${esc(id)}/edit" ${screen==="edit"?'aria-current="page"':""}>Event settings</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside>`; }
+function orbitEventNav(id,screen) { return `<aside class="orbit-sidebar"><p class="orbit-kicker">EVENT WORKSPACE</p><a href="#">← All events</a><a href="#/e/${esc(id)}" ${screen==="event"?'aria-current="page"':""}>Overview</a><a href="#/e/${esc(id)}/passes" ${screen==="passes"?'aria-current="page"':""}>Passes &amp; attendees</a><a href="#/e/${esc(id)}/sessions" ${screen==="sessions"?'aria-current="page"':""}>Sessions &amp; agenda</a><a href="#/e/${esc(id)}/edit" ${screen==="edit"?'aria-current="page"':""}>Event settings</a><a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside>`; }
 function orbitCounts(state) { const t=state.passes.length,c=state.passes.filter(p=>state.first.has(p.id)).length; return [t,c,Math.max(0,t-c),t?Math.round(100*c/t)+"%":"—"]; }
 function updateOrbitMetrics(state) {
   if (view.dataset.event!==state.ev.id) return;
+  renderCapacity(state);
   const milestone = observeMilestone(organiserMilestones, state.ev.id, state.first.size);
   if (milestone) celebrateMilestone(view.querySelector("#organiserMilestone"), milestone);
   orbitCounts(state).forEach((v,i)=>{const e=view.querySelector("#orbitMetric"+i);if(e)e.textContent=v;});
@@ -447,6 +449,72 @@ function updateOrbitMetrics(state) {
   const bar=view.querySelector("#eoProgress");if(bar)bar.style.width=(state.passes.length?100*state.passes.filter(p=>state.first.has(p.id)).length/state.passes.length:0)+"%";
 }
 // ─────────────────────────────────────────────── create / edit event
+
+function parseEventCapacity(raw){
+  if(String(raw).trim()==="")return null;
+  const n=Number(raw);return Number.isInteger(n)&&n>=1&&n<=1000000?n:NaN;
+}
+function capacityRemaining(state){return state.ev.max_attendees==null?Infinity:Math.max(0,Number(state.ev.max_attendees)-state.passes.length);}
+function renderCapacity(state){
+  const el=view.querySelector("#eventCapacity");if(!el)return;
+  const max=state.ev.max_attendees,used=state.passes.length,left=capacityRemaining(state);
+  el.innerHTML='<div class="sc-cap-head"><div><p class="eo-overline">REGISTRATION CAPACITY</p><h3>'+ (max==null?"Unlimited":used.toLocaleString()+" / "+Number(max).toLocaleString())+'</h3><p>'+used.toLocaleString()+' issued · '+(max==null?"No limit":left.toLocaleString()+" remaining")+'</p></div><a class="orbit-btn" href="#/e/'+esc(state.ev.id)+'/edit">Edit limit</a></div>'+(max==null?"":'<div class="sc-track" role="progressbar" aria-label="Issued pass capacity" aria-valuemin="0" aria-valuemax="'+Number(max)+'" aria-valuenow="'+Math.min(used,Number(max))+'"><i style="width:'+Math.min(100,100*used/Number(max))+'%"></i></div><p class="ef-hint">'+(left===0?"Capacity reached. New pass issuance is blocked.":"Capacity counts issued passes, not gate occupancy.")+'</p>');
+}
+function validateSession(ev,row){
+  const start=Date.parse(row.starts_at),end=Date.parse(row.ends_at);
+  if(!row.title||row.title.length>120)return "Enter a session title (1–120 characters).";
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return "Choose a valid start and end time.";
+  if(start<Date.parse(ev.starts_at)||(ev.ends_at&&end>Date.parse(ev.ends_at)))return "Session must be within the event schedule.";
+  if(row.venue.length>120||row.speaker.length>120||row.notes.length>1000)return "A session field is too long.";
+  return "";
+}
+async function sessionsView(id,version=routeVersion){
+  const demo=localBackend.isDemoSession()||!sb;
+  view.innerHTML='<section class="orbit-loading" role="status"><h2>Loading event agenda…</h2></section>';
+  let ev,rows;
+  try{
+    if(demo){ev=localBackend.getEvent(id);rows=localBackend.getSessions(id);}
+    else{const r=await sb.from("gp_events").select("*").eq("id",id).maybeSingle();if(r.error)throw r.error;ev=r.data;if(ev)rows=await fetchAll("gp_sessions","id,event_id,title,starts_at,ends_at,venue,speaker,notes",id);}
+    if(!ev)throw new Error("Event unavailable.");
+  }catch(e){if(routeCurrent(version))fail(e);return;}
+  if(!routeCurrent(version))return;
+  view.dataset.event=id;view.dataset.screen="sessions";document.title="Sessions · "+ev.name+" · EntryGo";
+  view.innerHTML='<div class="orbit-workspace"><aside class="sc-nav">'+orbitEventNav(id,"sessions")+'</aside><main class="orbit-work-main sc-main"><header class="pm-hero"><div><a class="pm-back" href="#/e/'+esc(id)+'">← Event overview</a><p class="pm-overline">ENTRYGO / PROGRAMME STUDIO</p><h1>Sessions &amp; agenda<span>.</span></h1><p>'+esc(ev.name)+' · '+esc(eventSchedule(ev))+'</p></div><button class="orbit-btn" id="scRefresh">Refresh</button></header><div class="sc-layout"><section class="orbit-panel sc-editor"><p class="eo-overline">SESSION EDITOR</p><h2 id="scFormTitle">Create session</h2><p class="ef-hint">Times use your device time zone. Parallel sessions are allowed. Sessions are planning records, not separate QR access permissions.</p><form id="scForm" class="stack"><label class="ef-field"><span>Session title *</span><input class="input" name="title" maxlength="120" required></label><div class="ef-two"><label class="ef-field"><span>Starts *</span><input class="input" name="starts" type="datetime-local" required></label><label class="ef-field"><span>Ends *</span><input class="input" name="ends" type="datetime-local" required></label></div><label class="ef-field"><span>Room / venue</span><input class="input" name="venue" maxlength="120"></label><label class="ef-field"><span>Speaker / host</span><input class="input" name="speaker" maxlength="120"></label><label class="ef-field"><span>Notes</span><textarea class="input" name="notes" maxlength="1000" rows="3"></textarea></label><p id="scError" role="alert" class="ef-error" hidden></p><div class="orbit-actions"><button class="orbit-btn orbit-primary" type="submit">Save session</button><button class="orbit-btn" type="button" id="scReset">Clear</button></div></form></section><section class="orbit-panel sc-list-panel"><p class="eo-overline">EVENT TIMELINE</p><h2>Programme <span id="scCount"></span></h2><div id="scList"></div></section></div></main></div>';
+  const get=x=>view.querySelector("#"+x),form=get("scForm"),field=n=>form.elements.namedItem(n),err=get("scError"),list=get("scList");
+  let editing=null,busy=false;
+  const active=()=>routeCurrent(version)&&form.isConnected;
+  const localTime=d=>ymd(d)+"T"+hm(d);
+  const error=m=>{err.textContent=m;err.hidden=!m;};
+  const setBusy=v=>{busy=v;form.querySelectorAll("button,input,textarea").forEach(x=>x.disabled=v);list.querySelectorAll("button").forEach(x=>x.disabled=v);get("scRefresh").disabled=v;};
+  function reset(){editing=null;form.reset();get("scFormTitle").textContent="Create session";const start=new Date(ev.starts_at),end=new Date(Math.min(start.getTime()+3600000,ev.ends_at?Date.parse(ev.ends_at):Infinity));field("starts").value=localTime(start);field("ends").value=localTime(end);error("");}
+  function draw(){
+    rows.sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)||a.title.localeCompare(b.title));get("scCount").textContent="· "+rows.length;
+    let day="";list.innerHTML=rows.length?rows.map(r=>{const d=new Date(r.starts_at),key=ymd(d),heading=key!==day?'<h3 class="sc-day">'+esc(d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric",year:"numeric"}))+'</h3>':"";day=key;const status=Date.now()<Date.parse(r.starts_at)?"Upcoming":Date.now()>=Date.parse(r.ends_at)?"Completed":"Ongoing";return heading+'<article class="sc-session"><div class="sc-time">'+esc(hm(d))+'<small>'+esc(eventSchedule(r))+'</small></div><div class="sc-content"><span class="sc-status">'+status+'</span><h3>'+esc(r.title)+'</h3><p>'+esc([r.venue,r.speaker].filter(Boolean).join(" · ")||"Details not set")+'</p>'+(r.notes?'<p class="sc-notes">'+esc(r.notes)+'</p>':"")+'<div class="orbit-actions"><button class="orbit-btn" data-edit="'+esc(r.id)+'">Edit</button><button class="orbit-btn" data-delete="'+esc(r.id)+'">Delete</button></div></div></article>';}).join(""):'<p class="eo-empty">No sessions yet. Create your first session using the editor.</p>';
+  }
+  get("scReset").onclick=reset;get("scRefresh").onclick=()=>route();
+  form.onsubmit=async e=>{
+    e.preventDefault();if(busy)return;error("");
+    const start=new Date(field("starts").value),end=new Date(field("ends").value);
+    const row={event_id:id,title:field("title").value.trim(),starts_at:Number.isFinite(+start)?start.toISOString():"",ends_at:Number.isFinite(+end)?end.toISOString():"",venue:field("venue").value.trim(),speaker:field("speaker").value.trim(),notes:field("notes").value.trim()};
+    const invalid=validateSession(ev,row);if(invalid)return error(invalid);
+    setBusy(true);
+    try{
+      let saved;
+      if(demo)saved=localBackend.saveSession({...row,...(editing?{id:editing}:{})});
+      else{const {event_id,...fields}=row;const q=editing?sb.from("gp_sessions").update(fields).eq("event_id",id).eq("id",editing):sb.from("gp_sessions").insert(row);const r=await q.select("*").single();if(r.error)throw r.error;saved=r.data;}
+      if(!saved)throw new Error("Session save not confirmed.");
+      if(!active())return;rows=rows.filter(r=>r.id!==saved.id).concat(saved);reset();draw();toast("Session saved");
+    }catch(e){if(active())error(e?.message||"Could not save session.");}finally{if(active())setBusy(false);}
+  };
+  list.onclick=async e=>{
+    const b=e.target.closest("button");if(!b||busy)return;
+    const r=rows.find(x=>x.id===(b.dataset.edit||b.dataset.delete));if(!r)return;
+    if(b.dataset.edit){editing=r.id;get("scFormTitle").textContent="Edit session";for(const k of ["title","venue","speaker","notes"])field(k).value=r[k]||"";field("starts").value=localTime(new Date(r.starts_at));field("ends").value=localTime(new Date(r.ends_at));error("");field("title").focus();return;}
+    if(!confirm("Delete this session? Existing event passes are unaffected."))return;
+    setBusy(true);try{if(demo)localBackend.deleteSession(id,r.id);else{const res=await sb.from("gp_sessions").delete().eq("event_id",id).eq("id",r.id).select("id").single();if(res.error)throw res.error;}if(active()){rows=rows.filter(x=>x.id!==r.id);if(editing===r.id)reset();draw();toast("Session deleted");}}catch(e){if(active())error(e?.message||"Could not delete session.");}finally{if(active())setBusy(false);}
+  };
+  reset();draw();
+}
 
 function nextSaturday() {
   const d = new Date();
@@ -496,7 +564,7 @@ async function eventForm(id=null,version=routeVersion,sourceId=null){
   view.innerHTML=`<div class="ef-studio orbit-form-shell"><header class="ef-hero"><div><a class="ef-back" href="${back}">← ${id?"Event overview":"All events"}</a><p class="ef-kicker">ENTRYGO / EVENT SETUP STUDIO</p><h1>${sourceId?"Duplicate event":id?"Edit event":"Create an event"}<span>.</span></h1><p>${sourceId?"Review copied settings and schedule. Attendees, scans and gate credentials are not copied.":id?"Refine your event details and visual identity.":"Choose a template, schedule your event and publish when ready."}</p></div><div class="ef-hero-mark"><img src="assets/img/logo.png?v=qr-2026" alt="" width="48" height="48"><span>SCAN · CHECK IN · DONE</span></div></header>
   <div class="ef-layout"><form id="evForm" novalidate class="ef-form"><div class="ef-progress"><span id="efReady">0 / 3 required fields</span><div class="ef-track"><i id="efProgress"></i></div><span id="efReadyLabel">In progress</span></div>
   <section class="ef-panel">${heading("01","Event essentials","Tell attendees what they are joining.")}${field("Event name","name","e.g. Annual Technology Summit",ev.name,80,true)}<div class="ef-field"><span>Event template</span><select class="input" id="eventTemplate"><option value="custom">Custom event</option>${Object.entries(templates).map(([key,t])=>`<option value="${key}" ${key===templateKey?"selected":""}>${esc(t.name)}</option>`).join("")}</select><button type="button" class="orbit-btn" id="applyEventTemplate">Apply template defaults</button><small class="ef-hint">Replaces the name, artwork, colours and end time. All fields remain editable.</small></div><label class="ef-field"><span>Lifecycle</span><select id="eventMode" class="input" ${sourceId?"disabled":""}><option value="draft" ${mode==="draft"?"selected":""}>Draft — admission disabled</option><option value="published" ${mode==="published"?"selected":""}>Published — schedule-based status</option>${id?`<option value="archived" ${mode==="archived"?"selected":""}>Archived — admission disabled</option>`:""}</select></label>${field("Host / organisation","club","e.g. Engineering Department",ev.club,80)}</section>
-  <section class="ef-panel">${heading("02","Schedule & location","Set the event date, local time and venue.")}<div class="ef-two"><label class="ef-field"><span>Start date <b>*</b></span><input class="input" id="inDate" name="date" type="date" required value="${ymd(when)}"></label><label class="ef-field"><span>Start time <b>*</b></span><input class="input" id="inTime" name="time" type="time" required value="${hm(when)}"></label></div><div class="ef-two"><label class="ef-field"><span>End date</span><input class="input" id="inEndDate" type="date" value="${ending?ymd(ending):""}"></label><label class="ef-field"><span>End time</span><input class="input" id="inEndTime" type="time" value="${ending?hm(ending):""}"></label></div><p class="ef-hint" id="efDuration"></p><p class="ef-hint" id="efTimezone"></p>${field("Venue","venue","e.g. Main Auditorium, Campus A",ev.venue,120)}</section>
+  <section class="ef-panel">${heading("02","Schedule & location","Set the event date, local time and venue.")}<div class="ef-two"><label class="ef-field"><span>Start date <b>*</b></span><input class="input" id="inDate" name="date" type="date" required value="${ymd(when)}"></label><label class="ef-field"><span>Start time <b>*</b></span><input class="input" id="inTime" name="time" type="time" required value="${hm(when)}"></label></div><div class="ef-two"><label class="ef-field"><span>End date</span><input class="input" id="inEndDate" type="date" value="${ending?ymd(ending):""}"></label><label class="ef-field"><span>End time</span><input class="input" id="inEndTime" type="time" value="${ending?hm(ending):""}"></label></div><p class="ef-hint" id="efDuration"></p><p class="ef-hint" id="efTimezone"></p>${field("Venue","venue","e.g. Main Auditorium, Campus A",ev.venue,120)}<label class="ef-field"><span>Maximum attendees <small>Optional</small></span><input class="input" id="inCapacity" type="number" min="1" max="1000000" step="1" value="${esc(String(ev.max_attendees??""))}" placeholder="Unlimited"><small class="ef-hint">Limits issued passes, not simultaneous occupancy. Leave blank for unlimited. Duplicates copy this limit, not the session agenda.</small></label></section>
   <section class="ef-panel">${heading("03","Event artwork","Select a visual theme for your event.")}<fieldset class="ef-art-field"><legend class="ef-hint">Choose an artwork</legend><div class="ef-art" id="artPick">${ART.map((art,i)=>'<label><input type="radio" name="art" value="'+i+'" '+(i===selectedArt?'checked':'')+' aria-label="'+esc(art.name)+'"><img src="'+esc(artUrl(i,true))+'" alt="" loading="lazy" width="240" height="240"><span>'+esc(art.name)+'</span><i aria-hidden="true">✓</i></label>').join("")}</div></fieldset></section>
   <section class="ef-panel">${heading("04","Branding studio","Personalise your local design preview.")}<div class="ef-presets ef-palettes" id="brandPresets">${palettes.map(([l,c1,c2])=>'<button type="button" class="brand-preset-chip" data-a1="'+c1+'" data-a2="'+c2+'" aria-pressed="false"><i style="background:linear-gradient(135deg,'+c1+','+c2+')"></i>'+l+'</button>').join("")}</div><div class="ef-two"><label class="ef-field"><span>Primary colour <small id="efHex1"></small></span><input class="input" type="color" id="brandAccent" name="brandAccent" value="${accent}"></label><label class="ef-field"><span>Secondary colour <small id="efHex2"></small></span><input class="input" type="color" id="brandAccent2" name="brandAccent2" value="${accent2}"></label></div><label class="ef-field"><span>Event logo URL <small>HTTPS</small></span><input class="input" id="brandLogo" name="brandLogo" placeholder="https://example.com/logo.png" autocomplete="off" value="${esc(setupLogo(brand.logo))}"></label><div class="ef-upload"><label class="orbit-btn">Upload logo<input class="sr" type="file" id="brandLogoFile" accept="image/png,image/jpeg,image/webp"></label><button type="button" class="orbit-btn" id="efClearLogo">Remove logo</button><span class="ef-hint" id="efLogoStatus"></span></div><label class="ef-field"><span>Pass tagline <small>Optional</small></span><input class="input" id="brandTagline" name="brandTagline" maxlength="80" value="${esc(String(brand.tagline||ev.brand_tagline||"").slice(0,80))}" placeholder="e.g. Carry your college ID"></label><p class="ef-hint">Brand colours, logo and tagline use the existing browser-local storage. They are not guaranteed to appear on other devices.</p></section>
   <footer class="ef-save"><p id="fErr" class="ef-error" role="alert" hidden></p><div><p>Review your event before saving.</p><a href="${back}" class="orbit-btn">Cancel</a><button class="orbit-btn orbit-primary" type="submit" id="saveBtn">${id?"Save changes":"Create event"} →</button></div></footer></form>
@@ -552,7 +620,9 @@ async function eventForm(id=null,version=routeVersion,sourceId=null){
     if(club.value.trim().length>80||venue.value.trim().length>120||tag.value.trim().length>80)return setError("One of the text fields exceeds its character limit.");
     const validLogo=setupLogo(logo.value);if(logo.value.trim()&&!validLogo)return setError("Use an HTTPS logo URL or upload a supported image.",logo);
     const art=Number(form.querySelector('input[name="art"]:checked')?.value||0);
-    const row={name:n,club:club.value.trim(),venue:venue.value.trim(),art:ART[art]?art:0,starts_at:starts.toISOString(),ends_at:ends?ends.toISOString():null,lifecycle_mode:sourceId?"draft":modeInput.value,event_template:Object.hasOwn(templates,template.value)?template.value:"custom"};
+    const capacityInput=get("inCapacity"),capacity=parseEventCapacity(capacityInput.value);
+    if(Number.isNaN(capacity))return setError("Capacity must be a whole number from 1 to 1,000,000, or blank.",capacityInput);
+    const row={name:n,club:club.value.trim(),venue:venue.value.trim(),art:ART[art]?art:0,starts_at:starts.toISOString(),ends_at:ends?ends.toISOString():null,lifecycle_mode:sourceId?"draft":modeInput.value,event_template:Object.hasOwn(templates,template.value)?template.value:"custom",max_attendees:capacity};
     const brandData={accent:setupAccent(c1.value,"#25efd1"),accent2:setupAccent(c2.value,"#818cf8"),logo:validLogo,tagline:tag.value.trim()};
     saving=true;btn.disabled=true;btn.textContent=id?"Saving changes…":"Creating event…";
     try{
@@ -562,7 +632,7 @@ async function eventForm(id=null,version=routeVersion,sourceId=null){
       if(!savedId)throw new Error("The event was not returned by the database.");
       try{localStorage.setItem("gp_brand_"+savedId,JSON.stringify(brandData));}catch{toast("Event saved, but local branding could not be stored.","x");}
       if(active()){toast(sourceId?"Event duplicated as a new draft":id?"Event updated":"Event created");location.hash="#/e/"+savedId;}
-    }catch(e){if(active())setError(/ends_at|lifecycle_mode|event_template|schema cache/i.test(e?.message||"")?"Event schedule upgrade required. Apply migrations/20261210_event_lifecycle.sql in Supabase.":e?.message||"Unable to save event. Try again.");}
+    }catch(e){if(active())setError(/column.*(?:max_attendees|ends_at|lifecycle_mode|event_template)|schema cache/i.test(e?.message||"")?"Database upgrade required. Apply the manual admission and sessions/capacity migrations in Supabase.":e?.message||"Unable to save event. Try again.");}
     finally{saving=false;if(active()){btn.disabled=false;btn.textContent=id?"Save changes →":"Create event →";}}
   });
 }
@@ -637,7 +707,7 @@ async function eventView(id, version = routeVersion) {
   view.innerHTML=`<div id="organiserMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div><div class="orbit-workspace eo-workspace">${orbitEventNav(id,"event")}<main class="orbit-work-main eo-main">
   <header class="eo-hero"><div class="eo-hero-art" id="poster" aria-hidden="true"></div><div class="eo-hero-content"><a href="#" class="eo-back">← All events</a><p class="eo-overline">ENTRYGO / EVENT COMMAND CENTRE</p><h1>${esc(ev.name)}<span>.</span></h1><p class="eo-host">${esc(ev.club||"Your event workspace")}</p><div class="eo-hero-meta"><span>${pmIcon("clock")} ${esc(date)}</span><span>${esc(ev.venue||"Venue not specified")}</span></div><div class="eo-hero-actions"><a class="orbit-btn orbit-primary" id="orbitOpenGate" ${ev.gate_code?`href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener noreferrer"`:'aria-disabled="true"'}>Open gate scanner ↗</a><a class="orbit-btn" href="#/e/${esc(id)}/passes">Manage passes ↗</a><a class="eo-link" href="#/e/${esc(id)}/edit">Edit event</a><a class="orbit-btn" href="#/e/${esc(id)}/duplicate">Duplicate event ↗</a></div></div><div class="eo-hero-side"><img src="assets/img/logo.png?v=qr-2026" alt="" width="40" height="40"><span>EVENT OPERATIONS</span><strong class="lc-status lc-${lifecycle}">${esc(lifecycle)}</strong><small>${localBackend.isDemoSession()?"Local demo workspace":"Authenticated workspace"}</small></div></header>
   <section class="orbit-panel lc-panel"><div class="lc-heading"><div><p class="eo-overline">EVENT LIFECYCLE / SCHEDULE</p><h2>${esc(lifecycle[0].toUpperCase()+lifecycle.slice(1))}</h2><p>${esc(date)} · ${esc(ev.event_template?ev.event_template.replaceAll("_"," "):"custom event")}</p></div><div class="orbit-actions">${(ev.lifecycle_mode!==undefined||localBackend.isDemoSession())?`<button id="lcToggle" class="orbit-btn orbit-primary" type="button">${(ev.lifecycle_mode||"published")==="published"?"Move to draft":"Publish event"}</button><button id="lcArchive" class="orbit-btn" type="button">${ev.lifecycle_mode==="archived"?"Restore as draft":"Archive event"}</button>`:'<a class="orbit-btn" href="#/e/'+esc(id)+'/edit">Configure schedule</a>'}</div></div><p class="ef-hint">${ev.ends_at?"Admissions close at the scheduled end.":"No end date is set for this existing event."} Draft and archived events cannot admit attendees. Published events allow early admission.</p><div id="lcDaily"></div></section><section class="eo-metrics" aria-label="Event statistics">${[["Issued passes","Total credentials","ticket"],["Checked in","Recorded admissions","check"],["Awaiting entry","Not yet admitted","clock"],["Admission rate","Share checked in","chart"]].map(([label,sub,ico],i)=>`<article class="eo-metric"><span class="eo-metric-icon">${pmIcon(ico)}</span><p>${label}</p><strong id="orbitMetric${i}">${esc(String(orbitCounts(state)[i]))}</strong><small>${sub}</small>${i===3?'<div class="eo-mini-track"><i id="eoProgress"></i></div>':""}</article>`).join("")}</section>
-  <div class="eo-section-head"><div><p class="eo-overline">01 / EVENT OPERATIONS</p><h2>Run your event</h2></div><button id="eoRefresh" class="orbit-btn" type="button">${pmIcon("refresh")} Refresh data</button></div>
+  <section id="eventCapacity" class="orbit-panel sc-capacity" aria-live="polite"></section><section class="orbit-panel sc-agenda-link"><div><p class="eo-overline">PROGRAMME / AGENDA</p><h3>Session management</h3><p>Plan talks, workshops and parallel tracks within this event.</p></div><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/sessions">Manage sessions ↗</a></section><div class="eo-section-head"><div><p class="eo-overline">01 / EVENT OPERATIONS</p><h2>Run your event</h2></div><button id="eoRefresh" class="orbit-btn" type="button">${pmIcon("refresh")} Refresh data</button></div>
   <div class="eo-operations"><section class="orbit-panel eo-panel eo-registration"><div class="eo-panel-head"><span class="eo-panel-icon">${pmIcon("ticket")}</span><div><h3>Issue digital passes</h3><p>Import registrations or add attendees individually.</p></div></div><div id="regSlot" class="stack"></div><div class="eo-directory-link"><div><strong id="pcount">${esc(plural(state.passes.length,"pass","passes"))}</strong><small>Manage, filter and print your credentials.</small></div><a class="orbit-btn" href="#/e/${esc(id)}/passes">Pass management ↗</a></div></section>
   <section class="orbit-panel eo-panel eo-gate"><div class="eo-panel-head"><span class="eo-panel-icon">${pmIcon("shield")}</span><div><h3>Staff gate access</h3><p>Share only with authorised gate staff.</p></div></div><div class="gatebox" id="gatebox"></div></section></div>
   <div class="eo-section-head"><div><p class="eo-overline">02 / ADMISSION INTELLIGENCE</p><h2>Attendance &amp; activity</h2></div><span class="eo-context">${localBackend.isDemoSession()?"Demo records":"Recorded scan data"}</span></div>
@@ -648,6 +718,7 @@ async function eventView(id, version = routeVersion) {
   view.querySelector("#poster").style.backgroundImage="url("+JSON.stringify(artUrl(ev.art))+")";
   view.querySelector("#eoRefresh").addEventListener("click",()=>route());
   renderDailySchedule(state);
+  renderCapacity(state);
   const changeMode=async(mode)=>{const buttons=[view.querySelector("#lcToggle"),view.querySelector("#lcArchive")].filter(Boolean);buttons.forEach(b=>b.disabled=true);try{if(localBackend.isDemoSession()||!sb)localBackend.saveEvent({id,lifecycle_mode:mode});else{const {data,error}=await sb.from("gp_events").update({lifecycle_mode:mode}).eq("id",id).select("id").single();if(error||!data)throw error||new Error("Event not found");}if(routeCurrent(version)){toast("Lifecycle updated");route();}}catch(e){if(routeCurrent(version))toast(e?.message||"Could not update lifecycle","x");}finally{buttons.forEach(b=>b.disabled=false);}};
   view.querySelector("#lcToggle")?.addEventListener("click",()=>changeMode((ev.lifecycle_mode||"published")==="published"?"draft":"published"));
   view.querySelector("#lcArchive")?.addEventListener("click",()=>changeMode(ev.lifecycle_mode==="archived"?"draft":"archived"));
@@ -703,7 +774,7 @@ async function passManagementView(id, version = routeVersion) {
   document.title="Pass management · "+ev.name+" · EntryGo";
   view.dataset.event=id;view.dataset.screen="passes";
   view.innerHTML=`<div id="organiserMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div><div class="orbit-workspace pm-studio">${orbitEventNav(id,"passes")}<main class="orbit-work-main pm-main"><header class="pm-hero"><div><a class="pm-back" href="#/e/${esc(id)}">← Event overview</a><p class="pm-overline">ENTRYGO / ATTENDEE OPERATIONS</p><h1>Pass management<span>.</span></h1><p class="pm-event-name">${esc(ev.name)}</p><p class="pm-subtitle">Manage every credential, from registration to admission.</p></div><div class="pm-hero-actions"><a class="orbit-btn" href="#/e/${esc(id)}">Event dashboard ↗</a><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}">+ Issue passes</a></div></header>
-  <section class="pm-metrics" aria-label="Admission summary">${[["Issued passes","All event credentials","ticket"],["Checked in","Admission recorded","check"],["Awaiting entry","Not yet admitted","clock"],["Admission rate","Event attendance","chart"]].map(([label,sub,ico],i)=>`<article class="pm-metric"><span class="pm-metric-icon">${pmIcon(ico)}</span><p>${label}</p><strong id="orbitMetric${i}">${esc(String(orbitCounts(state)[i]))}</strong><small>${sub}</small>${i===3?'<div class="pm-progress"><i id="pmProgress"></i></div>':""}</article>`).join("")}</section>
+  <section id="eventCapacity" class="orbit-panel sc-capacity" aria-live="polite"></section><section class="pm-metrics" aria-label="Admission summary">${[["Issued passes","All event credentials","ticket"],["Checked in","Admission recorded","check"],["Awaiting entry","Not yet admitted","clock"],["Admission rate","Event attendance","chart"]].map(([label,sub,ico],i)=>`<article class="pm-metric"><span class="pm-metric-icon">${pmIcon(ico)}</span><p>${label}</p><strong id="orbitMetric${i}">${esc(String(orbitCounts(state)[i]))}</strong><small>${sub}</small>${i===3?'<div class="pm-progress"><i id="pmProgress"></i></div>':""}</article>`).join("")}</section>
   <section class="pm-directory orbit-panel"><div class="pm-directory-head"><div><p class="pm-overline">ATTENDEE DIRECTORY</p><h2>All credentials <span id="pcount"></span></h2><p>Search, organise and manage your passes.</p></div><button class="orbit-btn" type="button" id="pmRefresh">${pmIcon("refresh")} Refresh</button></div><div id="passTools"></div><div class="pm-table-wrap"><div class="pm-table-heading"><label class="pm-check"><input type="checkbox" id="pmSelectPage" aria-label="Select all attendees on this page"></label><span>Attendee</span><span>Pass type</span><span>Admission</span><span>Dispatch</span><span>Actions</span></div><ul class="passlist pm-passlist orbit-passlist pm-directory-list" id="plist"></ul></div><div class="pm-pagination" id="more"></div></section><p class="pm-note">${pmIcon("shield")} Pass links are private access credentials. Dispatch status is recorded on this device, not a delivery receipt.</p></main></div>`;
   // Issue passes lives on the existing registration workspace.
   view.querySelector("#pmRefresh").addEventListener("click",()=>route());
@@ -841,7 +912,12 @@ function renderReg(state) {
         tier: tierIn
       }];
 
+      if(state.issuing)return;
+      if(capacityRemaining(state)<1)return toast("Event capacity reached.","x");
+      state.issuing=true;const submit=slot.querySelector("#qaSubmit");submit.disabled=true;
       const res = await insertPassesWithFallback(state.ev.id, newPass);
+      state.issuing=false;submit.disabled=false;
+      if(!slot.isConnected||view.dataset.event!==state.ev.id)return;
       if (res.error) return toast(res.error.message, "x");
       if (res.data) state.passes.push(...res.data);
 
@@ -912,9 +988,9 @@ function renderReg(state) {
         <button class="btn small pinkline" type="button" id="cancelUp" style="align-self:center">${I.x}Cancel</button>
       </div>
     </div>
-    <button class="btn-primary" type="button" id="gen" ${n ? "" : "disabled"}>
+    <button class="btn-primary" type="button" id="gen" ${n && n<=capacityRemaining(state) ? "" : "disabled"}>
       <span class="tix">${I.ticket}</span>
-      <span class="label">Generate ${n} ${n === 1 ? "pass" : "passes"}</span>
+      <span class="label">${n>capacityRemaining(state)?"Exceeds remaining capacity":`Generate ${n} ${n===1?"pass":"passes"}`}</span>
       <span class="arrow">${I.arrow}</span>
     </button>`;
 
@@ -946,68 +1022,16 @@ function loadRows(state, text, fileName, defaultTier = "Standard") {
 
 
 // Helper: Insert passes with smart fallback (tier column omission & localBackend cache fallback)
-async function insertPassesWithFallback(eventId, passList) {
-  if (localBackend.isDemoSession() || !sb) {
-    const formatted = passList.map(p => ({
-      event_id: eventId,
-      name: p.name,
-      contact: p.contact || "",
-      tier: p.tier || "Standard"
-    }));
-    localBackend.addPasses(formatted);
-    return { data: formatted, error: null, fallbackUsed: true };
-  }
-
-  // Attempt 1: Full insert with tier column
-  const batchWithTier = passList.map(p => ({
-    event_id: eventId,
-    name: p.name,
-    contact: p.contact || "",
-    tier: p.tier || "Standard"
-  }));
-
-  let res = await sb.from("gp_passes").insert(batchWithTier).select("id,name,contact,tier,token,created_at");
-  if (!res.error && res.data) {
-    return { data: res.data, error: null };
-  }
-
-  // If error mentions permission denied or column tier missing:
-  const errText = res.error?.message || "";
-  console.warn("Primary gp_passes insert error:", errText);
-
-  // Attempt 2: Insert without tier column (if database schema lacks column-level grant for tier)
-  const batchWithoutTier = passList.map(p => ({
-    event_id: eventId,
-    name: p.name,
-    contact: p.contact || ""
-  }));
-
-  res = await sb.from("gp_passes").insert(batchWithoutTier).select("id,name,contact,token,created_at");
-  if (!res.error && res.data) {
-    // Re-attach tier locally and persist
-    res.data.forEach((p, idx) => {
-      const desiredTier = passList[idx]?.tier || "Standard";
-      p.tier = desiredTier;
-      if (p.token) localStorage.setItem(`gp_tier_${p.token}`, desiredTier);
-      localStorage.setItem(`gp_tier_pass_${p.id}`, desiredTier);
-    });
-    return { data: res.data, error: null, tierSavedLocally: true };
-  }
-
-  // Attempt 3: If still permission denied (e.g. unauthenticated session or RLS policy mismatch), save to local storage
-  if (/permission denied|policy|violates/i.test(res.error?.message || "")) {
-    console.warn("Permission denied for gp_passes: caching passes locally to guarantee zero data loss");
-    const localBatch = passList.map(p => ({
-      event_id: eventId,
-      name: p.name,
-      contact: p.contact || "",
-      tier: p.tier || "Standard"
-    }));
-    localBackend.addPasses(localBatch);
-    return { data: localBatch, error: null, localSaved: true };
-  }
-
-  return { data: null, error: res.error };
+async function insertPassesWithFallback(eventId,passList){
+  const batch=passList.map(p=>({event_id:eventId,name:p.name,contact:p.contact||"",tier:p.tier||"Standard"}));
+  try{
+    if(localBackend.isDemoSession()||!sb){localBackend.addPasses(batch);return {data:batch,error:null};}
+    // Never fabricate local passes after a production permission/capacity/network failure.
+    const {data,error}=await sb.from("gp_passes").insert(batch).select("id,name,contact,tier,token,created_at");
+    if(error)throw error;
+    if(!Array.isArray(data)||data.length!==batch.length)throw new Error("Pass issuance not confirmed. Refresh before retrying.");
+    return {data,error:null};
+  }catch(error){return {data:null,error:{message:error?.message||"Pass issuance failed. Refresh before retrying."}};}
 }
 
 async function generate(state) {
@@ -1015,6 +1039,9 @@ async function generate(state) {
   const list = up.res.passes;
   const slot = view.querySelector("#regSlot");
   const total = list.length;
+  if(state.issuing)return;
+  if(total>capacityRemaining(state))return toast("Import exceeds available capacity. Increase the limit or reduce the roster.","x");
+  state.issuing=true;
   slot.innerHTML = `
     <div class="row" style="min-height:60px"><span style="width:30px;height:36px;display:block">${I.doc}</span><span class="grow">${esc(up.fileName)} · ${plural(total, "pass", "passes")}</span></div>
     <div class="btn-primary" aria-live="polite" style="cursor:progress">
@@ -1049,6 +1076,8 @@ async function generate(state) {
   await new Promise((r) => setTimeout(r, 450));
   gc.textContent = done;
   state.upload = null;
+  state.issuing=false;
+  if(view.dataset.event!==state.ev.id||!slot.isConnected)return;
   if (failed) toast(`Stopped after ${done}: ${failed.message}`, "x");
   else toast(`${plural(done, "pass", "passes")} ready`);
   renderReg(state); renderStat(state); renderAnalytics(state); renderPassTools(state); renderList(state);
