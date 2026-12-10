@@ -1,8 +1,9 @@
 // EntryGo Offline Service Worker (Network-First with Offline Local Cache Fallback)
-const CACHE_NAME = "entrygo-pwa-invites-34";
+const CACHE_NAME = "entrygo-pwa-release-35";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
+  "./manifest.json",
   "./gate/",
   "./gate/index.html",
   "./p/",
@@ -72,22 +73,40 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-self.addEventListener("fetch", (e) => {
-  // Pass through Supabase REST / Auth / realtime network calls
-  const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope) || url.pathname.includes("/api/")) {
-    return;
-  }
+// Cache only the public application shell and static assets, never auth/API responses.
+const shellPaths = new Set(ASSETS_TO_CACHE.map(path => {
+  const url = new URL(path, self.registration.scope);
+  return url.pathname + url.search;
+}));
+const scopePath = new URL(self.registration.scope).pathname;
+function isPublicAsset(request) {
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin ||
+      !url.pathname.startsWith(scopePath) || request.headers.has("Authorization")) return false;
+  if (shellPaths.has(url.pathname + url.search)) return true;
+  const relative = url.pathname.slice(scopePath.length);
+  return !url.search && /^(?:assets\/(?:art|img|fonts|css|js)\/|vendor\/)[a-zA-Z0-9_./-]+\.(?:css|js|mjs|png|jpe?g|webp|svg|woff2?|gif|ico)$/i.test(relative);
+}
 
-  e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        if (res && res.status === 200 && e.request.method === "GET") {
-          const resClone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, resClone));
-        }
-        return res;
-      })
-      .catch(async () => (await caches.match(e.request)) || Response.error())
-  );
+self.addEventListener("fetch", (e) => {
+  if (!isPublicAsset(e.request)) return;
+  e.respondWith((async () => {
+    try {
+      const response = await fetch(e.request);
+      const cacheControl = response.headers.get("Cache-Control") || "";
+      if (response.status === 200 && !response.redirected &&
+          !/\b(?:private|no-store)\b/i.test(cacheControl)) {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(e.request, response.clone());
+        } catch { /* A cache write must not prevent the network response. */ }
+      }
+      return response;
+    } catch {
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        return (await cache.match(e.request)) || Response.error();
+      } catch { return Response.error(); }
+    }
+  })());
 });
