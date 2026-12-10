@@ -25,7 +25,7 @@ language plpgsql
 volatile
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_gate   text := left(coalesce(nullif(btrim(p_gate), ''), 'Gate'), 40);
   v_device text := left(coalesce(p_device, ''), 40);
@@ -62,7 +62,7 @@ begin
                            'first_gate', v_first.gate, 'same_device', v_first.device = v_device and v_device <> '',
                            'repeats', v_tries, 'counts', public.gp_counts(p_event));
 end;
-$;
+$$;
 create or replace function public.gp_pass(p_token text)
 returns json
 language sql
@@ -121,7 +121,7 @@ language plpgsql
 volatile
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_event uuid;
   v_pass  public.gp_passes;
@@ -141,14 +141,14 @@ begin
 
   return public.gp_admit(v_event, v_pass.id, v_pass.name, p_gate, p_device, coalesce(v_pass.tier, 'Standard'));
 end;
-$;
+$$;
 create or replace function public.gp_gate_admit(p_code text, p_pass uuid, p_gate text default 'Gate', p_device text default '')
 returns json
 language plpgsql
 volatile
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_event uuid;
   v_pass  public.gp_passes;
@@ -160,7 +160,7 @@ begin
   -- Explicit six-argument call: never resolve the legacy five-argument overload.
   return public.gp_admit(v_event, v_pass.id, v_pass.name, p_gate, p_device, coalesce(v_pass.tier, 'Standard'));
 end;
-$;
+$$;
 revoke all on function public.gp_scan(text,text,text,text), public.gp_gate_admit(text,uuid,text,text) from public;
 grant execute on function public.gp_scan(text,text,text,text), public.gp_gate_admit(text,uuid,text,text) to anon,authenticated;
 -- Remove the obsolete overload only after the known callers have been replaced.
