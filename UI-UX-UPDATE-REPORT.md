@@ -146,3 +146,9 @@ Replaced the complete gate body with a standalone dark terminal layout, new join
 ## Registration review — application inbox
 - Dedicated `#/e/<event-id>/registrations/review` route; settings loads counts only. Server-side 25/50/100-row pagination, status filters, name/contact/custom-field search, stable sorting, direct page navigation, full detail dialog and explicit final decision confirmation.
 - Existing atomic review RPC, owner RLS, Realtime and five-second polling preserved. Directory selects no receipt hashes or pass tokens. Existing 50,000-application queue limit remains. No SQL migration needed; production performance depends on Supabase resources.
+
+## Editable registration fields after first application
+- Removed UI and server blanket lock. All field controls remain available; counts no longer redraw the form on first submission. New required fields are prospective.
+- Owner-only form revision snapshots preserve original field labels and removed answers in review details. Current-field search remains unchanged.
+- Unique rule changes backfill historical nonempty answers when newly enabled or when type changes; conflicts reject the edit. Disabling/removing a rule releases its derived reservations.
+- Required migration: `migrations/20261210_registration_field_updates.sql` after public registration. Existing answers, passes, receipts and decisions remain intact.
