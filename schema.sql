@@ -820,3 +820,209 @@ for each row execute function public.gp_event_limits_guard();
 revoke all on function public.gp_capacity_guard(),public.gp_session_schedule_guard(),public.gp_event_limits_guard() from public,anon,authenticated;
 notify pgrst, 'reload schema';
 commit;
+
+-- Public registration and approval workflow
+-- EntryGo public registration. Apply sessions/capacity migration first.
+-- Existing events, passes and scans are preserved. Public registration is off by default.
+begin;
+create table if not exists public.gp_registration_forms (
+  event_id uuid primary key references public.gp_events(id) on delete cascade,
+  is_open boolean not null default false,
+  revision integer not null default 1,
+  fields jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.gp_registrations (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.gp_events(id) on delete cascade,
+  receipt_hash text not null unique,
+  name text not null check (char_length(btrim(name)) between 1 and 120),
+  answers jsonb not null,
+  contact text not null default '',
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  pass_id uuid unique references public.gp_passes(id) on delete set null,
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid references auth.users(id) on delete set null
+);
+create index if not exists gp_registrations_event_idx on public.gp_registrations(event_id,created_at desc,id);
+create table if not exists public.gp_registration_unique (
+  event_id uuid not null references public.gp_events(id) on delete cascade,
+  field_key text not null,
+  normalized text not null,
+  registration_id uuid not null references public.gp_registrations(id) on delete cascade,
+  primary key(event_id,field_key,normalized)
+);
+alter table public.gp_registration_forms enable row level security;
+alter table public.gp_registrations enable row level security;
+alter table public.gp_registration_unique enable row level security;
+revoke all on public.gp_registration_forms,public.gp_registrations,public.gp_registration_unique from public,anon,authenticated;
+grant select on public.gp_registration_forms,public.gp_registrations to authenticated;
+drop policy if exists gp_registration_forms_owner on public.gp_registration_forms;
+create policy gp_registration_forms_owner on public.gp_registration_forms for select to authenticated
+using (exists(select 1 from public.gp_events e where e.id=event_id and e.owner_id=(select auth.uid())));
+drop policy if exists gp_registrations_owner on public.gp_registrations;
+create policy gp_registrations_owner on public.gp_registrations for select to authenticated
+using (exists(select 1 from public.gp_events e where e.id=event_id and e.owner_id=(select auth.uid())));
+
+-- Validate and canonicalize the form. Stable keys are separate from display labels.
+create or replace function public.gp_reg_validate_fields(p_fields jsonb)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare f jsonb; opt jsonb; k text; t text; label text; keys text[]:='{}'; opts text[]; out_fields jsonb:='[]'::jsonb; req boolean; uniq boolean;
+begin
+  if jsonb_typeof(p_fields) is distinct from 'array' then raise exception 'Fields must be an array'; end if;
+  if jsonb_array_length(p_fields)>20 then raise exception 'Maximum 20 custom fields'; end if;
+  for f in select value from jsonb_array_elements(p_fields) loop
+    if jsonb_typeof(f) is distinct from 'object' then raise exception 'Invalid field'; end if;
+    k:=f->>'key'; t:=f->>'type'; label:=btrim(coalesce(f->>'label',''));
+    if k is null or k !~ '^[a-z][a-z0-9_]{0,39}$' or k=any(keys) or k='name' then raise exception 'Invalid or repeated field key'; end if;
+    if t is null or t not in ('text','email','phone','number','select','textarea') or char_length(label) not between 1 and 80 then raise exception 'Invalid field type or label'; end if;
+    if jsonb_typeof(f->'required') is distinct from 'boolean' or jsonb_typeof(f->'unique') is distinct from 'boolean' then raise exception 'Invalid field flags'; end if;
+    req:=(f->>'required')::boolean; uniq:=(f->>'unique')::boolean;
+    if uniq and not req then raise exception 'Unique fields must be required'; end if;
+    if uniq and t='textarea' then raise exception 'Long text cannot be unique'; end if;
+    keys:=array_append(keys,k); opts:='{}';
+    if t='select' then
+      if jsonb_typeof(f->'options') is distinct from 'array' then raise exception 'Select fields require options'; end if;
+      if jsonb_array_length(f->'options') not between 1 and 30 then raise exception 'Select fields need 1–30 options'; end if;
+      for opt in select value from jsonb_array_elements(f->'options') loop
+        if jsonb_typeof(opt) is distinct from 'string' then raise exception 'Invalid option'; end if;
+        if char_length(btrim(opt#>>'{}')) not between 1 and 100 or btrim(opt#>>'{}')=any(opts) then raise exception 'Invalid or repeated option'; end if;
+        opts:=array_append(opts,btrim(opt#>>'{}'));
+      end loop;
+    end if;
+    out_fields:=out_fields||jsonb_build_array(jsonb_build_object('key',k,'type',t,'label',label,'required',req,'unique',uniq,'options',to_jsonb(opts)));
+  end loop;
+  return out_fields;
+end; $$;
+
+create or replace function public.gp_reg_configure(p_event uuid,p_open boolean,p_fields jsonb,p_revision integer)
+returns jsonb language plpgsql volatile security definer set search_path='' as $$
+declare ev public.gp_events; old_form public.gp_registration_forms; new_fields jsonb; saved public.gp_registration_forms;
+begin
+  if auth.uid() is null then raise exception 'Sign in required' using errcode='42501'; end if;
+  select * into ev from public.gp_events where id=p_event and owner_id=auth.uid() for update;
+  if not found then raise exception 'Event unavailable' using errcode='42501'; end if;
+  if p_open is null or p_revision is null then raise exception 'Invalid settings'; end if;
+  new_fields:=public.gp_reg_validate_fields(p_fields);
+  select * into old_form from public.gp_registration_forms where event_id=p_event;
+  if coalesce(old_form.revision,0)<>p_revision then raise exception 'Form changed in another window. Refresh before saving.'; end if;
+  if old_form.event_id is not null and old_form.fields is distinct from new_fields and exists(select 1 from public.gp_registrations where event_id=p_event) then
+    raise exception 'Form fields are locked after the first registration. You can still open or close registration.';
+  end if;
+  insert into public.gp_registration_forms(event_id,is_open,fields,revision)
+  values(p_event,p_open,new_fields,1)
+  on conflict(event_id) do update set is_open=excluded.is_open,fields=excluded.fields,revision=gp_registration_forms.revision+1,updated_at=now()
+  returning * into saved;
+  return to_jsonb(saved);
+end; $$;
+
+-- Public metadata only; no owner identity, gate code, other attendees or pass tokens.
+create or replace function public.gp_reg_form(p_event uuid)
+returns jsonb language sql stable security definer set search_path='' as $$
+  select jsonb_build_object('event',jsonb_build_object('id',e.id,'name',e.name,'club',e.club,'venue',e.venue,'starts_at',e.starts_at,'ends_at',e.ends_at),
+    'fields',f.fields,'revision',f.revision)
+  from public.gp_events e join public.gp_registration_forms f on f.event_id=e.id
+  where e.id=p_event and f.is_open and e.lifecycle_mode='published' and (e.ends_at is null or e.ends_at>now());
+$$;
+
+-- Receipt secrets are 192-bit random hex generated by the attendee browser.
+-- Store only a SHA-256 hash; a retry with the same receipt is idempotent.
+create or replace function public.gp_reg_submit(p_event uuid,p_revision integer,p_name text,p_answers jsonb,p_receipt text)
+returns jsonb language plpgsql volatile security definer set search_path='' as $$
+declare ev public.gp_events; form public.gp_registration_forms; f jsonb; k text; t text; v text; norm text; cleaned jsonb:='{}'; unique_values jsonb:='{}'; contact_email text:=''; contact_phone text:=''; receipt text; reg_id uuid; old_status text;
+begin
+  if p_receipt is null or p_receipt !~ '^[0-9a-f]{48}$' then raise exception 'Invalid receipt'; end if;
+  receipt:=encode(extensions.digest(p_receipt,'sha256'),'hex');
+  select * into ev from public.gp_events where id=p_event for update;
+  if not found then raise exception 'Registration unavailable'; end if;
+  select id,status into reg_id,old_status from public.gp_registrations where receipt_hash=receipt and event_id=p_event;
+  if found then return jsonb_build_object('status',old_status); end if;
+  select * into form from public.gp_registration_forms where event_id=p_event;
+  if not found or not form.is_open or ev.lifecycle_mode<>'published' or (ev.ends_at is not null and ev.ends_at<=now()) then raise exception 'Registration is closed'; end if;
+  if form.revision is distinct from p_revision then raise exception 'Form updated. Reload before submitting.'; end if;
+  if char_length(btrim(coalesce(p_name,''))) not between 1 and 120 then raise exception 'Enter a valid full name'; end if;
+  if jsonb_typeof(p_answers) is distinct from 'object' or octet_length(p_answers::text)>32000 then raise exception 'Invalid registration answers'; end if;
+  if exists(select 1 from jsonb_object_keys(p_answers) as a(key) where not exists(select 1 from jsonb_array_elements(form.fields) as b(field) where b.field->>'key'=a.key)) then raise exception 'Unknown form field'; end if;
+  for f in select value from jsonb_array_elements(form.fields) loop
+    k:=f->>'key'; t:=f->>'type';
+    if p_answers?k and jsonb_typeof(p_answers->k) is distinct from 'string' then raise exception 'Invalid answer type'; end if;
+    v:=btrim(coalesce(p_answers->>k,''));
+    if v='' then
+      if (f->>'required')::boolean then raise exception 'Complete all required fields'; end if;
+      cleaned:=cleaned||jsonb_build_object(k,''); continue;
+    end if;
+    if char_length(v)>case when t='textarea' then 1000 else 160 end then raise exception 'Answer too long'; end if;
+    norm:=lower(regexp_replace(v,'[[:space:]]+',' ','g'));
+    if t='email' then
+      if v !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'Invalid email address'; end if;
+      norm:=lower(v); if contact_email='' then contact_email:=v; end if;
+    elsif t='phone' then
+      if v !~ '^\+?[0-9() .-]+$' then raise exception 'Invalid phone number'; end if;
+      norm:=regexp_replace(v,'[^0-9]','','g');
+      if char_length(norm) not between 7 and 15 then raise exception 'Invalid phone number'; end if;
+      if contact_phone='' then contact_phone:=v; end if;
+    elsif t='number' then
+      if v !~ '^-?[0-9]{1,15}(\.[0-9]{1,10})?$' then raise exception 'Invalid number'; end if;
+      norm:=trim_scale(v::numeric)::text;
+    elsif t='select' then
+      if not exists(select 1 from jsonb_array_elements_text(f->'options') as o(value) where o.value=v) then raise exception 'Choose a valid option'; end if;
+    end if;
+    cleaned:=cleaned||jsonb_build_object(k,v);
+    if (f->>'unique')::boolean then unique_values:=unique_values||jsonb_build_object(k,norm); end if;
+  end loop;
+  -- A bounded public queue limits accidental runaway submissions; pending requests do not reserve seats.
+  if (select count(*) from public.gp_registrations where event_id=p_event)>=50000 then raise exception 'Registration queue is full'; end if;
+  insert into public.gp_registrations(event_id,receipt_hash,name,answers,contact)
+  values(p_event,receipt,btrim(p_name),cleaned,coalesce(nullif(contact_email,''),contact_phone,'')) returning id into reg_id;
+  insert into public.gp_registration_unique(event_id,field_key,normalized,registration_id)
+  select p_event,key,value,reg_id from jsonb_each_text(unique_values);
+  return jsonb_build_object('status','pending');
+exception when unique_violation then
+  -- No raw constraint detail or attendee data is exposed to anonymous clients.
+  raise exception 'A unique registration value is already registered. Contact the organiser if needed.' using errcode='23505';
+end; $$;
+
+create or replace function public.gp_reg_status(p_receipt text)
+returns jsonb language sql stable security definer set search_path='' as $$
+  select jsonb_build_object('status',r.status,'event_name',e.name,'pass_token',case when r.status='approved' then p.token else null end)
+  from public.gp_registrations r join public.gp_events e on e.id=r.event_id
+  left join public.gp_passes p on p.id=r.pass_id and p.event_id=r.event_id
+  where p_receipt ~ '^[0-9a-f]{48}$' and r.receipt_hash=encode(extensions.digest(p_receipt,'sha256'),'hex');
+$$;
+
+-- Approval and pass creation are one transaction. Lock event before registration.
+create or replace function public.gp_reg_review(p_event uuid,p_registration uuid,p_decision text)
+returns jsonb language plpgsql volatile security definer set search_path='' as $$
+declare ev public.gp_events; r public.gp_registrations; new_pass uuid;
+begin
+  if auth.uid() is null then raise exception 'Sign in required' using errcode='42501'; end if;
+  if p_decision is null or p_decision not in ('approved','rejected') then raise exception 'Invalid decision'; end if;
+  select * into ev from public.gp_events where id=p_event and owner_id=auth.uid() for update;
+  if not found then raise exception 'Event unavailable' using errcode='42501'; end if;
+  select * into r from public.gp_registrations where id=p_registration and event_id=p_event for update;
+  if not found then raise exception 'Registration unavailable'; end if;
+  if r.status=p_decision then return jsonb_build_object('status',r.status,'pass_id',r.pass_id); end if;
+  if r.status<>'pending' then raise exception 'Registration has already been reviewed'; end if;
+  if p_decision='approved' then
+    if ev.lifecycle_mode<>'published' or (ev.ends_at is not null and ev.ends_at<=now()) then raise exception 'Publish an active event before approving registrations'; end if;
+    -- Existing gp_pass_capacity trigger enforces the shared issued-pass limit.
+    insert into public.gp_passes(event_id,name,contact,tier) values(p_event,r.name,r.contact,'Standard') returning id into new_pass;
+  end if;
+  update public.gp_registrations set status=p_decision,pass_id=new_pass,reviewed_at=now(),reviewed_by=auth.uid() where id=r.id;
+  return jsonb_build_object('status',p_decision,'pass_id',new_pass);
+end; $$;
+
+revoke all on function public.gp_reg_validate_fields(jsonb),public.gp_reg_configure(uuid,boolean,jsonb,integer),public.gp_reg_form(uuid),public.gp_reg_submit(uuid,integer,text,jsonb,text),public.gp_reg_status(text),public.gp_reg_review(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.gp_reg_form(uuid),public.gp_reg_submit(uuid,integer,text,jsonb,text),public.gp_reg_status(text) to anon,authenticated;
+grant execute on function public.gp_reg_configure(uuid,boolean,jsonb,integer),public.gp_reg_review(uuid,uuid,text) to authenticated;
+do $realtime$
+begin
+  if exists(select 1 from pg_publication where pubname='supabase_realtime' and not puballtables)
+     and not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='gp_registrations') then
+    alter publication supabase_realtime add table public.gp_registrations;
+  end if;
+end;
+$realtime$;
+notify pgrst,'reload schema';
+commit;
