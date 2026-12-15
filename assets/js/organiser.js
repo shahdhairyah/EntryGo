@@ -658,7 +658,7 @@ async function eventForm(id=null,version=routeVersion,sourceId=null){
       if(!savedId)throw new Error("The event was not returned by the database.");
       try{localStorage.setItem("gp_brand_"+savedId,JSON.stringify(brandData));}catch{toast("Event saved, but local branding could not be stored.","x");}
       if(active()){toast(sourceId?"Event duplicated as a new draft":id?"Event updated":"Event created");location.hash="#/e/"+savedId;}
-    }catch(e){if(active())setError(/column.*(?:max_attendees|ends_at|lifecycle_mode|event_template)|schema cache/i.test(e?.message||"")?"Database upgrade required. Apply the manual admission and sessions/capacity migrations in Supabase.":e?.message||"Unable to save event. Try again.");}
+    }catch(e){if(active()){const message=e?.message||"";const creationRls=!id&&(e?.code==="42501"||/row.level security.*gp_events/i.test(message));setError(creationRls?"Event creation was blocked by database permissions. Sign in with your organiser account. If the error persists, ask the administrator to apply 20261215_event_creation_rls_fix.sql in Supabase. Your form details are retained.":/column.*(?:max_attendees|ends_at|lifecycle_mode|event_template)|schema cache/i.test(message)?"Database upgrade required. Apply the manual admission and sessions/capacity migrations in Supabase.":message||"Unable to save event. Try again.");}}
     finally{saving=false;if(active()){btn.disabled=false;btn.textContent=id?"Save changes →":"Create event →";}}
   });
 }
