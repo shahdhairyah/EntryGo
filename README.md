@@ -355,6 +355,8 @@ Use HTTPS in production for camera and other secure-context APIs. Configure the 
 
 ## Database upgrades
 
+> **Event creation repair (15 December 2026):** After the role-based access migration, run [20261215_event_creation_rls_fix.sql](migrations/20261215_event_creation_rls_fix.sql) in the Supabase SQL Editor. It restores direct owner visibility for `INSERT ... RETURNING`, preserves authenticated-only event creation, retains shared-role checks and does not grant access to gate codes. Existing records remain unchanged. No RLS disabling is needed. After applying it, retry the existing create form while signed in; do not create duplicate events if the first attempt actually succeeded.
+
 > [!IMPORTANT]
 > Existing installations must run [20261210_manual_admission_fix.sql](migrations/20261210_manual_admission_fix.sql), then [20261210_sessions_capacity.sql](migrations/20261210_sessions_capacity.sql) in Supabase SQL Editor (skip the earlier migration if already applied). Then run [20261210_public_registration.sql](migrations/20261210_public_registration.sql). Then apply [20261210_registration_field_updates.sql](migrations/20261210_registration_field_updates.sql) to enable post-submission form editing. A GitHub deployment alone cannot update PostgreSQL functions.
 
