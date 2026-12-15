@@ -1218,7 +1218,7 @@ grant execute on function public.gp_team_can_manage(uuid) to authenticated;
 
 -- Owner-only event creation/deletion and gate rotation are left intact.
 drop policy if exists gp_events_owner_select on public.gp_events;
-create policy gp_events_owner_select on public.gp_events for select to authenticated using(public.gp_team_can_manage(id));
+create policy gp_events_owner_select on public.gp_events for select to authenticated using(owner_id = (select auth.uid()) or public.gp_team_can_manage(id));
 drop policy if exists gp_events_owner_update on public.gp_events;
 create policy gp_events_owner_update on public.gp_events for update to authenticated using(public.gp_team_can_manage(id)) with check(public.gp_team_can_manage(id));
 drop policy if exists gp_passes_owner_all on public.gp_passes;
@@ -1473,7 +1473,8 @@ revoke insert(owner_id,gate_code),update(owner_id,gate_code) on public.gp_events
 grant insert(name,club,starts_at,ends_at,venue,art,lifecycle_mode,event_template,max_attendees),update(name,club,starts_at,ends_at,venue,art,lifecycle_mode,event_template,max_attendees) on public.gp_events to authenticated;
 grant select(id,owner_id,name,club,starts_at,ends_at,venue,art,created_at,lifecycle_mode,event_template,max_attendees,qr_active,qr_auto_hours) on public.gp_events to authenticated;
 drop policy if exists gp_events_owner_select on public.gp_events;
-create policy gp_events_owner_select on public.gp_events for select to authenticated using(public.gp_team_permission(id,'read'));
+-- Direct owner check is required for INSERT ... RETURNING on a new event.
+create policy gp_events_owner_select on public.gp_events for select to authenticated using(owner_id = (select auth.uid()) or public.gp_team_permission(id,'read'));
 drop policy if exists gp_events_owner_update on public.gp_events;
 create policy gp_events_owner_update on public.gp_events for update to authenticated using(public.gp_team_permission(id,'settings')) with check(public.gp_team_permission(id,'settings'));
 drop policy if exists gp_passes_owner_all on public.gp_passes;
