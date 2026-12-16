@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16 — Temporary attendee dispatch removal
+- Removed attendee email previews, WhatsApp handoffs, bulk dispatch queue, and local dispatch status controls from pass management. Copy links, CSV export, printing, and admission workflows remain available. Team invitation emails and authentication are unchanged.
+- Updated responsive directory layout and service-worker cache version; added dispatch-removal regression coverage.
+
 ## 2.0.0 — Design System & Security Hardening
 - **Security**: Removed synthetic `gp_scan` fallbacks in `assets/js/core.js`, removed `gp_tier_` localStorage overrides in `assets/js/gate.js`, fixed 6-parameter `gp_admit` `REVOKE` in `schema.sql` + `migrations/001_security_hardening.sql`, neutralized CSV formula injection in `assets/js/csv.js`, removed `ZENTRYX` references, and scoped `sw.js` cache cleanup.
 - **Design System**: Added `assets/css/tokens.css`, `assets/css/base.css`, `assets/css/components.css`, `assets/js/components/header.js`, `assets/js/components/footer.js`, and `DESIGN.md`.

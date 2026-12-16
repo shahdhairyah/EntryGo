@@ -42,3 +42,16 @@ test("Security: gate.js has no gp_tier_ localStorage override", () => {
   const src = fs.readFileSync(path.join(ROOT, "assets/js/gate.js"), "utf8");
   assert.equal(src.includes("gp_tier_"), false);
 });
+
+
+test("Pass management has no attendee email or WhatsApp dispatch entry points", () => {
+  const src = fs.readFileSync(path.join(ROOT, "assets/js/organiser.js"), "utf8");
+  assert.doesNotMatch(src, /openSendQueue|sendHref|openMailPreview|markPassSent|getSentStatus|filterDispatch|pmDispatch|sendAllBtn|wa\.me|gp_sent_|gp_msg_template|data-preview-mail|data-mark-sent|pm-dispatch/);
+  for (const id of ["cpAll", "csv", "printBadgesBtn", "pmSelectPage", "pmTier", "pmSort"]) assert.ok(src.includes(`id="${id}"`), `Missing ${id}`);
+  assert.ok(src.includes("data-copy="));
+  assert.ok(src.includes("Open digital pass"));
+  const worker = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  assert.ok(worker.includes("entrygo-pwa-pass-sharing-37"));
+  const team = fs.readFileSync(path.join(ROOT, "assets/js/team-studio.js"), "utf8");
+  assert.ok(team.includes("mailto:"));
+});

@@ -1,127 +1,4 @@
 
-// ── Rich Email Modal & HTML Template Preview ──
-function openMailPreview(state, p) {
-  const ev = state.ev;
-  const link = passUrl(p.token);
-  const subject = `Your Official Entry Pass for ${ev.name}`;
-  const plainBody = msgFor(state, p);
-
-  // Remove existing modal if any
-  document.querySelector(".mail-modal-overlay")?.remove();
-
-  const modal = document.createElement("div");
-  modal.className = "mail-modal-overlay";
-  modal.innerHTML = `
-    <div class="mail-modal-card">
-      <div class="mail-modal-header">
-        <div class="mail-modal-title">
-          <span>✉️</span>
-          <span>Digital Ticket Email Design</span>
-        </div>
-        <button class="icon-btn" type="button" id="closeMailModal" aria-label="Close" style="width:32px;height:32px">${I.x}</button>
-      </div>
-
-      <div class="mail-preview-container">
-        <div class="mail-email-client-box">
-          <div class="mail-client-header">
-            <div>
-              <div class="mail-client-subject">${esc(subject)}</div>
-              <div class="mail-client-meta">To: <strong>${esc(p.name)}</strong> (${esc(p.contact || "no email set")})</div>
-            </div>
-            <span style="font-size:11px;background:#1E293B;color:#38BDF8;padding:3px 8px;border-radius:6px;font-family:monospace">VERIFIED TICKET</span>
-          </div>
-
-          <div class="mail-ticket-banner">
-            <h2>${esc(ev.name)}</h2>
-            <p style="margin:0;opacity:0.9;font-size:13px">${esc(ev.club || "Hosted Event")}</p>
-          </div>
-
-          <div class="mail-details-grid">
-            <div class="mail-grid-row">
-              <span class="mail-grid-label">👤 Attendee Name</span>
-              <span class="mail-grid-val">${esc(p.name)}</span>
-            </div>
-            <div class="mail-grid-row">
-              <span class="mail-grid-label">📅 Date & Time</span>
-              <span class="mail-grid-val">${esc(eventSchedule(ev))}</span>
-            </div>
-            <div class="mail-grid-row">
-              <span class="mail-grid-label">📍 Venue Location</span>
-              <span class="mail-grid-val">${esc(ev.venue || "Main Entrance Gate")}</span>
-            </div>
-            <div class="mail-grid-row">
-              <span class="mail-grid-label">🔒 Security Lock</span>
-              <span class="mail-grid-val" style="color:#34D399">192-bit Cryptographic QR</span>
-            </div>
-          </div>
-
-          <a href="${esc(link)}" target="_blank" rel="noopener" class="mail-cta-button">
-            VIEW DIGITAL PASS & QR CODE →
-          </a>
-
-          <div style="background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.25);border-radius:10px;padding:12px;font-size:12px;color:#FB7185;line-height:1.5">
-            <strong>⚠️ Gate Check-in Rules:</strong><br>
-            • Turn screen brightness to 100% when presenting QR at the gate.<br>
-            • This pass is valid for <strong>one entry only</strong>. Forwarding or duplicated screenshots will sound an alarm at the scanner.
-          </div>
-        </div>
-      </div>
-
-      <div class="mail-footer-actions">
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn small" type="button" id="copyMailText">${I.copy}Copy Formatted Email</button>
-          <button class="btn small" type="button" id="copyMailHtml">${I.copy}Copy HTML Design</button>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center">
-          ${p.contact && isEmail(p.contact) ? `
-            <a class="btn small primary" href="mailto:${encodeURIComponent(p.contact)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainBody)}" target="_blank" rel="noopener" style="background:#0284C7;color:#fff;border-color:#38BDF8">
-              Open in Email Client
-            </a>
-          ` : `
-            <button class="btn small" type="button" id="copyMailLink">${I.link}Copy Pass Link</button>
-          `}
-        </div>
-      </div>
-    </div>
-  `;
-
-  document.body.appendChild(modal);
-
-  modal.querySelector("#closeMailModal").addEventListener("click", () => modal.remove());
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) modal.remove();
-  });
-
-  modal.querySelector("#copyMailText").addEventListener("click", async () => {
-    (await copyText(plainBody)) ? toast("Formatted email text copied") : toast("Couldn't copy", "x");
-  });
-
-  modal.querySelector("#copyMailHtml")?.addEventListener("click", async () => {
-    const htmlEmail = `
-<div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:540px;margin:0 auto;background:#0F172A;border-radius:16px;padding:32px 24px;color:#F8FAFC;border:1px solid #1E293B">
-  <div style="background:linear-gradient(135deg,#0284C7,#4F46E5);padding:24px;border-radius:12px;text-align:center;margin-bottom:24px">
-    <h1 style="margin:0;font-size:24px;color:#FFFFFF;letter-spacing:1px">${esc(ev.name)}</h1>
-    <p style="margin:6px 0 0;color:#E0F2FE;font-size:14px">${esc(ev.club || "Official Event")}</p>
-  </div>
-  <p style="font-size:16px;color:#CBD5E1">Hi <strong>${esc(p.name)}</strong>, your digital pass is confirmed and ready!</p>
-  <div style="background:#1E293B;padding:16px;border-radius:10px;margin:20px 0">
-    <p style="margin:6px 0;font-size:14px;color:#94A3B8">📅 <strong>Date:</strong> <span style="color:#F8FAFC">${esc(eventSchedule(ev))}</span></p>
-    <p style="margin:6px 0;font-size:14px;color:#94A3B8">📍 <strong>Venue:</strong> <span style="color:#F8FAFC">${esc(ev.venue || "Announced at Entrance")}</span></p>
-    <p style="margin:6px 0;font-size:14px;color:#94A3B8">🔒 <strong>Token:</strong> <span style="color:#34D399;font-family:monospace">Verified 1-Scan Lock</span></p>
-  </div>
-  <div style="text-align:center;margin:28px 0">
-    <a href="${esc(link)}" style="display:inline-block;background:linear-gradient(90deg,#38BDF8,#818CF8);color:#070B16;padding:14px 28px;border-radius:10px;font-weight:bold;text-decoration:none;font-size:15px;letter-spacing:0.5px">VIEW DIGITAL QR PASS →</a>
-  </div>
-  <p style="font-size:12px;color:#64748B;text-align:center;margin:20px 0 0">Show QR at the gate with maximum screen brightness. Screenshots work once.</p>
-</div>`;
-    (await copyText(htmlEmail)) ? toast("Production HTML email template copied") : toast("Couldn't copy", "x");
-  });
-
-  modal.querySelector("#copyMailLink")?.addEventListener("click", async () => {
-    (await copyText(link)) ? toast("Pass link copied") : toast("Couldn't copy", "x");
-  });
-}
-
 // Organiser app: sign in, events, registrations → passes, links, gate code, live counter.
 import {
   cfg, configured, ART, artUrl, passUrl, gateUrl, fmtCode, fmtWhen, fmtTime, fmtDay, esc, plural, eventLifecycle, eventSchedule,
@@ -259,7 +136,6 @@ async function organiserProfile(version=routeVersion){
 function route() {
   const version = ++routeVersion;
   stopLive();clearInterval(accessTimer);accessTimer=null;eventAccess=null;
-  document.querySelectorAll(".mail-modal-overlay,.queue-modal-overlay").forEach(el=>el.remove());
   organiserMilestones.clear();
   delete view.dataset.event;
   delete view.dataset.screen;
@@ -801,12 +677,12 @@ async function passManagementView(id, version = routeVersion) {
   const state=await openEventState(id,version,"passes");
   if(!state)return;
   const {ev}=state;
-  Object.assign(state,{pageSize:20,page:1,sort:"recent",selected:new Set(),scope:"filtered",filterDispatch:"all"});
+  Object.assign(state,{pageSize:20,page:1,sort:"recent",selected:new Set(),scope:"filtered"});
   document.title="Pass management · "+ev.name+" · EntryGo";
   view.dataset.event=id;view.dataset.screen="passes";
   view.innerHTML=`<div id="organiserMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div><div class="orbit-workspace pm-studio">${orbitEventNav(id,"passes")}<main class="orbit-work-main pm-main"><header class="pm-hero"><div><a class="pm-back" href="#/e/${esc(id)}">← Event overview</a><p class="pm-overline">ENTRYGO / ATTENDEE OPERATIONS</p><h1>Pass management<span>.</span></h1><p class="pm-event-name">${esc(ev.name)}</p><p class="pm-subtitle">Manage every credential, from registration to admission.</p></div><div class="pm-hero-actions"><a class="orbit-btn" href="#/e/${esc(id)}">Event dashboard ↗</a><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}">+ Issue passes</a></div></header>
   <section id="eventCapacity" class="orbit-panel sc-capacity" aria-live="polite"></section><section class="pm-metrics" aria-label="Admission summary">${[["Issued passes","All event credentials","ticket"],["Checked in","Admission recorded","check"],["Awaiting entry","Not yet admitted","clock"],["Admission rate","Event attendance","chart"]].map(([label,sub,ico],i)=>`<article class="pm-metric"><span class="pm-metric-icon">${pmIcon(ico)}</span><p>${label}</p><strong id="orbitMetric${i}">${esc(String(orbitCounts(state)[i]))}</strong><small>${sub}</small>${i===3?'<div class="pm-progress"><i id="pmProgress"></i></div>':""}</article>`).join("")}</section>
-  <section class="pm-directory orbit-panel"><div class="pm-directory-head"><div><p class="pm-overline">ATTENDEE DIRECTORY</p><h2>All credentials <span id="pcount"></span></h2><p>Search, organise and manage your passes.</p><p id="egScanSync" class="eo-context" role="status">${localBackend.isDemoSession()?"Demo records":"Recorded scan data"}</p></div><button class="orbit-btn" type="button" id="pmRefresh">${pmIcon("refresh")} Refresh</button></div><div id="passTools"></div><div class="pm-table-wrap"><div class="pm-table-heading"><label class="pm-check"><input type="checkbox" id="pmSelectPage" aria-label="Select all attendees on this page"></label><span>Attendee</span><span>Pass type</span><span>Admission</span><span>Dispatch</span><span>Actions</span></div><ul class="passlist pm-passlist orbit-passlist pm-directory-list" id="plist"></ul></div><div class="pm-pagination" id="more"></div></section><p class="pm-note">${pmIcon("shield")} Pass links are private access credentials. Dispatch status is recorded on this device, not a delivery receipt.</p></main></div>`;
+  <section class="pm-directory orbit-panel"><div class="pm-directory-head"><div><p class="pm-overline">ATTENDEE DIRECTORY</p><h2>All credentials <span id="pcount"></span></h2><p>Search, organise and manage your passes.</p><p id="egScanSync" class="eo-context" role="status">${localBackend.isDemoSession()?"Demo records":"Recorded scan data"}</p></div><button class="orbit-btn" type="button" id="pmRefresh">${pmIcon("refresh")} Refresh</button></div><div id="passTools"></div><div class="pm-table-wrap"><div class="pm-table-heading"><label class="pm-check"><input type="checkbox" id="pmSelectPage" aria-label="Select all attendees on this page"></label><span>Attendee</span><span>Pass type</span><span>Admission</span><span>Actions</span></div><ul class="passlist pm-passlist orbit-passlist pm-directory-list" id="plist"></ul></div><div class="pm-pagination" id="more"></div></section><p class="pm-note">${pmIcon("shield")} Pass links are private access credentials. Share each link only with its intended attendee.</p></main></div>`;
   // Issue passes lives on the existing registration workspace.
   view.querySelector("#pmRefresh").addEventListener("click",()=>route());
   view.querySelector("#pmSelectPage").addEventListener("change",e=>{for(const p of state.visible||[])e.target.checked?state.selected.add(p.id):state.selected.delete(p.id);renderList(state);});
@@ -1249,49 +1125,6 @@ Direct Link: ${fullGateUrl}`;
 
 // ── passes: tools + list ──
 
-// ── A6 Bulk Sending: interactive Send Queue modal & template editor ──
-const DEFAULT_MSG_TEMPLATE = `🎟️ Official Entry Pass for {event}
-
-Hi {name}! Your {tier} entry pass is confirmed and ready.
-
-Pass Link: {link}
-
-⚠️ IMPORTANT: Turn screen brightness to max at the gate. This pass works once.
-
-See you at the event!
-Powered by EntryGo · https://entrygo.live`;
-
-function getSavedTemplate() {
-  return localStorage.getItem("gp_msg_template") || DEFAULT_MSG_TEMPLATE;
-}
-
-function saveTemplate(tpl) {
-  localStorage.setItem("gp_msg_template", tpl);
-}
-
-function formatTpl(tpl, state, p) {
-  const ev = state.ev;
-  const tier = getTier(p);
-  const tierLabel = tier.shortLabel === "VIP" ? "VIP" : tier.shortLabel === "VOLUNTEER" ? "Volunteer" : tier.shortLabel === "BACKSTAGE" ? "Backstage" : "Standard";
-  return tpl
-    .replace(/{name}/g, p.name)
-    .replace(/{event}/g, ev.name)
-    .replace(/{tier}/g, tierLabel)
-    .replace(/{link}/g, passUrl(p.token));
-}
-
-function getSentStatus(passId) {
-  const ts = localStorage.getItem(`gp_sent_${passId}`);
-  if (!ts) return null;
-  return new Date(ts);
-}
-
-function markPassSent(passId) {
-  const now = new Date().toISOString();
-  localStorage.setItem(`gp_sent_${passId}`, now);
-  return now;
-}
-
 function maskContact(contact) {
   if (!contact) return "no contact";
   const c = contact.trim();
@@ -1309,359 +1142,44 @@ function maskContact(contact) {
   return c;
 }
 
-function openSendQueue(state) {
-  document.querySelector(".queue-modal-overlay")?.remove();
-
-  let queueFilter = "all"; // 'all', 'unsent', 'sent'
-  let curIdx = 0;
-  let tpl = getSavedTemplate();
-
-  const getFilteredList = () => {
-    return state.passes.filter(p => {
-      const isSent = !!getSentStatus(p.id);
-      if (queueFilter === "unsent") return !isSent;
-      if (queueFilter === "sent") return isSent;
-      return true;
-    });
-  };
-
-  const overlay = document.createElement("div");
-  overlay.className = "queue-modal-overlay";
-
-  function renderQueueModal() {
-    const list = getFilteredList();
-    if (curIdx >= list.length) curIdx = Math.max(0, list.length - 1);
-    const p = list[curIdx];
-
-    const totalAll = state.passes.length;
-    const sentCountAll = state.passes.filter(x => !!getSentStatus(x.id)).length;
-    const pct = totalAll ? Math.min(100, Math.round((sentCountAll / totalAll) * 100)) : 0;
-
-    let sendAction = null;
-    let formattedMsg = "";
-    let isAlreadySent = false;
-    let sentTimeStr = "";
-
-    if (p) {
-      formattedMsg = formatTpl(tpl, state, p);
-      const c = p.contact || "";
-      const sentTime = getSentStatus(p.id);
-      isAlreadySent = !!sentTime;
-      if (isAlreadySent) sentTimeStr = fmtTime(sentTime);
-
-      if (isEmail(c)) {
-        sendAction = {
-          type: "email",
-          label: "Send by Email",
-          icon: I.mail,
-          href: `mailto:${encodeURIComponent(c)}?subject=${encodeURIComponent(`Your pass for ${state.ev.name}`)}&body=${encodeURIComponent(formattedMsg)}`
-        };
-      } else if (isPhone(c)) {
-        let d = c.replace(/\D/g, "");
-        if (d.length === 10) d = "91" + d;
-        if (d.length === 11 && d.startsWith("0")) d = "91" + d.slice(1);
-        sendAction = {
-          type: "whatsapp",
-          label: "Send on WhatsApp",
-          icon: I.chat,
-          href: `https://wa.me/${d}?text=${encodeURIComponent(formattedMsg)}`
-        };
-      }
-    }
-
-    const tier = p ? getTier(p) : null;
-
-    overlay.innerHTML = `
-      <div class="queue-modal-card">
-        <div class="queue-header">
-          <div>
-            <h3 style="margin:0;font-size:18px;color:#F8FAFC;display:flex;align-items:center;gap:8px">
-              <span>🚀</span>
-              <span>Send All Passes Queue</span>
-            </h3>
-            <p style="margin:2px 0 0;font-size:12px;color:#94A3B8">Step through attendees and dispatch verified tickets directly</p>
-          </div>
-          <button class="icon-btn" type="button" id="closeQueueModal" style="width:32px;height:32px">${I.x}</button>
-        </div>
-
-        <div class="queue-body">
-          <!-- Overall Progress -->
-          <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <span style="font-size:13px;font-weight:700;color:#F8FAFC">Dispatch Progress: <strong style="color:#38BDF8">${sentCountAll} of ${totalAll} sent</strong></span>
-              <span style="font-size:12px;color:#94A3B8">${pct}%</span>
-            </div>
-            <div class="queue-progress-bar-wrap">
-              <div class="queue-progress-fill" style="width:${pct}%"></div>
-            </div>
-          </div>
-
-          <!-- Queue Filter Tabs -->
-          <div style="display:flex;gap:6px;align-items:center;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:10px">
-            <span style="font-size:11px;color:#64748B;font-weight:700">Filter:</span>
-            <button class="pill-btn ${queueFilter === "all" ? "active" : ""}" type="button" data-qfilter="all">All (${state.passes.length})</button>
-            <button class="pill-btn ${queueFilter === "unsent" ? "active" : ""}" type="button" data-qfilter="unsent">Not Sent (${totalAll - sentCountAll})</button>
-            <button class="pill-btn ${queueFilter === "sent" ? "active" : ""}" type="button" data-qfilter="sent">Sent (${sentCountAll})</button>
-          </div>
-
-          ${p ? `
-            <!-- Current Recipient Card -->
-            <div class="current-recipient-card">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
-                <span style="font-size:11px;color:#94A3B8;font-weight:700">Recipient ${curIdx + 1} of ${list.length}</span>
-                ${isAlreadySent 
-                  ? `<span class="sent-status-badge sent-status-sent">✓ Sent at ${esc(sentTimeStr)}</span>`
-                  : `<span class="sent-status-badge sent-status-unsent">⏳ Not sent</span>`}
-              </div>
-              <h2 style="font-size:24px;color:#F8FAFC;margin:4px 0">${esc(p.name)}</h2>
-              <div style="display:flex;gap:8px;justify-content:center;align-items:center;margin:6px 0 14px">
-                <span class="mini-tier ${tier.cssClass}" style="margin:0">${tier.icon} ${tier.shortLabel}</span>
-                <span style="font-size:13px;color:#94A3B8;font-family:monospace">${esc(p.contact || "No contact info")}</span>
-              </div>
-
-              <!-- Primary Action Button -->
-              <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:12px">
-                ${sendAction ? `
-                  <a class="btn-primary compact" id="dispatchBtn" href="${esc(sendAction.href)}" target="_blank" rel="noopener" style="margin:0">
-                    <span class="tix">${sendAction.icon}</span>
-                    <span class="label">${isAlreadySent ? `Send Again on ${sendAction.label.split(" ")[2] || sendAction.label}` : sendAction.label}</span>
-                    <span class="arrow">${I.arrow}</span>
-                  </a>
-                ` : `
-                  <button class="btn small" type="button" disabled style="opacity:0.6">No phone or email to send</button>
-                `}
-                <button class="btn small" type="button" id="copyCurrentLink">${I.copy}Copy Link</button>
-              </div>
-
-              <!-- Stepper Navigation -->
-              <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08)">
-                <button class="btn small" type="button" id="prevRecip" ${curIdx === 0 ? "disabled" : ""}>${I.back}Previous</button>
-                <div style="display:flex;gap:6px">
-                  <button class="btn small" type="button" id="skipRecip">Skip</button>
-                  <button class="btn small primary" type="button" id="nextRecip" style="background:#0284C7;color:#fff">${curIdx === list.length - 1 ? "Finish" : "Next Attendee ➔"}</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Message Template Editor & Live Preview -->
-            <details class="template-editor-box">
-              <summary style="cursor:pointer;font-size:12px;color:#38BDF8;font-weight:700;display:flex;align-items:center;gap:6px">
-                <span>✏️</span>
-                <span>Customize Message Template & Variables</span>
-              </summary>
-              <div style="margin-top:10px">
-                <textarea class="textarea" id="tplEditor" style="min-height:90px;font-size:12px;font-family:monospace">${esc(tpl)}</textarea>
-                <div class="template-var-chips">
-                  <span style="font-size:11px;color:#64748B;align-self:center">Insert:</span>
-                  <span class="var-chip" data-var="{name}">{name}</span>
-                  <span class="var-chip" data-var="{event}">{event}</span>
-                  <span class="var-chip" data-var="{tier}">{tier}</span>
-                  <span class="var-chip" data-var="{link}">{link}</span>
-                </div>
-                <div style="display:flex;gap:8px;margin-top:8px">
-                  <button class="btn small" type="button" id="saveTplBtn">Save Template</button>
-                  <button class="btn small" type="button" id="resetTplBtn">Reset</button>
-                </div>
-              </div>
-            </details>
-          ` : `
-            <div style="text-align:center;padding:32px 16px;background:rgba(255,255,255,0.02);border-radius:14px">
-              <div style="font-size:36px;margin-bottom:8px">🎉</div>
-              <h4 style="color:#F8FAFC;margin:0 0 6px">No attendees in this filter</h4>
-              <p style="font-size:13px;color:#94A3B8;margin:0 0 14px">All passes in this filter have been handled.</p>
-              <button class="btn small" type="button" id="viewAllInQueue">Show All Passes</button>
-            </div>
-          `}
-
-          <!-- Secondary Actions -->
-          <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08)">
-            <button class="btn small" type="button" id="qCopyAllLinks">${I.copy}Copy All Links</button>
-            <button class="btn small" type="button" id="qExportCsv">${I.download}Export CSV (with message text)</button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    // Event Bindings
-    overlay.querySelector("#closeQueueModal").onclick = () => {
-      overlay.remove();
-      renderPassTools(state);
-      renderList(state);
-    };
-
-    overlay.querySelectorAll("button[data-qfilter]").forEach(b => {
-      b.onclick = () => {
-        queueFilter = b.dataset.qfilter;
-        curIdx = 0;
-        renderQueueModal();
-      };
-    });
-
-    overlay.querySelector("#viewAllInQueue")?.addEventListener("click", () => {
-      queueFilter = "all";
-      curIdx = 0;
-      renderQueueModal();
-    });
-
-    if (p) {
-      overlay.querySelector("#dispatchBtn")?.addEventListener("click", () => {
-        markPassSent(p.id);
-        toast(`Pass marked sent to ${p.name}`);
-        setTimeout(() => {
-          if (curIdx < list.length - 1) {
-            curIdx++;
-            renderQueueModal();
-          } else {
-            renderQueueModal();
-          }
-        }, 300);
-      });
-
-      overlay.querySelector("#copyCurrentLink")?.addEventListener("click", async () => {
-        (await copyText(passUrl(p.token))) ? toast(`Copied link for ${p.name}`) : toast("Couldn't copy", "x");
-      });
-
-      overlay.querySelector("#prevRecip")?.addEventListener("click", () => {
-        if (curIdx > 0) { curIdx--; renderQueueModal(); }
-      });
-
-      overlay.querySelector("#skipRecip")?.addEventListener("click", () => {
-        if (curIdx < list.length - 1) { curIdx++; renderQueueModal(); }
-        else toast("Reached the end of queue");
-      });
-
-      overlay.querySelector("#nextRecip")?.addEventListener("click", () => {
-        if (curIdx < list.length - 1) { curIdx++; renderQueueModal(); }
-        else {
-          toast("Finished going through queue!");
-          overlay.remove();
-          renderPassTools(state);
-          renderList(state);
-        }
-      });
-
-      const tplEditor = overlay.querySelector("#tplEditor");
-      overlay.querySelectorAll(".var-chip").forEach(c => {
-        c.onclick = () => {
-          if (tplEditor) {
-            tplEditor.value += c.dataset.var;
-            tpl = tplEditor.value;
-          }
-        };
-      });
-
-      overlay.querySelector("#saveTplBtn")?.addEventListener("click", () => {
-        if (tplEditor) {
-          tpl = tplEditor.value;
-          saveTemplate(tpl);
-          toast("Message template saved!");
-          renderQueueModal();
-        }
-      });
-
-      overlay.querySelector("#resetTplBtn")?.addEventListener("click", () => {
-        tpl = DEFAULT_MSG_TEMPLATE;
-        saveTemplate(tpl);
-        toast("Reset to default template");
-        renderQueueModal();
-      });
-    }
-
-    overlay.querySelector("#qCopyAllLinks")?.addEventListener("click", async () => {
-      const text = state.passes.map((p) => `${p.name}: ${passUrl(p.token)}`).join("\n");
-      (await copyText(text)) ? toast(`${plural(state.passes.length, "link")} copied`) : toast("Couldn't copy", "x");
-    });
-
-    overlay.querySelector("#qExportCsv")?.addEventListener("click", () => {
-      const currentTpl = getSavedTemplate();
-      const rows = [["name", "contact", "tier", "pass_link", "sent_status", "message_text"]].concat(state.passes.map((p) => {
-        const s = getSentStatus(p.id);
-        const tr = getTier(p);
-        const msg = formatTpl(currentTpl, state, p);
-        return [p.name, p.contact, tr.shortLabel, passUrl(p.token), s ? s.toISOString() : "Not sent", msg];
-      }));
-      const slug = state.ev.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "event";
-      download(`${slug}-passes-messages.csv`, toCsv(rows));
-    });
-  }
-
-  document.body.appendChild(overlay);
-  renderQueueModal();
-}
-
-function msgFor(state, p) {
-  const ev = state.ev;
-  const first = p.name.split(" ")[0];
-  return `🎟️ Official Entry Pass for ${ev.name}
-
-Hi ${first}! Your digital entry pass is confirmed and ready.
-
-📅 Date & Time: ${eventSchedule(ev)}
-📍 Venue: ${ev.venue || "Announced at Entrance"}
-👤 Attendee: ${p.name}
-🔒 Pass Link: ${passUrl(p.token)}
-
-⚠️ IMPORTANT GATE INSTRUCTIONS:
-1. Turn your screen brightness to maximum before scanning at the gate.
-2. This QR is cryptographically locked and works ONCE. Do not share or forward this pass.
-3. A downloaded copy or screenshot also works even without cellular network.
-
-See you at the event!
-Powered by EntryGo · https://entrygo.live`;
-}
-function sendHref(state, p) {
-  const c = p.contact || "";
-  if (isEmail(c)) return { href: `mailto:${encodeURIComponent(c)}?subject=${encodeURIComponent(`Your pass for ${state.ev.name}`)}&body=${encodeURIComponent(msgFor(state, p))}`, icon: I.mail, label: "Email" };
-  if (isPhone(c)) {
-    let d = c.replace(/\D/g, "");
-    if (d.length === 10) d = "91" + d;          // assume India for bare 10-digit numbers
-    if (d.length === 11 && d.startsWith("0")) d = "91" + d.slice(1);
-    return { href: `https://wa.me/${d}?text=${encodeURIComponent(msgFor(state, p))}`, icon: I.chat, label: "WhatsApp" };
-  }
-  return null;
-}
-
 function renderPassTools(state) {
   const el=view.querySelector("#passTools");
   updateOrbitMetrics(state);
   if(!el)return;
   const total=state.passes.length,checked=state.first.size;
   const opts=(items,value)=>items.map(([v,l])=>`<option value="${esc(v)}" ${String(value)===String(v)?"selected":""}>${esc(l)}</option>`).join("");
-  el.innerHTML=`<div class="pm-command"><div class="pm-action-scope"><label for="pmScope">Action scope</label><select id="pmScope" class="pm-select">${opts([["filtered","Filtered results"],["selected","Selected passes"],["all","All event passes"]],state.scope)}</select><span id="pmActionCount" class="pm-count"></span></div><div class="pm-command-buttons"><button class="orbit-btn" type="button" id="cpAll">${I.copy} Copy links</button><button class="orbit-btn" type="button" id="csv">${I.download} Export CSV</button><button class="orbit-btn" type="button" id="printBadgesBtn">${I.ticket} Print badges</button><button class="orbit-btn orbit-primary" type="button" id="sendAllBtn" title="Open the dispatch queue for all event passes" ${total?"":"disabled"}>${I.chat} Dispatch all</button></div></div>
+  el.innerHTML=`<div class="pm-command"><div class="pm-action-scope"><label for="pmScope">Action scope</label><select id="pmScope" class="pm-select">${opts([["filtered","Filtered results"],["selected","Selected passes"],["all","All event passes"]],state.scope)}</select><span id="pmActionCount" class="pm-count"></span></div><div class="pm-command-buttons"><button class="orbit-btn orbit-primary" type="button" id="cpAll">${I.copy} Copy links</button><button class="orbit-btn" type="button" id="csv">${I.download} Export CSV</button><button class="orbit-btn" type="button" id="printBadgesBtn">${I.ticket} Print badges</button></div></div>
   <div class="pm-filterbar"><div class="pm-tabs" id="statusPills" role="group" aria-label="Admission filter">${[["all","All",total],["in","Checked in",checked],["out","Pending",Math.max(0,total-checked)]].map(([v,l,n])=>`<button type="button" data-status="${v}" class="pm-tab ${state.filterStatus===v?"active":""}" aria-pressed="${state.filterStatus===v}">${l} <span class="pill-badge">${n}</span></button>`).join("")}</div><span class="pm-selection" id="pmSelection"></span><button class="pm-text-btn" id="pmClearSelection" type="button">Clear selection</button></div>
-  <div class="pm-filters"><label class="pm-search"><span>${I.search}</span><input id="filter" type="search" placeholder="Search name, contact or tier" aria-label="Search attendees" value="${esc(state.filter)}" autocomplete="off"></label><label><span class="pm-label">Pass type</span><select id="pmTier" class="pm-select">${opts([["all","All tiers"],["vip","VIP"],["standard","Standard"],["volunteer","Volunteer"],["backstage","Backstage"]],state.filterTier)}</select></label><label><span class="pm-label">Dispatch</span><select id="pmDispatch" class="pm-select">${opts([["all","Any status"],["sent","Marked sent"],["unsent","Not marked"]],state.filterDispatch)}</select></label><label><span class="pm-label">Sort by</span><select id="pmSort" class="pm-select">${opts([["recent","Newest first"],["old","Oldest first"],["name","Name A–Z"],["nameDesc","Name Z–A"]],state.sort)}</select></label><button class="pm-text-btn" type="button" id="pmReset">Reset filters</button></div>`;
+  <div class="pm-filters"><label class="pm-search"><span>${I.search}</span><input id="filter" type="search" placeholder="Search name, contact or tier" aria-label="Search attendees" value="${esc(state.filter)}" autocomplete="off"></label><label><span class="pm-label">Pass type</span><select id="pmTier" class="pm-select">${opts([["all","All tiers"],["vip","VIP"],["standard","Standard"],["volunteer","Volunteer"],["backstage","Backstage"]],state.filterTier)}</select></label><label><span class="pm-label">Sort by</span><select id="pmSort" class="pm-select">${opts([["recent","Newest first"],["old","Oldest first"],["name","Name A–Z"],["nameDesc","Name Z–A"]],state.sort)}</select></label><button class="pm-text-btn" type="button" id="pmReset">Reset filters</button></div>`;
   const bind=(id,fn,event="click")=>el.querySelector("#"+id).addEventListener(event,fn);
   const resetPage=()=>{state.page=1;renderList(state);};
   bind("pmScope",e=>{state.scope=e.target.value;pmSync(state);},"change");
   bind("cpAll",async()=>{const list=pmActionList(state).filter(p=>p.token);if(!list.length)return toast("No valid links in this selection.","x");(await copyText(list.map(p=>p.name+": "+passUrl(p.token)).join("\n")))?toast(plural(list.length,"link")+" copied"):toast("Couldn't copy links.","x");});
   bind("csv",()=>{const list=pmActionList(state);if(!list.length)return;const safe=v=>/^[=+@\-\t\r]/.test(String(v??""))?"'"+v:String(v??"");const rows=[["name","contact","tier","pass_link","checked_in_at","gate"],...list.map(p=>{const scan=state.first.get(p.id);return [safe(p.name),safe(p.contact),safe(p.tier),p.token?passUrl(p.token):"",scan?.scanned_at||"",safe(scan?.gate)];})];const slug=state.ev.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event";download(slug+"-passes.csv",toCsv(rows));});
   bind("printBadgesBtn",()=>printBadges(state,pmActionList(state)));
-  bind("sendAllBtn",()=>openSendQueue(state)); // Existing queue deliberately covers the whole event.
   bind("filter",e=>{state.filter=e.target.value;resetPage();},"input");
   bind("statusPills",e=>{const b=e.target.closest("[data-status]");if(!b)return;state.filterStatus=b.dataset.status;el.querySelectorAll("[data-status]").forEach(x=>{const active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-pressed",String(active));});resetPage();});
   bind("pmTier",e=>{state.filterTier=e.target.value;resetPage();},"change");
-  bind("pmDispatch",e=>{state.filterDispatch=e.target.value;resetPage();},"change");
   bind("pmSort",e=>{state.sort=e.target.value;resetPage();},"change");
-  bind("pmReset",()=>{Object.assign(state,{filter:"",filterStatus:"all",filterTier:"all",filterDispatch:"all",sort:"recent",page:1});renderPassTools(state);renderList(state);});
+  bind("pmReset",()=>{Object.assign(state,{filter:"",filterStatus:"all",filterTier:"all",sort:"recent",page:1});renderPassTools(state);renderList(state);});
   bind("pmClearSelection",()=>{state.selected.clear();renderList(state);});
   pmSync(state);
 }
 
 function rowHtml(state,p){
-  const scan=state.first.get(p.id),tier=getTier(p),send=p.token?sendHref(state,p):null,sent=getSentStatus(p.id);
+  const scan=state.first.get(p.id),tier=getTier(p);
   const cur=p.tier||({vip:"VIP",volunteer:"Volunteer",backstage:"Backstage"}[tier.id]||"Standard");
   const initials=(p.name||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
-  return `<li data-id="${esc(p.id)}" class="${state.selected.has(p.id)?"pm-row-selected":""}"><label class="pm-check"><input type="checkbox" data-pm-select="${esc(p.id)}" ${state.selected.has(p.id)?"checked":""} aria-label="Select ${esc(p.name)}"></label><div class="pm-person"><span class="pm-avatar" aria-hidden="true">${esc(initials||"?")}</span><div><strong>${esc(p.name)}</strong><small>${esc(maskContact(p.contact))}</small></div></div><div class="pm-tier-cell"><span class="pm-mobile-label">Pass type</span><select class="pm-tier pm-tier-${esc(tier.id)}" data-change-tier="${esc(p.id)}" aria-label="Change tier for ${esc(p.name)}">${([...new Set([cur,"Standard","VIP","Volunteer","Backstage"])]).map(v=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(v)}</option>`).join("")}</select></div><div class="pm-admission"><span class="pm-mobile-label">Admission</span><span class="pm-state ${scan?"pm-in":"pm-out"}"><i></i>${scan?"Checked in":"Pending"}</span>${scan?`<small>${esc(fmtTime(scan.scanned_at))} · ${esc(scan.gate||"Gate 1")}</small>`:""}</div><div class="pm-dispatch"><span class="pm-mobile-label">Dispatch</span><span class="pm-dispatch-state ${sent?"marked":""}">${sent?"Marked sent":"Not marked"}</span>${sent?`<small>${esc(fmtTime(sent))}</small>`:""}</div><div class="pm-row-actions">${send&&send.label==="Email"?`<button class="pm-icon-btn" type="button" data-preview-mail="${esc(p.id)}" title="Preview email" aria-label="Preview email">${send.icon}</button>`:send?`<a class="pm-icon-btn" href="${esc(send.href)}" target="_blank" rel="noopener noreferrer" data-mark-sent="${esc(p.id)}" title="${esc(send.label)}" aria-label="${esc(send.label)}">${send.icon}</a>`:""}${p.token?`<button class="pm-icon-btn" type="button" data-copy="${esc(p.token)}" title="Copy pass link" aria-label="Copy pass link">${I.copy}</button><a class="pm-icon-btn" href="${esc(passUrl(p.token))}" target="_blank" rel="noopener noreferrer" title="Open digital pass" aria-label="Open digital pass">${I.open}</a>`:"<span class='pm-muted'>No QR</span>"}</div></li>`;
+  return `<li data-id="${esc(p.id)}" class="${state.selected.has(p.id)?"pm-row-selected":""}"><label class="pm-check"><input type="checkbox" data-pm-select="${esc(p.id)}" ${state.selected.has(p.id)?"checked":""} aria-label="Select ${esc(p.name)}"></label><div class="pm-person"><span class="pm-avatar" aria-hidden="true">${esc(initials||"?")}</span><div><strong>${esc(p.name)}</strong><small>${esc(maskContact(p.contact))}</small></div></div><div class="pm-tier-cell"><span class="pm-mobile-label">Pass type</span><select class="pm-tier pm-tier-${esc(tier.id)}" data-change-tier="${esc(p.id)}" aria-label="Change tier for ${esc(p.name)}">${([...new Set([cur,"Standard","VIP","Volunteer","Backstage"])]).map(v=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(v)}</option>`).join("")}</select></div><div class="pm-admission"><span class="pm-mobile-label">Admission</span><span class="pm-state ${scan?"pm-in":"pm-out"}"><i></i>${scan?"Checked in":"Pending"}</span>${scan?`<small>${esc(fmtTime(scan.scanned_at))} · ${esc(scan.gate||"Gate 1")}</small>`:""}</div><div class="pm-row-actions">${p.token?`<button class="pm-icon-btn" type="button" data-copy="${esc(p.token)}" title="Copy pass link" aria-label="Copy pass link">${I.copy}</button><a class="pm-icon-btn" href="${esc(passUrl(p.token))}" target="_blank" rel="noopener noreferrer" title="Open digital pass" aria-label="Open digital pass">${I.open}</a>`:"<span class='pm-muted'>No QR</span>"}</div></li>`;
 }
 
 function filteredPasses(state){
-  const q=String(state.filter||"").toLowerCase().trim(),status=state.filterStatus||"all",tier=state.filterTier||"all",dispatch=state.filterDispatch||"all";
+  const q=String(state.filter||"").toLowerCase().trim(),status=state.filterStatus||"all",tier=state.filterTier||"all";
   return state.passes.filter(p=>{
     const checked=state.first.has(p.id),t=getTier(p);
     if(["in","checked"].includes(status)&&!checked)return false;
     if(["out","pending"].includes(status)&&checked)return false;
     if(tier!=="all"&&t.id!==tier)return false;
-    if(dispatch!=="all"&&(!!getSentStatus(p.id)!==(dispatch==="sent")))return false;
     return !q||[p.name,p.contact,p.tier,t.shortLabel].some(v=>String(v||"").toLowerCase().includes(q));
   }).sort((a,b)=>state.sort==="name"?String(a.name).localeCompare(String(b.name)):state.sort==="nameDesc"?String(b.name).localeCompare(String(a.name)):state.sort==="old"?String(a.created_at||"").localeCompare(String(b.created_at||"")):String(b.created_at||"").localeCompare(String(a.created_at||"")));
 }
@@ -1779,21 +1297,6 @@ function renderList(state){
   pmSync(state);
   ul.onclick = async (e) => {
     if(e.target.closest("[data-pm-reset]")){view.querySelector("#pmReset")?.click();return;}
-    const markSentBtn = e.target.closest("[data-mark-sent]");
-    if (markSentBtn) {
-      const pId = markSentBtn.dataset.markSent;
-      markPassSent(pId);
-      const li = ul.querySelector(`li[data-id="${pId}"]`);
-      const p = state.passes.find(x => x.id === pId);
-      if (li && p) li.outerHTML = rowHtml(state, p);
-      renderList(state);
-    }
-    const mailBtn = e.target.closest("[data-preview-mail]");
-    if (mailBtn) {
-      const p = state.passes.find(x => x.id === mailBtn.dataset.previewMail);
-      if (p) openMailPreview(state, p);
-      return;
-    }
     const b = e.target.closest("[data-copy]");
     if (!b) return;
     (await copyText(passUrl(b.dataset.copy))) ? toast("Pass link copied") : toast("Couldn't copy", "x");

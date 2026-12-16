@@ -71,7 +71,7 @@ The current interface uses a cohesive dark design, responsive layouts, purposefu
 | Event capacity | Optional issued-pass limit, remaining slots and server-side enforcement |
 | Registration import | CSV/TSV, pasted spreadsheet rows, column detection, duplicate filtering and single-pass creation |
 | Pass management studio | Search, tier/admission/dispatch filters, sorting, pagination, selection and explicit action scope |
-| Distribution | Copy private links, CSV export, prefilled email/WhatsApp handoff and guided dispatch queue |
+| Distribution | Copy private links, CSV export and printable badges |
 | Digital wallet | Responsive ticket, tier, status, countdown, QR enlargement, optional screen wake lock, sharing and print |
 | Gate Terminal 2.0 | Camera scanning, photo decoding, name lookup, ID confirmation, retry, sound/vibration and gate statistics |
 | Print badges | Four-up A4 signature tickets, tier colours, masked reference, QR and optional ink-saving mode |
@@ -92,7 +92,7 @@ Example Speaker,speaker@example.com,VIP
 
 Phone numbers can be used instead of email. The importer stores one selected contact column, and filters duplicate name/contact combinations against the current roster. Supported built-in tiers include Standard, VIP, Volunteer and Backstage; imported custom tier labels are also supported.
 
-The pass directory supports selected, filtered or all-event scopes for copying, exporting and printing. Email and WhatsApp actions open prefilled messages in the relevant external app; **EntryGo does not run an automated delivery service or verify delivery**. Dispatch markers are local indicators.
+The pass directory supports selected, filtered or all-event scopes for copying, exporting and printing. Attendee email and WhatsApp dispatch are temporarily unavailable. Share private pass links manually or export the attendee CSV. Team invitation emails and account authentication remain available.
 
 ### Physical credentials
 
