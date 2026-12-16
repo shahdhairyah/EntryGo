@@ -165,5 +165,21 @@ create trigger gp_payment_pass_delete before delete on public.gp_passes for each
 revoke all on function public.gp_reg_fee_set(uuid,integer,integer),public.gp_reg_price_snapshot(),public.gp_payment_context(text),public.gp_payment_complete(uuid,integer,text),public.gp_payment_delete_guard() from public,anon,authenticated;
 grant execute on function public.gp_reg_fee_set(uuid,integer,integer) to authenticated;
 grant execute on function public.gp_payment_context(text),public.gp_payment_complete(uuid,integer,text) to service_role;
+
+-- Organiser-only gross payment and reservation metrics.
+create or replace function public.gp_reg_payment_summary(p_event uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+  if not public.gp_team_permission(p_event,'registrations') then raise exception 'Event unavailable' using errcode='42501'; end if;
+  return (select jsonb_build_object(
+    'paid_count',count(*) filter(where payment_status='paid'),
+    'paid_paise',coalesce(sum(fee_paise) filter(where payment_status='paid'),0),
+    'reserved_count',count(*) filter(where status='approved' and payment_status='pending'),
+    'outstanding_paise',coalesce(sum(fee_paise) filter(where status='approved' and payment_status='pending'),0),
+    'free_approved',count(*) filter(where status='approved' and payment_status='free')
+  ) from public.gp_registrations where event_id=p_event);
+end; $$;
+revoke all on function public.gp_reg_payment_summary(uuid) from public,anon,authenticated;
+grant execute on function public.gp_reg_payment_summary(uuid) to authenticated;
 notify pgrst,'reload schema';
 commit;
