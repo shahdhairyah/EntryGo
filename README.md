@@ -74,7 +74,7 @@ The current interface uses a cohesive dark design, responsive layouts, purposefu
 | Distribution | Copy private links, CSV export and printable badges |
 | Digital wallet | Responsive ticket, tier, status, countdown, QR enlargement, optional screen wake lock, sharing and print |
 | Gate Terminal 2.0 | Camera scanning, photo decoding, name lookup, ID confirmation, retry, sound/vibration and gate statistics |
-| Print badges | Four-up A4 signature tickets, tier colours, masked reference, QR and optional ink-saving mode |
+| Print badges | Live Badge Studio with five themes, custom colours, patterns, headings, taglines, local event designs, QR and ink-saving mode; four-up A4 printing |
 | Live analytics | Admission counts, tier breakdown, gate distribution, scan activity, repeat patterns and daily summaries |
 | Smart experience | Personalised welcome and admission milestones at 100, 500 and 1,000 |
 | PWA | Installable web experience where supported, network-first asset cache and offline display fallback |

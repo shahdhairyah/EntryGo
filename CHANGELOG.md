@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16 — Badge Studio
+- Added live multi-theme badge customisation with colours, patterns, headings, tagline, logo visibility and ink saver. Event designs can be saved in the current browser. Existing QR payloads, tier labels, admission status and four-up A4 layout are preserved.
+- Updated service worker and added regression coverage.
+
 ## 2026-12-16 — Temporary attendee dispatch removal
 - Removed attendee email previews, WhatsApp handoffs, bulk dispatch queue, and local dispatch status controls from pass management. Copy links, CSV export, printing, and admission workflows remain available. Team invitation emails and authentication are unchanged.
 - Updated responsive directory layout and service-worker cache version; added dispatch-removal regression coverage.

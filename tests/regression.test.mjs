@@ -51,7 +51,17 @@ test("Pass management has no attendee email or WhatsApp dispatch entry points", 
   assert.ok(src.includes("data-copy="));
   assert.ok(src.includes("Open digital pass"));
   const worker = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  assert.ok(worker.includes("entrygo-pwa-pass-sharing-37"));
+  assert.ok(worker.includes("entrygo-pwa-badge-studio-38"));
   const team = fs.readFileSync(path.join(ROOT, "assets/js/team-studio.js"), "utf8");
   assert.ok(team.includes("mailto:"));
+});
+
+
+test("Badge Studio retains QR and A4 layout with live design controls", () => {
+ const src = fs.readFileSync(path.join(ROOT, "assets/js/organiser.js"), "utf8");
+ for (const id of ["badgePrimary","badgeSecondary","badgePattern","badgeHeading","badgeTagline","badgeLogo","badgeInk","saveBadgeDesign","resetBadgeDesign","printStudio"]) assert.ok(src.includes('id="'+id+'"'));
+ assert.ok(src.includes('qrSvg(passUrl(token)'));
+ assert.ok(src.includes('Math.ceil(list.length / 4)'));
+ assert.ok(src.includes('gp_badge_design_'));
+ assert.ok(src.includes('entrygo') || src.includes('EntryGo'));
 });
