@@ -168,8 +168,7 @@ async function load(manual = false) {
 function paperTicket(p,{offline,used,closed,tier,short,qr}){
   const ev=p.event;
   const admission=used?"Already checked in":closed?"Admission unavailable":"Not yet checked in";
-  const note=local?"LOCAL DEMO — NOT VALID FOR ADMISSION":offline?"CACHED DETAILS — VERIFY ONLINE":used?"SINGLE-ENTRY PASS ALREADY USED":closed?"EVENT NOT OPEN FOR ADMISSION":"GATE VERIFICATION REQUIRED";
-  const warning=local||offline||used||closed;
+  const note=local?"LOCAL DEMO — NOT VALID FOR ADMISSION":offline?"CACHED DETAILS — VERIFY ONLINE":used?"SINGLE-ENTRY PASS ALREADY USED":closed?"EVENT NOT OPEN FOR ADMISSION":"";
   const eventClass=ev.name.length>100?" pp-text-long":ev.name.length>55?" pp-text-medium":"";
   const holderClass=p.name.length>85?" pp-text-long":p.name.length>40?" pp-text-medium":"";
   return `<section class="wallet-print-sheet" aria-label="Print-ready event pass">
@@ -192,7 +191,7 @@ function paperTicket(p,{offline,used,closed,tier,short,qr}){
           <div class="pp-reference"><span>PASS REFERENCE</span><strong>${esc(short)}</strong></div>
         </aside>
       </div>
-      <div class="pp-status${warning?" pp-status-warning":""}"><div><span>ADMISSION STATUS</span><strong>${esc(admission)}</strong></div><p>${esc(note)}</p></div>
+      ${note?`<div class="pp-status pp-status-warning"><div><strong>${esc(note)}</strong></div></div>`:""}
       <footer class="pp-footer"><div><strong>ONE PASS. ONE ENTRY.</strong><p>Keep this credential private. Admission is confirmed by the gate scanner. A printed copy or screenshot is not proof of admission.</p></div><span>ENTRYGO.LIVE</span></footer>
     </article>
     <p class="pp-paper-note">DIGITAL EVENT CREDENTIAL / ENTRYGO &nbsp; • &nbsp; ${local?"DEMO COPY":"ATTENDEE COPY"}</p>
