@@ -51,7 +51,7 @@ test("Pass management has no attendee email or WhatsApp dispatch entry points", 
   assert.ok(src.includes("data-copy="));
   assert.ok(src.includes("Open digital pass"));
   const worker = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  assert.ok(worker.includes("entrygo-pwa-badge-studio-pro-39"));
+  assert.ok(worker.includes("entrygo-pwa-badge-density-40"));
   const team = fs.readFileSync(path.join(ROOT, "assets/js/team-studio.js"), "utf8");
   assert.ok(team.includes("mailto:"));
 });
@@ -73,4 +73,13 @@ test("Badge Studio Pro exposes print formats and keeps QR credentials", () => {
  assert.match(src,/classic:\{count:4/);assert.match(src,/ticket:\{count:2/);assert.match(src,/large:\{count:1/);
  assert.ok(src.includes("sheet.append(...cards.slice(i,i+format.count))"));
  assert.ok(src.includes("qrSvg(passUrl(token)"));
+});
+
+
+test("Badge Studio offers five densities with four-up default and compact QR guidance", () => {
+ const src=fs.readFileSync(path.join(ROOT,"assets/js/organiser.js"),"utf8");
+ assert.match(src,/format:"classic"/);assert.match(src,/compact:\{count:6/);assert.match(src,/economy:\{count:8/);
+ assert.ok(src.includes("grid-template-rows:repeat(3,89mm)"));assert.ok(src.includes("grid-template-rows:repeat(4,66mm)"));
+ assert.ok(src.includes("width:27mm;height:27mm"));assert.ok(src.includes("scan-test the QR codes"));
+ assert.ok(src.includes('margin:4,label:"Entry QR for "'));
 });

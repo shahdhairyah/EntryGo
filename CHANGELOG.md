@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-16 — Flexible A4 badge density
+- Added compact six-up and economy eight-up print formats, responsive print typography, white 27 mm QR areas and scan-test guidance. Four-up remains the default for new designs; existing saved formats remain supported.
+
 ## 2026-12-16 — Badge Studio Pro
 - Eight creative themes, classic/wide/large print formats, typography, category band, contour and dot textures, cutting guides and preview zoom. Print sheet pagination adjusts to format without regenerating the QR credentials. Existing locally saved designs remain compatible.
 
