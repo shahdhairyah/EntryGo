@@ -1,5 +1,5 @@
 // EntryGo Offline Service Worker (Network-First with Offline Local Cache Fallback)
-const CACHE_NAME = "entrygo-pwa-badge-preflight-41";
+const CACHE_NAME = "entrygo-pwa-payment-ready-42";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
