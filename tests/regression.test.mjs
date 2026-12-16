@@ -51,7 +51,7 @@ test("Pass management has no attendee email or WhatsApp dispatch entry points", 
   assert.ok(src.includes("data-copy="));
   assert.ok(src.includes("Open digital pass"));
   const worker = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  assert.ok(worker.includes("entrygo-pwa-badge-studio-38"));
+  assert.ok(worker.includes("entrygo-pwa-badge-studio-pro-39"));
   const team = fs.readFileSync(path.join(ROOT, "assets/js/team-studio.js"), "utf8");
   assert.ok(team.includes("mailto:"));
 });
@@ -64,4 +64,13 @@ test("Badge Studio retains QR and A4 layout with live design controls", () => {
  assert.ok(src.includes('Math.ceil(list.length / 4)'));
  assert.ok(src.includes('gp_badge_design_'));
  assert.ok(src.includes('entrygo') || src.includes('EntryGo'));
+});
+
+
+test("Badge Studio Pro exposes print formats and keeps QR credentials", () => {
+ const src=fs.readFileSync(path.join(ROOT,"assets/js/organiser.js"),"utf8");
+ for(const id of ["badgeFormat","badgeTypography","badgeTierStyle","badgeGuides","badgeZoom","badgePreview"]) assert.ok(src.includes('id="'+id+'"'));
+ assert.match(src,/classic:\{count:4/);assert.match(src,/ticket:\{count:2/);assert.match(src,/large:\{count:1/);
+ assert.ok(src.includes("sheet.append(...cards.slice(i,i+format.count))"));
+ assert.ok(src.includes("qrSvg(passUrl(token)"));
 });

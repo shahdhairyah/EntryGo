@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-16 — Badge Studio Pro
+- Eight creative themes, classic/wide/large print formats, typography, category band, contour and dot textures, cutting guides and preview zoom. Print sheet pagination adjusts to format without regenerating the QR credentials. Existing locally saved designs remain compatible.
+
 ## 2026-12-16 — Badge Studio
 - Added live multi-theme badge customisation with colours, patterns, headings, tagline, logo visibility and ink saver. Event designs can be saved in the current browser. Existing QR payloads, tier labels, admission status and four-up A4 layout are preserved.
 - Updated service worker and added regression coverage.
