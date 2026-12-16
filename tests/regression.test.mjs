@@ -51,7 +51,7 @@ test("Pass management has no attendee email or WhatsApp dispatch entry points", 
   assert.ok(src.includes("data-copy="));
   assert.ok(src.includes("Open digital pass"));
   const worker = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  assert.ok(worker.includes("entrygo-pwa-badge-density-40"));
+  assert.ok(worker.includes("entrygo-pwa-badge-preflight-41"));
   const team = fs.readFileSync(path.join(ROOT, "assets/js/team-studio.js"), "utf8");
   assert.ok(team.includes("mailto:"));
 });
@@ -81,5 +81,14 @@ test("Badge Studio offers five densities with four-up default and compact QR gui
  assert.match(src,/format:"classic"/);assert.match(src,/compact:\{count:6/);assert.match(src,/economy:\{count:8/);
  assert.ok(src.includes("grid-template-rows:repeat(3,89mm)"));assert.ok(src.includes("grid-template-rows:repeat(4,66mm)"));
  assert.ok(src.includes("width:27mm;height:27mm"));assert.ok(src.includes("scan-test the QR codes"));
+ assert.ok(src.includes('margin:4,label:"Entry QR for "'));
+});
+
+
+test("All badge densities share core details and preflight protects printing", () => {
+ const src=fs.readFileSync(path.join(ROOT,"assets/js/organiser.js"),"utf8");
+ for(const fragment of ["ATTENDEE","DATE &amp; TIME","VENUE","PASS REF","Present QR at gate","data-qr-ready","data-fit-group","fitLayout","testPrintStudio","width:28mm;height:28mm"]) assert.ok(src.includes(fragment),fragment);
+ assert.ok(src.includes('el("printStudio").disabled=blocked'));
+ assert.ok(src.includes('if(fitLayout())win.print()'));
  assert.ok(src.includes('margin:4,label:"Entry QR for "'));
 });

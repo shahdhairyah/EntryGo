@@ -1217,25 +1217,25 @@ function printBadges(state, list) {
     const used = state.first.has(p.id);
     const token = String(p.token || "");
     const ref = token ? token.slice(0,6) + "…" + token.slice(-4) : "Unavailable";
-    const qr = token ? qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"Entry QR for " + name}) : "";
+    let qr = ""; if(token){try{qr=qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"Entry QR for " + name});}catch{ /* Preflight flags an unrenderable credential. */ }}
     const nameSize = name.length > 72 ? "longest" : name.length > 36 ? "long" : "";
     const [tierColor,tierTint,tierMark] = palettes[tier.id] || palettes.custom;
     const eventSize = title.length > 75 ? "longest" : title.length > 42 ? "long" : "";
-    return `<article class="print-badge" style="--event-accent:${accent};--tier-color:${tierColor};--tier-tint:${tierTint}">
+    return `<article class="print-badge" data-qr-ready="${qr?"yes":"no"}" style="--event-accent:${accent};--tier-color:${tierColor};--tier-tint:${tierTint}">
       <header class="badge-mast">
         <div class="mast-art" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="badge-top"><span class="print-brand"><span class="print-brand-mark" aria-hidden="true"><img src="data:image/png;base64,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" alt=""></span>EntryGo<span>.</span></span><span class="serial"><span>PASS /</span> ${String(index+1).padStart(4,"0")}</span></div>
-        <div class="badge-event"><p class="eyebrow badge-custom-heading">EVENT / ADMISSION PASS</p><h2 class="${eventSize}">${esc(title)}</h2><p class="event-host">${esc(ev.club || "Official event admission")}</p></div>
+        <div class="badge-event" data-fit-group><p class="eyebrow badge-custom-heading">EVENT / ADMISSION PASS</p><h2 class="${eventSize}">${esc(title)}</h2><p class="event-host">${esc(ev.club || "Official event admission")}</p></div>
       </header>
       <div class="badge-body">
-        <div class="tier-line"><span class="tier-label"><span aria-hidden="true">◆</span> ${esc(tier.label || tier.shortLabel || "STANDARD PASS")}</span><span class="tier-mark" aria-hidden="true">${tierMark}</span></div>
-        <div class="badge-holder"><p class="eyebrow">ATTENDEE / CREDENTIAL HOLDER</p><h3 class="${nameSize}">${esc(name)}</h3></div>
-        <dl class="badge-details"><div><dt>DATE &amp; TIME</dt><dd>${esc(date)}</dd></div><div><dt>VENUE</dt><dd>${esc(ev.venue || "Ask your organiser")}</dd></div></dl>
+        <div class="tier-line" data-fit-group><span class="tier-label"><span aria-hidden="true">◆</span> ${esc(p.tier || tier.shortLabel || "Standard")}</span><span class="tier-mark" aria-hidden="true">${tierMark}</span></div>
+        <div class="badge-holder" data-fit-group><p class="eyebrow">ATTENDEE</p><h3 class="${nameSize}">${esc(name)}</h3></div>
+        <dl class="badge-details" data-fit-group><div><dt>DATE &amp; TIME</dt><dd>${esc(date)}</dd></div><div><dt>VENUE</dt><dd>${esc(ev.venue || "Ask your organiser")}</dd></div></dl>
       </div>
       <section class="badge-stub" aria-label="Admission QR">
         <div class="stub-perf" aria-hidden="true"></div>
-        <div class="badge-scan"><div class="badge-qr">${qr || '<span class="no-qr">QR unavailable</span>'}</div><div class="scan-copy"><p class="eyebrow">01 / ACCESS CONTROL</p><strong>${!token?"QR unavailable":used?"Already checked in":"Scan to enter."}</strong><span>${!token?"Contact the organiser for a valid pass.":used?"Admission recorded at print time.":"Present this QR at the entrance."}</span><span class="ref-label">PASS REF</span><span class="ref-value">${esc(ref)}</span></div></div>
-        <footer class="badge-bottom"><span class="badge-security">SINGLE ENTRY</span><span class="badge-tagline">${esc(tagline || "Great events. Seamless entry.")}</span></footer>
+        <div class="badge-scan"><div class="badge-qr">${qr || '<span class="no-qr">QR unavailable</span>'}</div><div class="scan-copy" data-fit-group><p class="eyebrow">ADMISSION</p><strong>${!qr?"QR unavailable":used?"Checked in":"Ready to scan"}</strong><span class="scan-instruction">${!qr?"Contact organiser":used?"Entry recorded":"Present QR at gate"}</span><span class="ref-label">PASS REF</span><span class="ref-value">${esc(ref)}</span></div></div>
+        <footer class="badge-bottom" data-fit-group><span class="badge-security">SINGLE ENTRY</span><span class="badge-tagline">${esc(tagline || "Great events. Seamless entry.")}</span></footer>
       </section>
     </article>`;
   };
@@ -1384,29 +1384,115 @@ body[data-format=economy] .badge-event h2{font-size:11pt;-webkit-line-clamp:2}bo
 body[data-format=economy] .badge-top .serial span{display:none}
 body[data-format=economy] .badge-body{grid-column:1;grid-row:2;padding:2mm 3mm;grid-template-rows:5mm minmax(0,1fr) 12mm;gap:1mm}
 body[data-format=economy] .badge-holder h3{font-size:14pt}body[data-format=economy] .badge-holder h3.long{font-size:10.5pt}body[data-format=economy] .badge-holder h3.longest{font-size:8pt;-webkit-line-clamp:3}
-body[data-format=economy] .badge-details{grid-template-columns:1fr;gap:.6mm}body[data-format=economy] .badge-details dt{display:inline;margin-right:1mm}body[data-format=economy] .badge-details dd{display:inline;overflow-wrap:anywhere}body[data-format=economy] .badge-details>div{overflow:hidden}
+body[data-format=economy] .badge-details{grid-template-columns:1fr;gap:.6mm}body[data-format=economy] .badge-details dt{display:inline;margin-right:1mm}body[data-format=economy] .badge-details dd{display:inline;overflow-wrap:anywhere}
 body[data-format=economy] .badge-stub{grid-column:2;grid-row:1/3;padding:2mm;grid-template-rows:minmax(0,1fr) 7mm;gap:.5mm;border-left:.3mm dashed #8999a3}
 body[data-format=economy] .stub-perf{display:none}
 body[data-format=economy] .badge-scan{grid-template-columns:1fr;grid-template-rows:27mm minmax(0,1fr);gap:1.5mm;align-content:center;justify-items:center}
-body[data-format=economy] .scan-copy{text-align:center;justify-items:center}body[data-format=economy] .scan-copy>span:not(.ref-label):not(.ref-value){display:none}
+body[data-format=economy] .scan-copy{text-align:center;justify-items:center}
 body[data-format=economy] .badge-bottom{flex-direction:column;align-items:center;justify-content:center;gap:.3mm}body[data-format=economy] .badge-tagline{text-align:center}
 body[data-format=compact] .badge-qr svg,body[data-format=economy] .badge-qr svg{width:100%;height:100%;background:#fff}
 @media print{body[data-format=compact] .badge-sheet,body[data-format=economy] .badge-sheet{padding:0!important}}
 
+
+/* Credential layout v2: all formats share every field, including admission instructions.
+   No text clamping: fit groups are measured in the preview and checked before print. */
+.print-badge{--badge-pad:4mm;--badge-gap:1.4mm}
+.print-badge [data-fit-group]{min-width:0;min-height:0;overflow:hidden}
+.print-badge [data-fit-group] h2,.print-badge [data-fit-group] h3,.print-badge [data-fit-group] dd,.print-badge .event-host,.print-badge .badge-tagline{display:block;-webkit-line-clamp:unset;overflow:visible;overflow-wrap:anywhere;white-space:normal;margin-block-end:0}
+.print-badge .tier-label{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;min-width:0;line-height:1.1}
+.print-badge .tier-mark{display:none}
+.print-badge .badge-event{display:flex;flex-direction:column;justify-content:flex-start;gap:.5mm}
+.print-badge .badge-holder{display:flex;flex-direction:column;justify-content:center;align-self:stretch}
+.print-badge .badge-details{margin:0;align-content:start}
+.print-badge .badge-details>div{min-width:0;overflow:visible}
+.print-badge .badge-details dt{display:block;margin:0}.print-badge .badge-details dd{display:block;margin:.5mm 0 0}
+.print-badge .badge-scan{min-width:0;min-height:0;align-items:center}
+.print-badge .scan-copy{align-self:stretch;align-content:center}
+.print-badge .badge-qr{padding:0;overflow:visible;background:#fff;outline:0;border:.2mm solid #d0d6d9;border-radius:1mm}
+.print-badge .badge-qr svg{background:#fff;max-width:100%;max-height:100%;width:100%;height:100%;display:block}
+.print-badge .badge-bottom{min-height:0;align-items:center}
+.print-badge .badge-security{flex:none}
+.print-badge .badge-tagline{min-width:0;line-height:1.08}
+body[data-format=classic] .print-badge{grid-template-rows:39mm 47mm minmax(0,1fr)}
+body[data-format=classic] .badge-body{grid-template-rows:7mm minmax(0,1fr) 16mm;gap:1.2mm}
+body[data-format=classic] .badge-stub{grid-template-rows:minmax(0,1fr) 6mm;gap:1mm;padding:2mm 3.5mm}
+body[data-format=classic] .badge-scan{grid-template-columns:36mm minmax(0,1fr);gap:2.5mm}
+body[data-format=classic] .badge-qr{width:36mm;height:36mm}
+body[data-format=large] .badge-body{grid-template-rows:10mm minmax(0,1fr) 22mm}
+body[data-format=large] .badge-stub{grid-template-rows:minmax(0,1fr) 9mm}
+body[data-format=ticket] .badge-body{grid-template-rows:8mm minmax(0,1fr) 18mm}
+body[data-format=ticket] .badge-scan{grid-template-rows:40mm minmax(0,1fr)}
+body[data-format=ticket] .badge-qr{width:40mm;height:40mm}
+body[data-format=compact] .print-badge,body[data-format=economy] .print-badge{grid-template-columns:minmax(0,1fr) 33mm;grid-template-rows:27mm minmax(0,1fr)}
+body[data-format=compact] .badge-mast,body[data-format=economy] .badge-mast{grid-column:1;grid-row:1;padding:1.8mm 2.5mm 1mm;gap:1mm}
+body[data-format=compact] .badge-body,body[data-format=economy] .badge-body{grid-column:1;grid-row:2;padding:2mm 2.5mm;grid-template-rows:5mm minmax(0,1fr) 19mm;gap:1mm}
+body[data-format=compact] .badge-stub,body[data-format=economy] .badge-stub{grid-column:2;grid-row:1/3;border-left:.3mm dashed #8999a3;padding:2mm 1.5mm;grid-template-rows:minmax(0,1fr) 9mm;gap:1mm}
+body[data-format=compact] .stub-perf,body[data-format=economy] .stub-perf{display:none}
+body[data-format=compact] .badge-scan,body[data-format=economy] .badge-scan{grid-template-columns:1fr;grid-template-rows:28mm minmax(0,1fr);gap:1mm;align-content:center;justify-items:center}
+body[data-format=compact] .badge-qr,body[data-format=economy] .badge-qr{width:28mm;height:28mm}
+body[data-format=compact] .scan-copy,body[data-format=economy] .scan-copy{text-align:center;justify-items:center;width:100%;gap:.5mm}
+body[data-format=compact] .badge-bottom,body[data-format=economy] .badge-bottom{flex-direction:column;justify-content:center;align-items:center;gap:.5mm;text-align:center}
+body[data-format=compact] .badge-tagline,body[data-format=economy] .badge-tagline{text-align:center}
+body[data-format=compact] .badge-details,body[data-format=economy] .badge-details{grid-template-columns:1fr;gap:1mm}
+body[data-format=compact] .badge-details dd,body[data-format=economy] .badge-details dd{display:block;font-size:7pt;line-height:1.1}
+body[data-format=compact] .badge-details dt,body[data-format=economy] .badge-details dt{display:block}
+body[data-format=compact] .scan-copy .scan-instruction,body[data-format=economy] .scan-copy .scan-instruction{display:block}
+body[data-format=compact] .badge-top .serial span,body[data-format=economy] .badge-top .serial span{display:inline}
+body[data-format=compact] .badge-holder h3{font-size:16pt}
+body[data-format=economy] .print-badge{grid-template-rows:23mm minmax(0,1fr)}
+body[data-format=economy] .badge-body{grid-template-rows:4.5mm minmax(0,1fr) 15mm;gap:.6mm;padding:1.2mm 2.5mm}
+body[data-format=economy] .badge-mast{padding:1mm 2.5mm;gap:.6mm}
+body[data-format=economy] .badge-details{gap:.5mm;padding-top:.5mm}
+body[data-format=economy] .badge-details dt{font-size:5.5pt}
+body[data-format=economy] .badge-details dd{font-size:6.5pt;margin:.25mm 0 0}
+body[data-format=economy] .badge-stub{padding:1.5mm;grid-template-rows:minmax(0,1fr) 8mm;gap:.5mm}
+body[data-format=economy] .scan-copy .ref-label,body[data-format=economy] .scan-copy .ref-value{display:block}
+body[data-format=economy] .scan-copy .eyebrow,body[data-format=economy] .scan-copy .ref-label{font-size:5.5pt}
+body[data-format=economy] .scan-copy strong{font-size:8pt}
+body[data-format=compact] .badge-mast,body[data-format=economy] .badge-mast{border-top-width:1mm}
+body.ink-save[data-theme] .print-badge .badge-stub{background:#fff}
+.print-badge[data-fit-error=yes]{outline:2px solid #e46d60;outline-offset:1px}
+.preflight{padding:10px 20px;font-size:12px;color:#b4d9bb;background:#14251e;border-bottom:1px solid #30483a}
+.preflight[data-state=warning]{color:#ffd3a1;background:#36281d;border-color:#936837}
+.toolbar button:disabled{opacity:.5;cursor:not-allowed}
+@media print{.preflight{display:none!important}body.test-print .badge-sheet:not(:first-child){display:none!important}body.test-print .badge-sheet:first-child{break-after:auto;page-break-after:auto}.print-badge[data-fit-error=yes]{outline:none}}
+
 </style></head>
-<body><header class="toolbar studio-toolbar"><div class="studio-brand"><b aria-hidden="true">E.</b><div><strong>Badge Studio Pro · ${esc(title)}</strong><p id="studioSummary">${list.length} passes · ${pageCount} A4 sheets · Classic</p></div></div><div class="toolbar-actions"><button id="closeStudio" type="button">Close</button><button id="printStudio" class="print-action" type="button">Print / Save as PDF</button></div></header>
+<body><header class="toolbar studio-toolbar"><div class="studio-brand"><b aria-hidden="true">E.</b><div><strong>Badge Studio Pro · ${esc(title)}</strong><p id="studioSummary">${list.length} passes · ${pageCount} A4 sheets · Classic</p></div></div><div class="toolbar-actions"><button id="closeStudio" type="button">Close</button><button id="testPrintStudio" type="button">Print test sheet</button><button id="printStudio" class="print-action" type="button">Print / Save as PDF</button></div></header>
 <div class="studio-workspace"><aside class="studio-controls" aria-label="Badge design settings"><h2>Design workshop.</h2><p>Create a cohesive credential system for your event. Every design preserves the original QR and pass category.</p>
 <fieldset class="studio-group"><legend>01 / Design theme</legend><div class="studio-themes">${[["signature","Signature","#345b45"],["midnight","Midnight","#25385a"],["festival","Festival","linear-gradient(135deg,#f06da8,#7358e9)"],["minimal","Minimal","#f5f8fa"],["executive","Executive","linear-gradient(135deg,#1c2229,#b89b62)"],["summit","Summit","linear-gradient(135deg,#14272a 60%,#31544d 60%)"],["studio","Editorial Studio","#f4f1e9"],["monograph","Monograph","#242428"]].map(([id,label,sample])=>`<button type="button" class="studio-theme" data-theme-choice="${id}" aria-pressed="false"><i aria-hidden="true" style="--sample:${sample}"></i>${label}</button>`).join("")}</div></fieldset>
 <fieldset class="studio-group"><legend>02 / Format &amp; typography</legend><label class="studio-field">Print format<select id="badgeFormat"><option value="large">1 per A4 · Large credential</option><option value="ticket">2 per A4 · Wide ticket</option><option value="classic" selected>4 per A4 · Classic (recommended)</option><option value="compact">6 per A4 · Compact badge</option><option value="economy">8 per A4 · Economy ticket</option></select></label><p id="badgeFormatHint" class="format-hint" role="status"></p><label class="studio-field">Typography<select id="badgeTypography"><option value="theme">Theme default</option><option value="modern">Modern sans</option><option value="editorial">Editorial serif</option><option value="mono">Technical mono</option></select></label><label class="studio-field">Pass category style<select id="badgeTierStyle"><option value="chip">Compact label</option><option value="band">Full-width band</option></select></label></fieldset><fieldset class="studio-group"><legend>03 / Colour &amp; texture</legend><div class="studio-colours"><label class="studio-field">Primary<input type="color" id="badgePrimary"></label><label class="studio-field">Secondary<input type="color" id="badgeSecondary"></label></div><label class="studio-field">Pattern<select id="badgePattern"><option value="rings">Orbit rings</option><option value="grid">Technical grid</option><option value="diagonal">Diagonal lines</option><option value="contour">Contour lines</option><option value="dots">Dot matrix</option><option value="none">Clean / no pattern</option></select></label></fieldset>
 <fieldset class="studio-group"><legend>04 / Personalisation</legend><label class="studio-field">Pass heading<input id="badgeHeading" maxlength="36" placeholder="Event / admission pass"></label><label class="studio-field">Footer tagline<input id="badgeTagline" maxlength="80" placeholder="Great events. Seamless entry."></label><label class="studio-check"><input type="checkbox" id="badgeLogo"> Show logo</label><label class="studio-check"><input type="checkbox" id="badgeInk"> Ink-saving mode</label><label class="studio-check"><input type="checkbox" id="badgeGuides"> Cutting guides</label></fieldset>
 <fieldset class="studio-group"><legend>05 / Save &amp; print</legend><div class="studio-buttons"><button id="saveBadgeDesign" type="button">Save design</button><button id="resetBadgeDesign" type="button">Reset</button></div><p id="badgeDesignStatus" class="studio-status" role="status"></p><p>A4 portrait · Scale 100% · Headers and footers off · Enable background graphics for colour themes. Saved designs are local to this browser and event.</p></fieldset></aside>
-<main class="studio-preview"><div class="preview-toolbar"><strong id="previewSummary">Live print preview</strong><label>Preview zoom<select id="badgeZoom"><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option></select></label></div><div class="preview" id="badgePreview">${sheets.join("")}</div></main></div></body></html>`);
+<main class="studio-preview"><div class="preview-toolbar"><strong id="previewSummary">Live print preview</strong><label>Preview zoom<select id="badgeZoom"><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option></select></label></div><div id="badgePreflight" class="preflight" role="status">Checking badge layout…</div><div class="preview" id="badgePreview">${sheets.join("")}</div></main></div></body></html>`);
     win.document.close();
     const doc=win.document, el=id=>doc.getElementById(id);
     const presetColours={signature:[defaults.primary,defaults.secondary],midnight:["#475bc4","#8ee6ff"],festival:["#d95795","#f9bc56"],minimal:["#334155","#a6bbc8"],executive:["#765115","#c7a96b"],summit:["#327c70","#a6e3cb"],studio:["#a64b36","#d0ac75"],monograph:["#3d3d44","#c3c3ca"]};
     const preview=el("badgePreview"), cards=Array.from(preview.querySelectorAll(".print-badge"));
     let lastFormat="classic";
     const reflow=()=>{const format=formats[design.format], total=Math.ceil(cards.length/format.count);if(lastFormat!==design.format){const fragment=doc.createDocumentFragment();for(let i=0;i<cards.length;i+=format.count){const sheet=doc.createElement("section");sheet.className="badge-sheet";sheet.setAttribute("aria-label","Sheet "+(Math.floor(i/format.count)+1)+" of "+total);sheet.append(...cards.slice(i,i+format.count));fragment.append(sheet);}preview.replaceChildren(fragment);lastFormat=design.format;}el("studioSummary").textContent=cards.length+" passes · "+total+" A4 "+(total===1?"sheet":"sheets")+" · "+format.count+" per sheet";el("previewSummary").textContent=format.label+" / "+total+" A4 "+(total===1?"sheet":"sheets");const dense=format.count>=6,hint=el("badgeFormatHint");hint.textContent=dense?"Compact print: print page 1 at 100% and scan-test the QR codes before printing the full batch.":"4 per A4 is recommended for standard events. Print at 100% scale.";hint.classList.toggle("dense-warning",dense);};
+    // Measure the real rendered text, not character count alone. Preserve QR geometry.
+    const fitLayout=()=>{
+      let overflow=0,missing=0;
+      for(const card of cards){
+        let bad=false;
+        for(const group of card.querySelectorAll("[data-fit-group]")){
+          const text=Array.from(group.querySelectorAll("h2,h3,p,dt,dd,strong,span")).filter(n=>(!n.children.length&&!n.closest(".tier-label"))||n.classList.contains("tier-label"));
+          for(const n of text)n.style.fontSize="";
+          const sizes=text.map(n=>parseFloat(win.getComputedStyle(n).fontSize)||10);
+          const clipped=()=>group.scrollHeight>group.clientHeight+1||group.scrollWidth>group.clientWidth+1||text.some(n=>n.scrollWidth>n.clientWidth+1&&win.getComputedStyle(n).display!=="inline");
+          for(let step=1;step<=12&&clipped();step++){text.forEach((n,i)=>n.style.fontSize=Math.max(Math.min(sizes[i],8),sizes[i]*(1-step*.045))+"px");}
+          if(clipped())bad=true;
+        }
+        if(card.dataset.qrReady!=="yes"||!card.querySelector(".badge-qr svg"))missing++;
+        card.dataset.fitError=bad?"yes":"no";if(bad)overflow++;
+      }
+      const status=el("badgePreflight"),blocked=overflow>0||missing>0;
+      status.dataset.state=blocked?"warning":"ready";
+      status.textContent=blocked?[overflow?overflow+" badge(s) have information that does not fit. Choose a larger format or shorten custom text.":"",missing?missing+" badge(s) have no valid QR rendering. Reissue or review those passes before printing.":""].filter(Boolean).join(" "):"Preflight passed · "+cards.length+" badges · required information fits · QR graphics present. Scan-test a printed sample.";
+      el("printStudio").disabled=blocked;el("testPrintStudio").disabled=blocked;
+      return !blocked;
+    };
     const renderDesign=()=>{
       doc.body.dataset.theme=design.theme;doc.body.dataset.pattern=design.pattern;doc.body.dataset.format=design.format;doc.body.dataset.typography=design.typography;doc.body.dataset.tierStyle=design.tierStyle;doc.body.classList.toggle("cut-guides",design.guides);reflow();
       doc.body.style.setProperty("--studio-primary",design.primary);doc.body.style.setProperty("--studio-secondary",design.secondary);
@@ -1417,6 +1503,7 @@ body[data-format=compact] .badge-qr svg,body[data-format=economy] .badge-qr svg{
       el("badgePrimary").value=design.primary;el("badgeSecondary").value=design.secondary;
       el("badgePattern").value=design.pattern;el("badgeHeading").value=design.heading;el("badgeTagline").value=design.tagline;
       el("badgeLogo").checked=design.logo;el("badgeInk").checked=design.ink;el("badgeGuides").checked=design.guides;el("badgeFormat").value=design.format;el("badgeTypography").value=design.typography;el("badgeTierStyle").value=design.tierStyle;
+      fitLayout();
     };
     if(eventLogo)doc.querySelectorAll(".print-brand-mark img").forEach(img=>{img.src=eventLogo;});
     const change=patch=>{design=clean({...design,...patch});renderDesign();el("badgeDesignStatus").textContent="Unsaved changes";};
@@ -1427,11 +1514,14 @@ body[data-format=compact] .badge-qr svg,body[data-format=economy] .badge-qr svg{
     el("badgeLogo").addEventListener("change",e=>change({logo:e.target.checked}));
     el("badgeInk").addEventListener("change",e=>change({ink:e.target.checked}));
     el("badgeGuides").addEventListener("change",e=>change({guides:e.target.checked}));
-    el("badgeZoom").addEventListener("change",e=>{preview.style.zoom=e.target.value;});
+    el("badgeZoom").addEventListener("change",e=>{preview.style.zoom=e.target.value;fitLayout();});
     el("saveBadgeDesign").addEventListener("click",()=>{try{localStorage.setItem(designKey,JSON.stringify(design));el("badgeDesignStatus").textContent="Design saved for this event.";}catch{el("badgeDesignStatus").textContent="Could not save in this browser.";}});
     el("resetBadgeDesign").addEventListener("click",()=>change(defaults));
     el("closeStudio").addEventListener("click",()=>win.close());
-    el("printStudio").addEventListener("click",()=>win.print());
+    el("printStudio").addEventListener("click",()=>{if(fitLayout())win.print();});
+    el("testPrintStudio").addEventListener("click",()=>{if(!fitLayout())return;doc.body.classList.add("test-print");try{win.print();}finally{doc.body.classList.remove("test-print");}});
+    win.addEventListener("resize",fitLayout);
+    doc.fonts?.ready.then(()=>{if(!win.closed)fitLayout();});
     renderDesign();
     win.opener=null;
   } catch (error) {

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-16 — Complete credential layout and print preflight
+- All five print densities retain event name, host, date/time, venue, attendee, pass category, serial/reference, QR and admission guidance. Compact layouts use a dedicated QR rail; adaptive text fitting and preflight flag overflow or missing QR before printing. Added first-sheet test printing. Contact information and registration answers remain private.
+
 ## 2026-12-16 — Flexible A4 badge density
 - Added compact six-up and economy eight-up print formats, responsive print typography, white 27 mm QR areas and scan-test guidance. Four-up remains the default for new designs; existing saved formats remain supported.
 
