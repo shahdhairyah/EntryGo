@@ -392,12 +392,12 @@ function parseEventCapacity(raw){
   if(String(raw).trim()==="")return null;
   const n=Number(raw);return Number.isInteger(n)&&n>=1&&n<=1000000?n:NaN;
 }
-function capacityRemaining(state){return state.ev.max_attendees==null?Infinity:Math.max(0,Number(state.ev.max_attendees)-state.passes.length);}
+function capacityRemaining(state){return state.ev.max_attendees==null?Infinity:Math.max(0,Number(state.ev.max_attendees)-state.passes.length-Number(state.paymentSummary?.reserved_count||0));}
 function renderCapacity(state){
   const el=view.querySelector("#eventCapacity");if(!el)return;
   if(state.ev.max_attendees===undefined&&sb&&!localBackend.isDemoSession()){el.innerHTML='<p class="eo-overline">REGISTRATION CAPACITY</p><h3>Database upgrade required</h3><p>Apply the sessions and capacity SQL migration to configure limits.</p>';return;}
-  const max=state.ev.max_attendees,used=state.passes.length,left=capacityRemaining(state);
-  el.innerHTML='<div class="sc-cap-head"><div><p class="eo-overline">REGISTRATION CAPACITY</p><h3>'+ (max==null?"Unlimited":used.toLocaleString()+" / "+Number(max).toLocaleString())+'</h3><p>'+used.toLocaleString()+' issued · '+(max==null?"No limit":left.toLocaleString()+" remaining")+'</p></div>'+(canEvent("settings")?'<a class="orbit-btn" href="#/e/'+esc(state.ev.id)+'/edit">Edit limit</a>':"")+'</div>'+(max==null?"":'<div class="sc-track" role="progressbar" aria-label="Issued pass capacity" aria-valuemin="0" aria-valuemax="'+Number(max)+'" aria-valuenow="'+Math.min(used,Number(max))+'"><i style="width:'+Math.min(100,100*used/Number(max))+'%"></i></div><p class="ef-hint">'+(left===0?"Capacity reached. New pass issuance is blocked.":"Capacity counts issued passes, not gate occupancy.")+'</p>');
+  const max=state.ev.max_attendees,reserved=Number(state.paymentSummary?.reserved_count||0),used=state.passes.length+reserved,left=capacityRemaining(state);
+  el.innerHTML='<div class="sc-cap-head"><div><p class="eo-overline">REGISTRATION CAPACITY</p><h3>'+ (max==null?"Unlimited":used.toLocaleString()+" / "+Number(max).toLocaleString())+'</h3><p>'+state.passes.length.toLocaleString()+' issued · '+reserved.toLocaleString()+' reserved · '+(max==null?"No limit":left.toLocaleString()+" remaining")+'</p></div>'+(canEvent("settings")?'<a class="orbit-btn" href="#/e/'+esc(state.ev.id)+'/edit">Edit limit</a>':"")+'</div>'+(max==null?"":'<div class="sc-track" role="progressbar" aria-label="Issued and reserved seat capacity" aria-valuemin="0" aria-valuemax="'+Number(max)+'" aria-valuenow="'+Math.min(used,Number(max))+'"><i style="width:'+Math.min(100,100*used/Number(max))+'%"></i></div><p class="ef-hint">'+(left===0?"Capacity reached. New pass issuance is blocked.":"Capacity counts issued passes and approved unpaid reservations, not gate occupancy.")+'</p>');
 }
 function validateSession(ev,row){
   const start=Date.parse(row.starts_at),end=Date.parse(row.ends_at);
@@ -554,7 +554,7 @@ async function fetchAll(table, cols, eventId, extra = (q) => q) {
 }
 
 async function loadEventState(id) {
-  let ev, passes = [], scans = [];
+  let ev, passes = [], scans = [],paymentSummary=null;
   if (localBackend.isDemoSession() || !sb) {
     ev = localBackend.getEvent(id);
     if (!ev) return null;
@@ -565,16 +565,17 @@ async function loadEventState(id) {
     if (r.error) throw r.error;
     if (!r.data) return null;
     ev = {...r.data,gate_code:canEvent("gate")?eventAccess?.gate_code||"":"",team_role:eventAccess?.role};
-    [passes, scans] = await Promise.all([
+    const [loadedPasses,loadedScans,payment] = await Promise.all([
       fetchAll("gp_passes", "id,name,contact,tier,token,created_at", id),
       fetchAll("gp_scans", "id,pass_id,is_first,gate,scanned_at", id),
-    ]);
+      sb.rpc("gp_reg_payment_summary",{p_event:id}),
+    ]);passes=loadedPasses;scans=loadedScans;paymentSummary=payment.error?null:payment.data;
   }
   passes = (passes || []).filter(Boolean).map(p=>({...p,name:String(p.name??"Unnamed attendee"),contact:String(p.contact??""),created_at:String(p.created_at??"")}));
   scans = (scans || []).filter(Boolean);
   ev = {...ev,name:String(ev.name??"Untitled event"),club:String(ev.club??""),venue:String(ev.venue??""),gate_code:String(ev.gate_code??"")};
   passes.sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.name.localeCompare(b.name));
-  const state = { ev, passes, scans, first: new Map(), bounced: 0, upload: null, filter: "", filterStatus: "all", filterTier: "all", pageSize: 10, shown: 10 };
+  const state = { ev, passes, scans, paymentSummary, first: new Map(), bounced: 0, upload: null, filter: "", filterStatus: "all", filterTier: "all", pageSize: 10, shown: 10 };
   for (const s of scans) s.is_first ? state.first.set(s.pass_id, s) : state.bounced++;
   return state;
 }
@@ -609,7 +610,7 @@ async function eventView(id, version = routeVersion) {
   view.innerHTML=`<div id="organiserMilestone" class="experience-milestone-host" role="status" aria-live="polite"></div><div class="orbit-workspace eo-workspace">${orbitEventNav(id,"event")}<main class="orbit-work-main eo-main">
   <header class="eo-hero"><div class="eo-hero-art" id="poster" aria-hidden="true"></div><div class="eo-hero-content"><a href="#" class="eo-back">← All events</a><p class="eo-overline">ENTRYGO / EVENT COMMAND CENTRE</p><h1>${esc(ev.name)}<span>.</span></h1><p class="eo-host">${esc(ev.club||"Your event workspace")}</p><div class="eo-hero-meta"><span>${pmIcon("clock")} ${esc(date)}</span><span>${esc(ev.venue||"Venue not specified")}</span></div><div class="eo-hero-actions"><a class="orbit-btn orbit-primary" id="orbitOpenGate" ${ev.gate_code?`href="${esc(gateUrl(ev.gate_code))}" target="_blank" rel="noopener noreferrer"`:'aria-disabled="true"'}>Open gate scanner ↗</a><a class="orbit-btn" href="#/e/${esc(id)}/passes">Manage passes ↗</a><a class="eo-link" href="#/e/${esc(id)}/edit">Edit event</a><a class="orbit-btn" href="#/e/${esc(id)}/duplicate">Duplicate event ↗</a></div></div><div class="eo-hero-side"><img src="assets/img/logo.png?v=qr-2026" alt="" width="40" height="40"><span>EVENT OPERATIONS</span><strong class="lc-status lc-${lifecycle}">${esc(lifecycle)}</strong><small>${localBackend.isDemoSession()?"Local demo workspace":esc(ROLE_LABELS[eventAccess?.role]||"Authenticated workspace")}</small></div></header>
   <section class="orbit-panel lc-panel"><div class="lc-heading"><div><p class="eo-overline">EVENT LIFECYCLE / SCHEDULE</p><h2>${esc(lifecycle[0].toUpperCase()+lifecycle.slice(1))}</h2><p>${esc(date)} · ${esc(ev.event_template?ev.event_template.replaceAll("_"," "):"custom event")}</p></div><div class="orbit-actions">${(ev.lifecycle_mode!==undefined||localBackend.isDemoSession())?`<button id="lcToggle" class="orbit-btn orbit-primary" type="button">${(ev.lifecycle_mode||"published")==="published"?"Move to draft":"Publish event"}</button><button id="lcArchive" class="orbit-btn" type="button">${ev.lifecycle_mode==="archived"?"Restore as draft":"Archive event"}</button>`:'<a class="orbit-btn" href="#/e/'+esc(id)+'/edit">Configure schedule</a>'}</div></div><p class="ef-hint">${ev.ends_at?"Admissions close at the scheduled end.":"No end date is set for this existing event."} Draft and archived events cannot admit attendees. Published events allow early admission.</p><div id="lcDaily"></div></section><section class="eo-metrics" aria-label="Event statistics">${[["Issued passes","Total credentials","ticket"],["Checked in","Recorded admissions","check"],["Awaiting entry","Not yet admitted","clock"],["Admission rate","Share checked in","chart"]].map(([label,sub,ico],i)=>`<article class="eo-metric"><span class="eo-metric-icon">${pmIcon(ico)}</span><p>${label}</p><strong id="orbitMetric${i}">${esc(String(orbitCounts(state)[i]))}</strong><small>${sub}</small>${i===3?'<div class="eo-mini-track"><i id="eoProgress"></i></div>':""}</article>`).join("")}</section>
-  <section id="eventCapacity" class="orbit-panel sc-capacity" aria-live="polite"></section><section class="orbit-panel sc-agenda-link"><div><p class="eo-overline">REGISTRATION / APPLICATIONS</p><h3>Public registration</h3><p>Publish a custom form, review applications and issue passes only after approval.</p></div><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/registrations">Manage registrations ↗</a></section><section class="orbit-panel sc-agenda-link"><div><p class="eo-overline">PROGRAMME / AGENDA</p><h3>Session management</h3><p>Plan talks, workshops and parallel tracks within this event.</p></div><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/sessions">Manage sessions ↗</a></section><div class="eo-section-head"><div><p class="eo-overline">01 / EVENT OPERATIONS</p><h2>Run your event</h2></div><button id="eoRefresh" class="orbit-btn" type="button">${pmIcon("refresh")} Refresh data</button></div>
+  <section id="eventCapacity" class="orbit-panel sc-capacity" aria-live="polite"></section><section class="orbit-panel sc-agenda-link"><div><p class="eo-overline">REGISTRATION / APPLICATIONS</p><h3>Public registration</h3><p>Publish a custom form, review applications and issue passes after approval and verified payment when required.</p></div><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/registrations">Manage registrations ↗</a></section><section class="orbit-panel sc-agenda-link"><div><p class="eo-overline">PROGRAMME / AGENDA</p><h3>Session management</h3><p>Plan talks, workshops and parallel tracks within this event.</p></div><a class="orbit-btn orbit-primary" href="#/e/${esc(id)}/sessions">Manage sessions ↗</a></section><div class="eo-section-head"><div><p class="eo-overline">01 / EVENT OPERATIONS</p><h2>Run your event</h2></div><button id="eoRefresh" class="orbit-btn" type="button">${pmIcon("refresh")} Refresh data</button></div>
   <div class="eo-operations"><section class="orbit-panel eo-panel eo-registration"><div class="eo-panel-head"><span class="eo-panel-icon">${pmIcon("ticket")}</span><div><h3>Issue digital passes</h3><p>Import registrations or add attendees individually.</p></div></div><div id="regSlot" class="stack"></div><div class="eo-directory-link"><div><strong id="pcount">${esc(plural(state.passes.length,"pass","passes"))}</strong><small>Manage, filter and print your credentials.</small></div><a class="orbit-btn" href="#/e/${esc(id)}/passes">Pass management ↗</a></div></section>
   <section class="orbit-panel eo-panel eo-gate"><div class="eo-panel-head"><span class="eo-panel-icon">${pmIcon("shield")}</span><div><h3>Staff gate access</h3><p>Share only with authorised gate staff.</p></div></div><div class="gatebox" id="gatebox"></div></section></div>
   <div class="eo-section-head"><div><p class="eo-overline">02 / ADMISSION INTELLIGENCE</p><h2>Attendance &amp; activity</h2></div><span class="eo-context" id="egScanSync" role="status">${localBackend.isDemoSession()?"Demo records":"Recorded scan data"}</span></div>
@@ -1608,11 +1609,19 @@ function startLive(state) {
     if(!current()||polling||document.hidden)return;
     polling=true;const before=revision;
     try {
-      const scans=await fetchAll("gp_scans","id,pass_id,is_first,gate,scanned_at",id);
+      const [scans,payment]=await Promise.all([fetchAll("gp_scans","id,pass_id,is_first,gate,scanned_at",id),sb.rpc("gp_reg_payment_summary",{p_event:id})]);
       if(!current()||before!==revision)return;
+      let paymentChanged=false;
+      if(!payment.error&&payment.data&&JSON.stringify(state.paymentSummary)!==JSON.stringify(payment.data)){
+        const passes=await fetchAll("gp_passes","id,name,contact,tier,token,created_at",id);
+        if(!current()||before!==revision)return;
+        const known=new Map(state.passes.map(p=>[p.id,p]));for(const p of passes)if(!known.has(p.id))known.set(p.id,p);
+        state.passes=Array.from(known.values()).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))||String(a.name).localeCompare(String(b.name)));
+        state.paymentSummary=payment.data;paymentChanged=true;
+      }
       syncStatus(true);
       const known=new Set(state.scans.map(x=>x.id));
-      if(scans.length===state.scans.length && scans.every(x=>known.has(x.id)))return;
+      if(!paymentChanged&&scans.length===state.scans.length && scans.every(x=>known.has(x.id)))return;
       state.scans=scans;state.first=new Map();state.bounced=0;
       for(const s of scans)s.is_first?state.first.set(s.pass_id,s):state.bounced++;
       refresh();
