@@ -19,7 +19,8 @@ function syncPrintPreview() {
   return true;
 }
 function openPrintPreview() {
-  if (!printDialog || !syncPrintPreview()) return;
+  if (!printDialog) { window.print(); return; }
+  if (!syncPrintPreview()) return;
   if (printDialog.hasAttribute("open")) return;
   if (typeof printDialog.showModal === "function") printDialog.showModal();
   else { printDialog.setAttribute("open",""); printDialog.querySelector("#walletPrintClose")?.focus(); }
@@ -204,7 +205,7 @@ function render(p, offline) {
   const accent = safeAccent(ev.brand_accent);
   const title = local ? "Demo pass" : offline ? "Cached pass" : used ? "Checked in" : closed ? "Admission closed" : "Not yet checked in";
   const label = offline ? "Status not confirmed" : local ? "Local preview only" : used ? "Admission recorded" : closed ? "Admission unavailable" : "Ready to present";
-  const short = token.length > 12 ? token.slice(0,6) + "•••" + token.slice(-4) : token;
+  const short = token.length > 12 ? token.slice(0,6) + "•••" + token.slice(-4) : token.slice(0,4) + "•••" + token.slice(-3);
   const qr = used || closed ? "" : qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"QR entry pass for " + p.name});
   document.title = "Your digital pass · EntryGo";
   view.classList.add("wallet-has-print");
