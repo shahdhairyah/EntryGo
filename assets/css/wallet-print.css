@@ -1,0 +1,114 @@
+/* Dedicated, ink-friendly attendee credential. Wallet and gate UI remain independent. */
+.eg-wallet .wallet-print-sheet{display:none}
+.eg-wallet #walletPrint{border-color:#74965b;background:linear-gradient(135deg,#243b2e,#192a39);color:#d9f7bd;text-align:left;justify-content:flex-start}
+.eg-wallet #walletPrint span{display:grid;gap:3px}
+.eg-wallet #walletPrint small{color:#b3c6bc;font-size:10px;font-weight:500}
+.eg-wallet #walletPrint:hover{background:#30483a}
+.wallet-print-dialog:not([open]){display:none}
+.wallet-print-dialog{position:fixed;inset:0;margin:auto;padding:0;width:min(960px,94vw);max-height:92dvh;background:#111c29;color:#eff5f8;border:1px solid #3a4e5e;border-radius:22px;box-shadow:0 32px 100px #0009;overflow:auto;overscroll-behavior:contain}
+.wallet-print-dialog::backdrop{background:#02070bd9}
+.wp-dialog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:22px 26px 17px;border-bottom:1px solid #2b3b4b}
+.wp-dialog-head h2{font:780 clamp(24px,4vw,36px)/1.12 system-ui;letter-spacing:-.045em;margin:0 0 5px}
+.wp-dialog-head p:not(.wallet-kicker){font-size:13px;color:#aab9c8;margin:0}
+.wp-dialog-close{flex:none;border:1px solid #405365;border-radius:12px;background:#1c2b39;color:#eff5f8;font-size:25px;line-height:1;width:42px;height:42px;cursor:pointer}
+.wp-preview-scroll{overflow:auto;padding:22px;background:#dbe1e5}
+.eg-wallet .wallet-print-preview .wallet-print-sheet{display:block;max-width:780px;min-width:0;margin:0 auto;padding:18px;background:#fff;box-shadow:0 10px 30px #20304020}
+.wp-dialog-actions{display:flex;gap:20px;align-items:center;justify-content:space-between;padding:18px 26px;border-top:1px solid #2b3b4b}
+.wp-dialog-actions p{font-size:12px;color:#bac8d3;max-width:480px;line-height:1.6;margin:0}
+.wp-confirm{flex:none;min-height:48px;padding-inline:18px}
+
+/* Paper credential shared by preview and native print. Explicit colors also work without background printing. */
+.wallet-print-sheet{color-scheme:light;font:500 14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#162526;overflow-wrap:anywhere}
+.wallet-print-sheet *{box-sizing:border-box}
+.wallet-print-sheet h2,.wallet-print-sheet h3{font-family:inherit}
+.wallet-print-sheet .pp-ticket{border:1.5px solid #253a37;border-top:5px solid #24735a;background:#fff;color:#162526;border-radius:13px;overflow:hidden}
+.pp-brandline{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:19px 23px;border-bottom:1px solid #cbd7d2}
+.pp-brand{display:flex;align-items:center;gap:9px;min-width:0}
+.pp-brand img{display:block;flex:none;width:38px;height:38px;object-fit:contain}
+.pp-brand strong{display:block;font-size:26px;line-height:1;letter-spacing:-.075em;font-weight:850;color:#162526}
+.pp-brand strong span{color:#24735a}
+.pp-brand small,.pp-serial span,.pp-overline,.pp-tier span,.pp-reference span,.pp-status span{display:block;color:#46625a;font-size:10px;letter-spacing:.11em;font-weight:800;text-transform:uppercase}
+.pp-brand small{margin-top:4px;font-size:8px}
+.pp-serial{text-align:right;flex:none}
+.pp-serial strong{display:block;margin-top:3px;font-size:12px;letter-spacing:.035em}
+.pp-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:25px 24px 23px;background:#edf5ef;min-width:0}
+.pp-hero-main{min-width:0;flex:1}
+.pp-hero .pp-overline{margin:0 0 7px}
+.pp-event{font:850 36px/1.03 system-ui,sans-serif;letter-spacing:-.045em;color:#142e27;margin:0;overflow-wrap:anywhere}
+.pp-event.pp-text-medium{font-size:29px}.pp-event.pp-text-long{font-size:23px}
+.pp-tagline{margin:9px 0 0;color:#365d50;font-size:12px}
+.pp-hero-mark{display:grid;grid-template-columns:repeat(2,20px);grid-template-rows:repeat(2,20px);gap:5px;flex:none;transform:rotate(-10deg);margin:5px}
+.pp-hero-mark i{border:2px solid #24735a;border-radius:4px}.pp-hero-mark i:nth-child(2){border-radius:50%}.pp-hero-mark i:nth-child(3){background:#24735a}.pp-hero-mark i:nth-child(4){border-style:dashed}
+.pp-divider{display:flex;align-items:center;gap:10px;padding:0 23px;color:#46625a}
+.pp-divider span{flex:1;border-top:1px dashed #819b8e}
+.pp-divider b{font-size:9px;letter-spacing:.16em;padding:8px 0}
+.pp-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,218px);align-items:stretch;padding:8px 23px 20px}
+.pp-details{min-width:0;padding:2px 22px 4px 0}
+.pp-details>.pp-overline{margin:0 0 5px}
+.pp-holder{font:800 28px/1.12 system-ui,sans-serif;letter-spacing:-.035em;margin:0 0 13px;color:#162526}
+.pp-holder.pp-text-medium{font-size:23px}.pp-holder.pp-text-long{font-size:18px}
+.pp-tier{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid #9db4a7;border-radius:5px;padding:6px 9px;margin:0 0 15px;max-width:100%}
+.pp-tier span{font-size:8px}.pp-tier strong{font-size:12px;color:#214c3b}
+.pp-meta{display:grid;gap:12px;margin:0}
+.pp-meta>div{display:grid;grid-template-columns:19px minmax(0,1fr);gap:2px 8px;align-items:start}
+.pp-meta svg{grid-row:span 2;width:17px;height:17px;color:#24735a}
+.pp-meta dt{font-size:9px;font-weight:800;letter-spacing:.09em;color:#46625a}
+.pp-meta dd{grid-column:2;margin:0;font-size:13px;line-height:1.35;font-weight:620;color:#162526;overflow-wrap:anywhere}
+.pp-stub{border-left:1px dashed #819b8e;padding:4px 0 0 20px;text-align:center;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pp-stub>.pp-overline{margin:0 0 7px}
+.pp-qr{width:min(100%,200px);aspect-ratio:1;background:#fff;border:1px solid #c3d1c9;padding:3px;border-radius:7px;display:grid;place-items:center;margin:0 auto 8px}
+.pp-qr svg{display:block;width:100%;height:100%;max-width:none;background:#fff;shape-rendering:crispEdges}
+.pp-scan-label{font-size:11px;letter-spacing:.08em}
+.pp-stub-copy{margin:3px 0 12px;font-size:11px;line-height:1.35;color:#46625a}
+.pp-reference{border-top:1px solid #cbd7d2;padding:8px 0 0;width:100%}
+.pp-reference span{font-size:8px}
+.pp-reference strong{font:700 12px/1.4 ui-monospace,monospace;display:block;margin-top:2px;color:#253a37}
+.pp-no-qr{width:100%;border:1px solid #bfaaa0;border-radius:8px;padding:18px 9px;margin:3px 0 12px;color:#653d29}
+.pp-no-qr svg{display:block;width:31px;height:31px;margin:0 auto 8px}
+.pp-no-qr strong{display:block;font-size:15px}.pp-no-qr p{margin:5px 0 0;font-size:11px}
+.pp-status{margin:0 23px 17px;padding:10px 12px;border:1px solid #8eae9b;border-left:4px solid #24735a;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f0f6f1}
+.pp-status strong{display:block;font-size:14px;color:#214c3b}
+.pp-status span{font-size:8px}
+.pp-status p{font-size:9px;font-weight:800;letter-spacing:.055em;text-align:right;margin:0;color:#214c3b}
+.pp-status-warning{background:#fff6e9;border-color:#c3a178;border-left-color:#98632c}
+.pp-status-warning strong,.pp-status-warning p,.pp-status-warning span{color:#784821}
+.pp-footer{border-top:1px solid #cbd7d2;display:flex;justify-content:space-between;align-items:center;gap:15px;padding:12px 23px}
+.pp-footer strong,.pp-footer>span{font-size:10px;letter-spacing:.075em;font-weight:850;color:#214c3b}
+.pp-footer p{font-size:10px;color:#46625a;line-height:1.45;margin:3px 0 0}
+.pp-footer>span{flex:none}
+.pp-paper-note{text-align:center;margin:11px 0 0;font-size:9px;color:#526963;font-weight:700;letter-spacing:.12em}
+@media screen and (max-width:600px){
+  .wallet-print-dialog{width:96vw;max-height:94dvh;border-radius:15px}
+  .wp-dialog-head,.wp-dialog-actions{padding:15px}
+  .wp-preview-scroll{padding:10px}
+  .eg-wallet .wallet-print-preview .wallet-print-sheet{padding:9px}
+  .pp-brandline,.pp-hero,.pp-footer{padding:12px}
+  .pp-brand strong{font-size:22px}.pp-brand img{width:30px;height:30px}
+  .pp-serial span{font-size:7px}.pp-serial strong{font-size:9px}
+  .pp-hero-mark{grid-template-columns:repeat(2,13px);grid-template-rows:repeat(2,13px);gap:3px}
+  .pp-event{font-size:26px}.pp-event.pp-text-medium{font-size:21px}.pp-event.pp-text-long{font-size:18px}
+  .pp-main{grid-template-columns:1fr;padding:4px 12px 12px}
+  .pp-details{padding:0 0 14px}.pp-holder{font-size:24px}
+  .pp-stub{border-left:0;border-top:1px dashed #819b8e;padding:12px 0 0}
+  .pp-divider{padding:0 12px}.pp-status{margin:0 12px 12px;align-items:start}
+  .pp-footer{align-items:start}.pp-footer>span{font-size:8px}
+  .wp-dialog-actions{flex-direction:column;align-items:stretch;gap:10px}
+}
+@media print{
+  @page{size:A4 portrait;margin:13mm}
+  html,body.eg-wallet{margin:0!important;padding:0!important;background:#fff!important;color:#162526!important;min-height:0!important;overflow:visible!important;color-scheme:light!important}
+  .eg-wallet .wallet-shell,.eg-wallet #walletMain,.eg-wallet #view{display:block!important;width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important}
+  .eg-wallet .eg-shell-header,.eg-wallet .eg-shell-footer,.eg-wallet .wallet-skip,.eg-wallet .wallet-print-dialog,.eg-wallet #walletStatus{display:none!important}
+  .eg-wallet #view.wallet-has-print>:not(.wallet-print-sheet){display:none!important}
+  .eg-wallet #view.wallet-has-print>.wallet-print-sheet{display:block!important;width:100%;max-width:180mm;margin:0 auto;padding:0;color:#162526!important;background:#fff!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .wallet-print-sheet .pp-ticket{border-radius:3mm;break-inside:avoid-page;page-break-inside:avoid}
+  .pp-brandline{padding:5mm 6mm}.pp-hero{padding:7mm 6mm 6mm}
+  .pp-event{font-size:26pt}.pp-event.pp-text-medium{font-size:21pt}.pp-event.pp-text-long{font-size:17pt}
+  .pp-holder{font-size:21pt}.pp-holder.pp-text-medium{font-size:17pt}.pp-holder.pp-text-long{font-size:14pt}
+  .pp-main{grid-template-columns:minmax(0,1fr) 57mm;padding:2mm 6mm 5mm}
+  .pp-details{padding-right:5mm}.pp-stub{padding-left:4mm}
+  .pp-qr{width:50mm;max-width:100%;height:50mm;padding:1mm;border-radius:1.5mm;break-inside:avoid}
+  .pp-meta dd{font-size:10pt}
+  .pp-status{margin:0 6mm 4mm}.pp-footer{padding:3mm 6mm}
+  .pp-paper-note{font-size:8pt}
+}

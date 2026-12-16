@@ -1,5 +1,5 @@
 // EntryGo Offline Service Worker (Network-First with Offline Local Cache Fallback)
-const CACHE_NAME = "entrygo-pwa-payment-ready-42";
+const CACHE_NAME = "entrygo-pwa-print-studio-43";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -25,6 +25,7 @@ const ASSETS_TO_CACHE = [
   "./assets/css/studio.css",
   "./assets/css/noir.css",
   "./assets/css/wallet.css",
+  "./assets/css/wallet-print.css",
   "./assets/css/orbit.css",
   "./assets/css/experience.css",
   "./assets/css/gate-responsive.css",
