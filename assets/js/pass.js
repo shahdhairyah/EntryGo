@@ -4,6 +4,34 @@ import { countdownParts } from "./experience.js";
 
 const view = document.getElementById("view");
 const status = document.getElementById("walletStatus");
+const printDialog = document.getElementById("walletPrintDialog");
+const printPreview = document.getElementById("walletPrintPreview");
+function closePrintPreview(restore=true) {
+  if (!printDialog?.hasAttribute("open")) return;
+  if (typeof printDialog.close === "function") printDialog.close();
+  else printDialog.removeAttribute("open");
+  if (restore) view.querySelector("#walletPrint")?.focus({preventScroll:true});
+}
+function syncPrintPreview() {
+  const sheet = view.querySelector(".wallet-print-sheet");
+  if (!sheet) { if(printPreview) printPreview.replaceChildren(); closePrintPreview(false); return false; }
+  if (printPreview) printPreview.replaceChildren(sheet.cloneNode(true));
+  return true;
+}
+function openPrintPreview() {
+  if (!printDialog || !syncPrintPreview()) return;
+  if (printDialog.hasAttribute("open")) return;
+  if (typeof printDialog.showModal === "function") printDialog.showModal();
+  else { printDialog.setAttribute("open",""); printDialog.querySelector("#walletPrintClose")?.focus(); }
+}
+printDialog?.querySelector("#walletPrintClose")?.addEventListener("click",()=>closePrintPreview());
+printDialog?.querySelector("#walletPrintConfirm")?.addEventListener("click",()=>{
+  if (!view.querySelector(".wallet-print-sheet")) { closePrintPreview(); return; }
+  closePrintPreview();
+  window.print();
+});
+printDialog?.addEventListener("cancel",e=>{e.preventDefault();closePrintPreview();});
+printDialog?.addEventListener("click",e=>{if(e.target===printDialog){const rect=printDialog.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)closePrintPreview();}});
 const local = !configured || localBackend.isDemoSession();
 let token = "";
 try { const raw = location.hash.slice(1); token = decodeURIComponent(raw.startsWith("/") ? raw.slice(1) : raw).trim(); } catch {}
@@ -82,6 +110,8 @@ function missing(title, body, retry = true) {
   const key = "error:" + title + body;
   if (signature === key) return;
   signature = key; state = null;
+  view.classList.remove("wallet-has-print");
+  closePrintPreview(false);if(printPreview)printPreview.replaceChildren();
   stopScanMode();
   document.title = "Digital pass · EntryGo";
   view.innerHTML = `<section class="wallet-error-state"><div class="wallet-error-icon">${icon("ticket")}</div><p class="wallet-kicker">ENTRYGO / DIGITAL ACCESS</p><h1>${esc(title)}</h1><p>${esc(body)}</p><div class="wallet-error-actions">${retry ? '<button class="wallet-button wallet-primary" id="walletRetry" type="button">Try again</button>' : ""}<a class="wallet-button" href="../">Return to EntryGo ↗</a></div></section>`;
@@ -120,7 +150,7 @@ async function load(manual = false) {
       state = {pass:p, offline}; signature = key;
       render(p,offline);
       if (wasExpanded && !p.checked_in_at) view.querySelector("#walletExpand")?.click();
-      else if (priorFocus) view.querySelector("#" + (["walletExpand","walletCopy","walletShare","walletPrint","walletRefresh"].includes(priorFocus) ? priorFocus : "walletRefresh"))?.focus({preventScroll:true});
+      else if (priorFocus && !printDialog?.hasAttribute("open")) view.querySelector("#" + (["walletExpand","walletCopy","walletShare","walletPrint","walletRefresh"].includes(priorFocus) ? priorFocus : "walletRefresh"))?.focus({preventScroll:true});
       announce(offline ? "Cached pass. Current status could not be confirmed." : p.checked_in_at ? "This pass has been used." : local ? "Local demo pass." : "Pass loaded. Not yet checked in.");
     }
     const sync = view.querySelector("#walletSync");
@@ -133,6 +163,40 @@ async function load(manual = false) {
     view.setAttribute("aria-busy","false");
   }
 }
+// Dedicated paper credential. No payment details or complete pass reference are printed.
+function paperTicket(p,{offline,used,closed,tier,short,qr}){
+  const ev=p.event;
+  const admission=used?"Already checked in":closed?"Admission unavailable":"Not yet checked in";
+  const note=local?"LOCAL DEMO — NOT VALID FOR ADMISSION":offline?"CACHED DETAILS — VERIFY ONLINE":used?"SINGLE-ENTRY PASS ALREADY USED":closed?"EVENT NOT OPEN FOR ADMISSION":"GATE VERIFICATION REQUIRED";
+  const warning=local||offline||used||closed;
+  const eventClass=ev.name.length>100?" pp-text-long":ev.name.length>55?" pp-text-medium":"";
+  const holderClass=p.name.length>85?" pp-text-long":p.name.length>40?" pp-text-medium":"";
+  return `<section class="wallet-print-sheet" aria-label="Print-ready event pass">
+    <article class="pp-ticket">
+      <header class="pp-brandline"><div class="pp-brand"><img src="../assets/img/logo.png" alt="" width="38" height="38"><div><strong>EntryGo<span>.</span></strong><small>EVENT ACCESS SYSTEM</small></div></div><div class="pp-serial"><span>ADMISSION CREDENTIAL</span><strong>SINGLE ENTRY / 01</strong></div></header>
+      <div class="pp-hero"><div class="pp-hero-main"><p class="pp-overline">${esc(ev.club||"EVENT ADMISSION")}</p><h2 class="pp-event${eventClass}">${esc(ev.name)}</h2>${ev.brand_tagline?`<p class="pp-tagline">${esc(ev.brand_tagline)}</p>`:""}</div><div class="pp-hero-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+      <div class="pp-divider" aria-hidden="true"><span></span><b>ACCESS PASS</b><span></span></div>
+      <div class="pp-main">
+        <div class="pp-details"><p class="pp-overline">ISSUED TO / PASS HOLDER</p><h3 class="pp-holder${holderClass}">${esc(p.name)}</h3>
+          <div class="pp-tier"><span>ACCESS CATEGORY</span><strong>${esc(tier.label)}</strong></div>
+          <dl class="pp-meta">
+            <div>${icon("calendar")}<dt>START DATE &amp; TIME</dt><dd>${esc(ev.starts_at?fmtWhen(ev.starts_at):"To be announced")}</dd></div>
+            ${ev.ends_at?`<div>${icon("calendar")}<dt>END DATE &amp; TIME</dt><dd>${esc(fmtWhen(ev.ends_at))}</dd></div>`:""}
+            <div>${icon("pin")}<dt>EVENT VENUE</dt><dd>${esc(ev.venue||"Ask your organiser")}</dd></div>
+            ${used?`<div>${icon("check")}<dt>CHECK-IN RECORDED</dt><dd>${esc(fmtWhen(p.checked_in_at))}${p.gate?" · "+esc(p.gate):""}</dd></div>`:""}
+          </dl>
+        </div>
+        <aside class="pp-stub"><p class="pp-overline">GATE / VERIFICATION</p>
+          ${qr?`<div class="pp-qr">${qr}</div><strong class="pp-scan-label">SCAN AT ENTRANCE</strong><p class="pp-stub-copy">Present this QR to authorised gate staff.</p>`:`<div class="pp-no-qr">${icon(used?"check":"ticket")}<strong>${esc(admission)}</strong><p>No active QR available.</p></div>`}
+          <div class="pp-reference"><span>PASS REFERENCE</span><strong>${esc(short)}</strong></div>
+        </aside>
+      </div>
+      <div class="pp-status${warning?" pp-status-warning":""}"><div><span>ADMISSION STATUS</span><strong>${esc(admission)}</strong></div><p>${esc(note)}</p></div>
+      <footer class="pp-footer"><div><strong>ONE PASS. ONE ENTRY.</strong><p>Keep this credential private. Admission is confirmed by the gate scanner. A printed copy or screenshot is not proof of admission.</p></div><span>ENTRYGO.LIVE</span></footer>
+    </article>
+    <p class="pp-paper-note">DIGITAL EVENT CREDENTIAL / ENTRYGO &nbsp; • &nbsp; ${local?"DEMO COPY":"ATTENDEE COPY"}</p>
+  </section>`;
+}
 function render(p, offline) {
   const ev = p.event, used = !!p.checked_in_at;
   const closed=["draft","archived"].includes(ev.lifecycle_mode)||Boolean(ev.ends_at&&Date.parse(ev.ends_at)<=Date.now());
@@ -143,6 +207,7 @@ function render(p, offline) {
   const short = token.length > 12 ? token.slice(0,6) + "•••" + token.slice(-4) : token;
   const qr = used || closed ? "" : qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"QR entry pass for " + p.name});
   document.title = "Your digital pass · EntryGo";
+  view.classList.add("wallet-has-print");
   view.innerHTML = `
   <section class="wallet-intro"><div><p class="wallet-kicker">YOUR EVENT / YOUR ACCESS</p><h1>Your digital pass<span>.</span></h1><p>Keep this link private. Show your pass to the gate team.</p></div><div class="wallet-sync" id="walletSync">Checking status…</div></section>
   ${offline || local ? `<div class="wallet-notice" role="status"><strong>${local ? "Local demo — not for real admission" : "Connection unavailable"}</strong><span>${local ? "This pass belongs to the browser's demo data." : "Showing saved details. Gate staff must confirm your current status online."}</span></div>` : ""}
@@ -163,12 +228,14 @@ function render(p, offline) {
     </article>
     <aside class="wallet-sidebar">
       <section class="wallet-panel"><p class="wallet-kicker">01 / ADMISSION</p><h2>${esc(label)}</h2><p>${used ? "Your recorded check-in is shown on the ticket." : "Present your QR to the gate team. Admission is confirmed by their scanner, not by this page."}</p><div class="wallet-rule"></div><h3>Before you arrive</h3><ol class="wallet-steps"><li><b>01</b><span>Keep your pass link available.</span></li><li><b>02</b><span>Turn up your screen brightness.</span></li><li><b>03</b><span>Wait for staff to confirm admission.</span></li></ol></section>
-      <section class="wallet-panel"><p class="wallet-kicker">02 / PASS TOOLS</p><div class="wallet-tools"><button class="wallet-button" id="walletCopy" type="button">${icon("copy")} Copy private link</button><button class="wallet-button" id="walletShare" type="button">${icon("share")} Share pass link</button><button class="wallet-button" id="walletPrint" type="button">${icon("print")} Print / Save as PDF</button><button class="wallet-button" id="walletRefresh" type="button">${icon("refresh")} Refresh status</button></div><p class="wallet-feedback" id="walletFeedback" role="status"></p><p class="wallet-small">Share only with the intended pass holder. A production pass is accepted once.</p></section>
+      <section class="wallet-panel"><p class="wallet-kicker">02 / PASS TOOLS</p><div class="wallet-tools"><button class="wallet-button" id="walletCopy" type="button">${icon("copy")} Copy private link</button><button class="wallet-button" id="walletShare" type="button">${icon("share")} Share pass link</button><button class="wallet-button" id="walletPrint" type="button">${icon("print")} <span>Print / Save as PDF<small>Premium ticket preview</small></span></button><button class="wallet-button" id="walletRefresh" type="button">${icon("refresh")} Refresh status</button></div><p class="wallet-feedback" id="walletFeedback" role="status"></p><p class="wallet-small">Share only with the intended pass holder. A production pass is accepted once.</p></section>
       <section class="wallet-panel wallet-help"><p class="wallet-kicker">03 / NEED HELP?</p><h3>Contact your organiser.</h3><p>For incorrect event details, a missing pass or admission questions, reach out to your event organiser.</p><a href="mailto:entrygo@shahdhairyah.in">Technical support ↗</a></section>
     </aside>
   </div>
   ${used || closed ? "" : `<dialog class="wallet-qr-dialog experience-scan-dialog" id="walletQrDialog" aria-labelledby="walletQrTitle"><form method="dialog"><button class="wallet-close" aria-label="Close enlarged QR" type="submit">×</button></form><p class="wallet-kicker">ENTRYGO / SMART SCAN MODE</p><h2 id="walletQrTitle">Ready to scan</h2><p class="experience-scan-name">${esc(p.name)}</p><div class="wallet-qr-frame">${qr}</div><p>${offline ? "Cached pass · verify online" : local ? "Local demo only" : "Wait for staff to confirm entry."}</p><p class="experience-brightness-note">For best results, turn up your device brightness. This mode keeps your screen awake on supported browsers.</p></dialog>`}
+  ${paperTicket(p,{offline,used,closed,tier,short,qr})}
   `;
+  if(printDialog?.hasAttribute("open"))syncPrintPreview();
   tickCountdown();
   const cover = view.querySelector(".wallet-cover-image");
   cover.style.backgroundImage = "url(" + JSON.stringify(artUrl(ev.art)) + ")";
@@ -194,7 +261,7 @@ function render(p, offline) {
       else announce(await copyText(passUrl(token)) ? "Link copied for sharing." : "Sharing is unavailable.");
     } catch(e) { if(e.name !== "AbortError") announce("Unable to share. Try copying the link."); }
   });
-  view.querySelector("#walletPrint").addEventListener("click", () => window.print());
+  view.querySelector("#walletPrint").addEventListener("click", openPrintPreview);
   view.querySelector("#walletRefresh").addEventListener("click", () => load(true));
 }
 window.addEventListener("hashchange", () => location.reload());
