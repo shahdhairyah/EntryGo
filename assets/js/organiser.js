@@ -148,7 +148,7 @@ function route() {
   const emailStr = session?.user?.email || "organiser";
   const userInit = (emailStr[0] || "O").toUpperCase();
   const isDemo = localBackend.isDemoSession();
-  roleEl.innerHTML = `<details class="orbit-account"><summary aria-label="Account menu"><span class="orbit-avatar">${esc(userInit)}</span><span class="orbit-account-name">Account</span><span aria-hidden="true">⌄</span></summary><div class="orbit-account-menu"><p class="orbit-kicker">SIGNED IN ${isDemo ? "· DEMO" : ""}</p><p class="orbit-email">${esc(emailStr)}</p><a href="#/profile">My profile ↗</a><a href="#/invitations">Team invitations ↗</a><a href="#/new">Create event ↗</a><button type="button" id="signout">Sign out</button></div></details>`;
+  roleEl.innerHTML = `<details class="orbit-account"><summary aria-label="Account menu"><span class="orbit-avatar">${esc(userInit)}</span><span class="orbit-account-name">Account</span><span aria-hidden="true">⌄</span></summary><div class="orbit-account-menu"><p class="orbit-kicker">SIGNED IN ${isDemo ? "· DEMO" : ""}</p><p class="orbit-email">${esc(emailStr)}</p><a href="#/profile">My profile ↗</a><a href="admin.html">Global admin ↗</a><a href="#/invitations">Team invitations ↗</a><a href="#/new">Create event ↗</a><button type="button" id="signout">Sign out</button></div></details>`;
   roleEl.querySelector("#signout").addEventListener("click", async () => {
     localBackend.setDemoSession(false);
     if (sb) await sb.auth.signOut();

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Global Admin · EntryGo</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color-scheme:dark;background:#080f1d;color:#edf3ff}*{box-sizing:border-box}body{margin:0}a{color:#69e4cb}button,input,select{font:inherit}button{cursor:pointer}header{padding:18px max(20px,calc((100vw - 1200px)/2));display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #243047;background:#0e192b}header b{font-size:22px}header b span{color:#5ce6c6}.shell{max-width:1200px;margin:auto;padding:30px 20px}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.05em;margin:6px 0}p{color:#9eafc8}.eyebrow{color:#5ce6c6;font-size:12px;letter-spacing:.18em;font-weight:800}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:28px 0}.stat,.panel{background:#111d30;border:1px solid #293951;border-radius:18px;padding:20px}.stat small{display:block;color:#9eafc8;margin-bottom:10px}.stat strong{font-size:32px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.toolbar input{flex:1;min-width:200px}input,select{background:#0a1424;color:#fff;border:1px solid #34455f;border-radius:10px;padding:12px}.btn{background:#5ce6c6;color:#09251f;border:0;border-radius:10px;padding:12px 16px;font-weight:700}.secondary{background:#26364e;color:#eaf1ff}.panel{margin:18px 0;overflow:auto}.panel h2{margin:0 0 12px}table{border-collapse:collapse;width:100%;min-width:700px}th,td{padding:13px 10px;text-align:left;border-bottom:1px solid #293951;font-size:13px}th{color:#9eafc8;font-weight:600}td a{font-weight:700}.pill{border-radius:50px;padding:5px 9px;background:#223a44;color:#77e9d3}#message{min-height:24px}#message.error{color:#ffa3b0}.pagination{display:flex;gap:12px;align-items:center;margin:16px 0}.pagination button:disabled{opacity:.35;cursor:not-allowed}.hidden{display:none!important}dialog{background:#111d30;color:#fff;border:1px solid #34455f;border-radius:18px;width:min(800px,95vw);max-height:85vh}dialog::backdrop{background:#020711d9}dialog .toolbar{justify-content:space-between}footer{color:#8092ac;text-align:center;padding:30px}button:focus-visible,a:focus-visible{outline:2px solid #5ce6c6;outline-offset:3px}@media(max-width:600px){header{padding:16px}.shell{padding:20px 12px}.panel{padding:14px}}
+</style>
+<script defer src="config.js"></script><script defer src="vendor/supabase.js"></script>
+</head>
+<body>
+<header><b>EntryGo<span>.</span> / Admin</b><a href="./">← Workspace</a></header>
+<main class="shell">
+<p class="eyebrow">PLATFORM OPERATIONS / RESTRICTED</p><h1>Global overview<span style="color:#5ce6c6">.</span></h1>
+<p>All events, organisers, attendance and operational activity in one secure workspace.</p>
+<p id="message" role="status">Checking administrator access…</p>
+<div id="dashboard" class="hidden">
+<section class="stats" id="stats" aria-label="Platform statistics"></section>
+<section class="panel"><h2>Events & organisers</h2>
+<form id="filters" class="toolbar"><input id="search" aria-label="Search events or organisers" placeholder="Search event, organiser email, club…"><select id="status" aria-label="Event status"><option value="all">All events</option><option value="upcoming">Upcoming</option><option value="past">Past</option></select><button class="btn" type="submit">Search</button><button class="btn secondary" id="refresh" type="button">Refresh</button></form>
+<table><thead><tr><th>Event</th><th>Organiser</th><th>Date</th><th>Passes</th><th>Checked in</th><th>Attendance</th><th>Actions</th></tr></thead><tbody id="events"></tbody></table>
+<div class="pagination"><button class="btn secondary" id="prev" type="button">Previous</button><span id="page"></span><button class="btn secondary" id="next" type="button">Next</button></div></section>
+<section class="panel"><div class="toolbar"><h2>Activity log</h2><button class="btn secondary" id="activityRefresh" type="button">Refresh activity</button></div><table><thead><tr><th>Time</th><th>Action</th><th>Entity</th><th>Event ID</th><th>Actor ID</th></tr></thead><tbody id="activity"></tbody></table><p>Audit logging begins after the migration is applied. Historical changes cannot be reconstructed.</p></section>
+</div>
+<dialog id="attendeeDialog"><div class="toolbar"><h2 id="attendeeTitle">Attendees</h2><button class="btn secondary" id="closeDialog">Close</button></div><p id="attendeeMeta"></p><div style="overflow:auto"><table><thead><tr><th>Name</th><th>Contact</th><th>Tier</th><th>Status</th></tr></thead><tbody id="attendees"></tbody></table></div><div class="pagination"><button class="btn secondary" id="attendeePrev">Previous</button><span id="attendeePage"></span><button class="btn secondary" id="attendeeNext">Next</button></div></dialog>
+</main><footer>EntryGo · Platform administration</footer>
+<script type="module">
+const $=id=>document.getElementById(id);
+const msg=(text,error=false)=>{$('message').textContent=text;$('message').className=error?'error':'';};
+const fmt=n=>Number(n||0).toLocaleString();
+const date=s=>s?new Date(s).toLocaleString():'—';
+const node=(tag,text)=>{const el=document.createElement(tag);el.textContent=String(text??'');return el;};
+const cell=(row,value)=>row.append(node('td',value));
+let client,offset=0,total=0,activeEvent=null,attendeeOffset=0,attendeeTotal=0;
+const limit=25;
+async function rpc(name,args={}){const {data,error}=await client.rpc(name,args);if(error)throw Error(error.message);return data;}
+async function load(){
+ msg('Loading global event data…');
+ try{
+  const data=await rpc('gp_admin_overview',{p_search:$('search').value.trim(),p_status:$('status').value,p_limit:limit,p_offset:offset});
+  total=Number(data.filtered_count||0);
+  const cards=[['Events',data.total_events],['Organisers',data.total_organisers],['Issued passes',data.total_passes],['Check-ins',data.total_checkins],['Duplicate scans',data.total_duplicates]];
+  $('stats').replaceChildren(...cards.map(([label,value])=>{const d=node('article','');d.className='stat';d.append(node('small',label),node('strong',fmt(value)));return d;}));
+  const rows=(data.events||[]).map(ev=>{
+   const tr=document.createElement('tr');const name=node('td','');const link=node('a',ev.name);link.href='./#/e/'+encodeURIComponent(ev.id);name.append(link);tr.append(name);
+   cell(tr,ev.owner_email);cell(tr,date(ev.starts_at));cell(tr,fmt(ev.passes));cell(tr,fmt(ev.checked_in));
+   cell(tr,ev.passes?Math.round(100*ev.checked_in/ev.passes)+'%':'—');
+   const td=node('td','');const btn=node('button','Attendees');btn.className='btn secondary';btn.addEventListener('click',()=>showAttendees(ev.id,ev.name));td.append(btn);tr.append(td);return tr;
+  });
+  $('events').replaceChildren(...(rows.length?rows:[(()=>{const tr=node('tr','');const td=node('td','No events match your filters.');td.colSpan=7;tr.append(td);return tr;})()]));
+  $('page').textContent=total?fmt(offset+1)+'–'+fmt(Math.min(total,offset+limit))+' of '+fmt(total):'0 events';
+  $('prev').disabled=offset===0;$('next').disabled=offset+limit>=total;msg('');
+ }catch(e){msg('Unable to load events: '+e.message,true);}
+}
+async function loadActivity(){
+ try{const logs=await rpc('gp_admin_activity',{p_limit:50,p_offset:0});$('activity').replaceChildren(...(logs||[]).map(log=>{const tr=node('tr','');[date(log.happened_at),log.action,log.entity,log.event_id||'—',log.actor_id||'System'].forEach(v=>cell(tr,v));return tr;}));if(!logs?.length){const tr=node('tr','');const td=node('td','No activity recorded yet.');td.colSpan=5;tr.append(td);$('activity').append(tr);}}
+ catch(e){msg('Unable to load audit activity: '+e.message,true);}
+}
+async function showAttendees(id,name){
+ activeEvent={id,name};attendeeOffset=0;$('attendeeTitle').textContent=name+' · Attendees';$('attendeeDialog').showModal();await loadAttendees();
+}
+async function loadAttendees(){
+ if(!activeEvent)return;
+ $('attendeeMeta').textContent='Loading attendees…';
+ try{const data=await rpc('gp_admin_attendees',{p_event:activeEvent.id,p_limit:limit,p_offset:attendeeOffset});attendeeTotal=Number(data.total||0);
+ $('attendees').replaceChildren(...(data.attendees||[]).map(a=>{const tr=node('tr','');[a.name,a.contact||'—',a.tier,a.checked_in?'Checked in':'Not arrived'].forEach(v=>cell(tr,v));return tr;}));
+ $('attendeeMeta').textContent=fmt(attendeeTotal)+' issued passes';$('attendeePage').textContent=attendeeTotal?fmt(attendeeOffset+1)+'–'+fmt(Math.min(attendeeTotal,attendeeOffset+limit)):'0';
+ $('attendeePrev').disabled=attendeeOffset===0;$('attendeeNext').disabled=attendeeOffset+limit>=attendeeTotal;
+ }catch(e){$('attendeeMeta').textContent='Unable to load attendees: '+e.message;}
+}
+$('filters').addEventListener('submit',e=>{e.preventDefault();offset=0;load();});
+$('refresh').onclick=()=>{load();loadActivity();};
+$('prev').onclick=()=>{offset=Math.max(0,offset-limit);load();};
+$('next').onclick=()=>{offset+=limit;load();};
+$('activityRefresh').onclick=loadActivity;
+$('closeDialog').onclick=()=>$('attendeeDialog').close();
+$('attendeePrev').onclick=()=>{attendeeOffset=Math.max(0,attendeeOffset-limit);loadAttendees();};
+$('attendeeNext').onclick=()=>{attendeeOffset+=limit;loadAttendees();};
+try{
+ const cfg=window.ENTRYGO_CONFIG||window.EntryGoConfig||window.GP_CONFIG||window.GATEPASS_CONFIG||window.CONFIG||{};
+ // The organiser uses the shared core.js configuration, so import that rather than guess deployment globals.
+ const {cfg:shared,configured}=await import('./assets/js/core.js');
+ if(!configured||!window.supabase)throw Error('Supabase is not configured.');
+ client=window.supabase.createClient(shared.supabaseUrl,shared.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true}});
+ const {data:{session},error}=await client.auth.getSession();if(error)throw error;
+ if(!session){msg('Please sign in through the EntryGo workspace first.');throw Error('Not signed in');}
+ const allowed=await rpc('gp_is_platform_admin');if(!allowed)throw Error('This account does not have global administrator access.');
+ $('dashboard').classList.remove('hidden');await Promise.all([load(),loadActivity()]);
+}catch(e){msg(e.message==='Not signed in'?'Sign in to EntryGo, then return to this page.':e.message,true);}
+</script></body></html>
