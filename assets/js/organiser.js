@@ -148,14 +148,14 @@ function route() {
   const emailStr = session?.user?.email || "organiser";
   const userInit = (emailStr[0] || "O").toUpperCase();
   const isDemo = localBackend.isDemoSession();
-  roleEl.innerHTML = `<details class="orbit-account"><summary aria-label="Account menu"><span class="orbit-avatar">${esc(userInit)}</span><span class="orbit-account-name">Account</span><span aria-hidden="true">⌄</span></summary><div class="orbit-account-menu"><p class="orbit-kicker">SIGNED IN ${isDemo ? "· DEMO" : ""}</p><p class="orbit-email">${esc(emailStr)}</p><a href="#/profile">My profile ↗</a><a href="admin.html" id="globalAdminLink" hidden>Global admin ↗</a><a href="#/invitations">Team invitations ↗</a><a href="#/new">Create event ↗</a><button type="button" id="signout">Sign out</button></div></details>`;
+  roleEl.innerHTML = `<details class="orbit-account"><summary aria-label="Account menu"><span class="orbit-avatar">${esc(userInit)}</span><span class="orbit-account-name">Account</span><span aria-hidden="true">⌄</span></summary><div class="orbit-account-menu"><p class="orbit-kicker">SIGNED IN ${isDemo ? "· DEMO" : ""}</p><p class="orbit-email">${esc(emailStr)}</p><a href="#/profile">My profile ↗</a><a href="admin.html" id="globalAdminLink" style="display:none" hidden>Global admin ↗</a><a href="#/invitations">Team invitations ↗</a><a href="#/new">Create event ↗</a><button type="button" id="signout">Sign out</button></div></details>`;
   // Display the platform navigation entry only after server-side verification.
   // The protected SQL RPC is authoritative; hiding the link is presentation only.
   if (sb && !isDemo) {
     sb.rpc("gp_is_platform_admin").then(({data,error}) => {
       if (!error && data === true && routeCurrent(version)) {
         const link=roleEl.querySelector("#globalAdminLink");
-        if (link) link.hidden=false;
+        if (link) { link.hidden=false; link.style.display="block"; }
       }
     }).catch(()=>{});
   }
