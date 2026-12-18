@@ -122,5 +122,13 @@ begin
 end; $$;
 revoke all on function public.gp_admin_activity(integer,integer) from public,anon;
 grant execute on function public.gp_admin_activity(integer,integer) to authenticated;
+-- Capture team role assignments and removals without exposing private invitation data.
+drop trigger if exists gp_audit_members on public.gp_event_members;
+create trigger gp_audit_members after insert or update or delete on public.gp_event_members
+for each row execute function public.gp_admin_audit_trigger();
+
+-- Prevent clients from changing the protected admin column through table grants.
+revoke insert(admin_id),update(admin_id) on public.gp_events from public,anon,authenticated;
+
 notify pgrst,'reload schema';
 commit;
