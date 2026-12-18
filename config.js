@@ -6,6 +6,9 @@ window.GATEPASS = window.ENTRYGO = {
   supabaseUrl: "https://pzdjojumxynhlwrwgkbp.supabase.co",
   supabaseAnonKey: "sb_publishable_8kYROWQuDTwuHw13E7iBsw_TOLgAGAp",
 
+  // Display only. Supabase assigns the verified admin ID independently.
+  eventAdminEmail: "admin@shahdhairyah.in",
+
   // Organiser sign-in methods.
   // emailSignIn: magic link by email (needs the Email provider on; for more than a few emails an hour, custom SMTP).
   // googleSignIn: "Continue with Google" (needs the Google provider set up in Supabase → Authentication → Providers).

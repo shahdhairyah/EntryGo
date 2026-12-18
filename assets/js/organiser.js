@@ -9,14 +9,13 @@ import { observeMilestone, celebrateMilestone } from "./experience.js";
 import { mountRegistrationAdmin } from "./registration-admin.js";
 import { mountRegistrationReview } from "./registration-review.js";
 import { mountSessionsStudio } from "./sessions-studio.js";
+import { ROLE_LABELS, hasEventPermission } from "./event-roles.js";
 import { mountTeamStudio } from "./team-studio.js";
 let registrationCleanup=null;
 let eventAccess=null,accessTimer=null;
 const EVENT_COLUMNS="id,owner_id,name,club,starts_at,ends_at,venue,art,created_at,lifecycle_mode,event_template,max_attendees,qr_active,qr_auto_hours";
 const invitationRoute = /^#\/invitations(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?$/i;
-const ROLE_LABELS={owner:"Owner","co-organiser":"Co-organiser","registration-manager":"Registration manager","programme-manager":"Programme manager","gate-operator":"Gate operator",viewer:"Viewer"};
-const ROLE_PERMISSIONS={owner:["read","settings","registrations","passes","programme","gate","team"],"co-organiser":["read","settings","registrations","passes","programme","gate","team"],"registration-manager":["read","registrations","passes"],"programme-manager":["read","programme"],"gate-operator":["read","gate"],viewer:["read"]};
-const canEvent=(permission,role=eventAccess?.role)=>Object.hasOwn(ROLE_PERMISSIONS,role)&&ROLE_PERMISSIONS[role].includes(permission);
+const canEvent = (permission, role = eventAccess?.role) => hasEventPermission(role, permission);
 
 const organiserMilestones = new Map();
 
@@ -385,7 +384,7 @@ async function registrationView(id,version=routeVersion,review=false){
   view.innerHTML='<div class="orbit-workspace">'+orbitEventNav(id,"registrations")+'<main class="orbit-work-main" id="registrationAdmin"><section class="orbit-panel sc-capacity" role="status">Loading registration workspace…</section></main></div>';
   const root=view.querySelector("#registrationAdmin");
   if(localBackend.isDemoSession()||!sb){root.innerHTML='<section class="orbit-panel sc-capacity"><h2>Public registration requires Supabase</h2><p>Sign in to a real organiser account to publish forms and review live registrations. Demo mode never creates public applications.</p></section>';return;}
-  const cleanup=await (review?mountRegistrationReview:mountRegistrationAdmin)({root,sb,id,active,esc,toast,eventSchedule});
+  const cleanup=await (review?mountRegistrationReview:mountRegistrationAdmin)({root,sb,id,active,esc,toast,eventSchedule,canPrice:canEvent("administer")});
   if(active())registrationCleanup=cleanup;else cleanup?.();
 }
 function parseEventCapacity(raw){
@@ -469,6 +468,7 @@ async function eventForm(id=null,version=routeVersion,sourceId=null){
   <section class="ef-panel">${heading("02","Schedule & location","Set the event date, local time and venue.")}<div class="ef-two"><label class="ef-field"><span>Start date <b>*</b></span><input class="input" id="inDate" name="date" type="date" required value="${ymd(when)}"></label><label class="ef-field"><span>Start time <b>*</b></span><input class="input" id="inTime" name="time" type="time" required value="${hm(when)}"></label></div><div class="ef-two"><label class="ef-field"><span>End date</span><input class="input" id="inEndDate" type="date" value="${ending?ymd(ending):""}"></label><label class="ef-field"><span>End time</span><input class="input" id="inEndTime" type="time" value="${ending?hm(ending):""}"></label></div><p class="ef-hint" id="efDuration"></p><p class="ef-hint" id="efTimezone"></p>${field("Venue","venue","e.g. Main Auditorium, Campus A",ev.venue,120)}<label class="ef-field"><span>Maximum attendees <small>Optional</small></span><input class="input" id="inCapacity" type="number" min="1" max="1000000" step="1" value="${esc(String(ev.max_attendees??""))}" placeholder="Unlimited"><small class="ef-hint">Limits issued passes, not simultaneous occupancy. Leave blank for unlimited. Duplicates copy this limit, not the session agenda.</small></label></section>
   <section class="ef-panel">${heading("03","Event artwork","Select a visual theme for your event.")}<fieldset class="ef-art-field"><legend class="ef-hint">Choose an artwork</legend><div class="ef-art" id="artPick">${ART.map((art,i)=>'<label><input type="radio" name="art" value="'+i+'" '+(i===selectedArt?'checked':'')+' aria-label="'+esc(art.name)+'"><img src="'+esc(artUrl(i,true))+'" alt="" loading="lazy" width="240" height="240"><span>'+esc(art.name)+'</span><i aria-hidden="true">✓</i></label>').join("")}</div></fieldset></section>
   <section class="ef-panel">${heading("04","Branding studio","Personalise your local design preview.")}<div class="ef-presets ef-palettes" id="brandPresets">${palettes.map(([l,c1,c2])=>'<button type="button" class="brand-preset-chip" data-a1="'+c1+'" data-a2="'+c2+'" aria-pressed="false"><i style="background:linear-gradient(135deg,'+c1+','+c2+')"></i>'+l+'</button>').join("")}</div><div class="ef-two"><label class="ef-field"><span>Primary colour <small id="efHex1"></small></span><input class="input" type="color" id="brandAccent" name="brandAccent" value="${accent}"></label><label class="ef-field"><span>Secondary colour <small id="efHex2"></small></span><input class="input" type="color" id="brandAccent2" name="brandAccent2" value="${accent2}"></label></div><label class="ef-field"><span>Event logo URL <small>HTTPS</small></span><input class="input" id="brandLogo" name="brandLogo" placeholder="https://example.com/logo.png" autocomplete="off" value="${esc(setupLogo(brand.logo))}"></label><div class="ef-upload"><label class="orbit-btn">Upload logo<input class="sr" type="file" id="brandLogoFile" accept="image/png,image/jpeg,image/webp"></label><button type="button" class="orbit-btn" id="efClearLogo">Remove logo</button><span class="ef-hint" id="efLogoStatus"></span></div><label class="ef-field"><span>Pass tagline <small>Optional</small></span><input class="input" id="brandTagline" name="brandTagline" maxlength="80" value="${esc(String(brand.tagline||ev.brand_tagline||"").slice(0,80))}" placeholder="e.g. Carry your college ID"></label><p class="ef-hint">Brand colours, logo and tagline use the existing browser-local storage. They are not guaranteed to appear on other devices.</p></section>
+  ${!id && !localBackend.isDemoSession() && cfg.eventAdminEmail ? `<section class="ef-panel ef-admin-notice"><p class="ef-kicker">TEAM ACCESS</p><p>You stay the owner. EntryGo automatically adds <strong>${esc(cfg.eventAdminEmail)}</strong> as a protected admin with full access, including attendee data, pricing and event deletion. You cannot remove or replace this admin.</p></section>` : ""}
   <footer class="ef-save"><p id="fErr" class="ef-error" role="alert" hidden></p><div><p>Review your event before saving.</p><a href="${back}" class="orbit-btn">Cancel</a><button class="orbit-btn orbit-primary" type="submit" id="saveBtn">${id?"Save changes":"Create event"} →</button></div></footer></form>
   <aside class="ef-preview"><section class="ef-panel"><div class="ef-preview-head"><div><p class="ef-kicker">LIVE DESIGN PREVIEW</p><h2>Attendee experience</h2></div><span class="ef-preview-dot">Preview</span></div><div id="previewCard" class="ef-ticket"><div id="prevArt" class="ef-ticket-art"><div class="ef-ticket-top"><img id="efLogo" src="assets/img/logo.png?v=qr-2026" alt="" referrerpolicy="no-referrer"><span>EVENT ACCESS</span></div><p id="prevClub"></p><h3 id="prevName"></h3><small id="efPrevTag"></small></div><div class="ef-ticket-body"><div><span>DATE &amp; TIME</span><strong id="prevWhen"></strong></div><div><span>VENUE</span><strong id="prevVenue"></strong></div><div class="ef-perf"></div><div class="ef-ticket-entry"><div class="ef-qr-placeholder" aria-label="Non-scannable sample QR"><svg viewBox="0 0 80 80" aria-hidden="true"><g fill="#101925"><path d="M6 6h23v23H6zm45 0h23v23H51zM6 51h23v23H6z"/><path d="M35 7h7v14h-7zm0 28h14v7H35zm16 0h23v7H51zM35 49h7v25h-7zm16 0h7v14h-7zm14 7h9v18h-9z"/></g><g fill="white"><path d="M11 11h13v13H11zm45 0h13v13H56zM11 56h13v13H11z"/></g><g fill="#101925"><path d="M15 15h5v5h-5zm45 0h5v5h-5zM15 60h5v5h-5z"/></g></svg><span>SAMPLE</span></div><div><strong>Scan to enter.</strong><small>Real passes are issued after saving your event.</small></div></div></div></div><p class="ef-hint">Illustrative preview, not a valid credential or an exact attendee-device rendering.</p></section><section class="ef-panel ef-next"><p class="ef-kicker">AFTER YOU SAVE</p><h2>Ready for your next step</h2><div><span>01</span><p><strong>Issue credentials</strong><small>Import a CSV or add a single attendee.</small></p></div><div><span>02</span><p><strong>Prepare gate access</strong><small>Share gate access with authorised staff.</small></p></div><div><span>03</span><p><strong>Track admission</strong><small>Monitor event records in the dashboard.</small></p></div></section></aside></div></div>`;
   const get=x=>view.querySelector("#"+x),form=get("evForm"),err=get("fErr"),btn=get("saveBtn");
@@ -617,7 +617,7 @@ async function eventView(id, version = routeVersion) {
   <section class="orbit-panel eo-panel"><div id="stat"></div></section>
   <section class="orbit-panel eo-panel"><div id="analyticsSlot"></div></section>
   <details class="orbit-panel eo-panel eo-details"><summary><div><p class="eo-overline">03 / CONFIGURATION</p><h3>Event information</h3><p>Host, schedule, location and identifier</p></div><span class="eo-link">View details</span></summary><dl class="orbit-details-grid"><div><dt>Event name</dt><dd>${esc(ev.name)}</dd></div><div><dt>Organiser / host</dt><dd>${esc(ev.club||"Not specified")}</dd></div><div><dt>Date &amp; time</dt><dd>${esc(date)}</dd></div><div><dt>Venue</dt><dd>${esc(ev.venue||"Not specified")}</dd></div><div><dt>Event ID</dt><dd class="orbit-id">${esc(id)}</dd></div><div><dt>Gate setup</dt><dd>${!canEvent("gate")?"Restricted to gate-authorised roles":ev.gate_code?"Gate code configured":"No gate code configured"}</dd></div></dl><a class="orbit-btn" href="#/e/${esc(id)}/edit">Edit event details ↗</a></details>
-  <section class="eo-danger" ${localBackend.isDemoSession()||ev.owner_id===session?.user?.id?"":"hidden"}><div><strong>Delete event</strong><p>Permanent removal of the event and its associated data.</p></div><button class="orbit-btn orbit-danger-btn" type="button" id="del">${I.trash}Delete event</button></section></main></div>`;
+  <section class="eo-danger" ${canEvent("administer")?"":"hidden"}><div><strong>Delete event</strong><p>Permanent removal of the event and its associated data.</p></div><button class="orbit-btn orbit-danger-btn" type="button" id="del">${I.trash}Delete event</button></section></main></div>`;
   if(!canEvent("settings")){view.querySelectorAll(".eo-hero-actions a[href$=\"/edit\"],.eo-hero-actions a[href$=\"/duplicate\"],.eo-details a[href$=\"/edit\"],#lcToggle,#lcArchive").forEach(e=>e.remove());}
   if(!canEvent("programme"))view.querySelectorAll(".sc-agenda-link a[href$=\"/sessions\"]").forEach(e=>e.closest("section")?.remove());
   if(!canEvent("gate")){view.querySelector("#orbitOpenGate")?.remove();view.querySelector(".eo-gate")?.remove();const ops=view.querySelector(".eo-operations");if(ops)ops.style.gridTemplateColumns="minmax(0,1fr)";}
@@ -633,7 +633,7 @@ async function eventView(id, version = routeVersion) {
   const del = view.querySelector("#del");
   let armed = 0;
   del.addEventListener("click", async () => {
-    if(!localBackend.isDemoSession()&&ev.owner_id!==session?.user?.id)return toast("Only the event owner can delete the event","x");
+    if(!canEvent("administer"))return toast("Only the owner or admin can delete the event","x");
     if (Date.now() - armed > 4000) { armed = Date.now(); del.innerHTML = `${I.trash}Tap again to delete ${plural(state.passes.length, "pass", "passes")}`; setTimeout(() => { if (del.isConnected) del.innerHTML = `${I.trash}Delete event`; }, 4000); return; }
     del.disabled = true;
     if (localBackend.isDemoSession() || !sb) {
@@ -1072,7 +1072,7 @@ function renderGate(state, showQr = false) {
       <button class="btn small" type="button" id="cpGate">${I.copy}Copy code</button>
       <button class="btn small" type="button" id="shareGate">${I.chat}Share code</button>
       <button class="btn small" type="button" id="qrGate" aria-expanded="${showQr}">${I.qr}${showQr ? "Hide Gate QR" : "Show Gate QR"}</button>
-      <button class="btn small danger" type="button" id="rot" ${localBackend.isDemoSession()||ev.owner_id===session?.user?.id?"":"hidden disabled"} style="border-color:rgba(244,63,94,0.3)">${I.refresh}New code</button>
+      <button class="btn small danger" type="button" id="rot" ${canEvent("administer")?"":"hidden disabled"} style="border-color:rgba(244,63,94,0.3)">${I.refresh}New code</button>
     </div>
     ${showQr ? `<div class="gate-qr">${qrSvg(fullGateUrl, { label: "QR to join the gate", fg:"#101418",margin:4 })}<p class="fine" style="color:var(--blue);margin:0">Staff scan this with their phone camera to open the scanner with the code filled in.</p></div>` : ""}`;
 
@@ -1098,7 +1098,7 @@ Direct Link: ${fullGateUrl}`;
   let armed = 0;
   el.querySelector("#rot").addEventListener("click", async (e) => {
     const b = e.currentTarget;
-    if(!localBackend.isDemoSession()&&ev.owner_id!==session?.user?.id)return;
+    if(!canEvent("administer"))return;
     if (Date.now() - armed > 4500) {
       armed = Date.now();
       b.innerHTML = `${I.refresh}⚠️ Tap again: old code stops working immediately!`;

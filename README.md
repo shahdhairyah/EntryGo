@@ -249,11 +249,11 @@ flowchart TB
 | `/` | Public / organiser | Landing and authenticated workspace |
 | `/#/new` | Organiser | Create event |
 | `/#/profile` | Organiser | Account centre |
-| `/#/e/{event-id}` | Event owner | Command centre |
-| `/#/e/{event-id}/edit` | Event owner | Edit event |
-| `/#/e/{event-id}/duplicate` | Event owner | Copy configuration |
-| `/#/e/{event-id}/passes` | Event owner | Attendee directory |
-| `/#/e/{event-id}/sessions` | Event owner | Session agenda |
+| `/#/e/{event-id}` | Owner, admin or authorised staff | Command centre |
+| `/#/e/{event-id}/edit` | Owner, admin or co-organiser | Edit event |
+| `/#/e/{event-id}/duplicate` | Owner, admin or co-organiser | Copy configuration |
+| `/#/e/{event-id}/passes` | Owner, admin, co-organiser or registration manager | Attendee directory |
+| `/#/e/{event-id}/sessions` | Owner, admin, co-organiser or programme manager | Session agenda |
 | `/gate/` | Gate code | Gate terminal |
 | `/p/#<token>` | Private token | Individual digital pass |
 
@@ -546,17 +546,27 @@ The review directory uses compact 12px table typography by default, with an opti
 ### Programme Studio — sessions
 Open `#/e/<event-id>/sessions` for timeline or card-based agendas, date/status filters, search by title/venue/speaker/notes, session totals, and create/edit/duplicate/delete dialogs. Duration shortcuts and local-time validation use existing schedule bounds. Session statuses update locally every 15 seconds; Refresh reloads Supabase. Existing session data and owner RLS remain unchanged; sessions are not separate admission permissions. No new migration beyond the existing sessions/capacity migration.
 
-### Multi-organiser collaboration
-Apply [20261210_multi_organiser.sql](migrations/20261210_multi_organiser.sql) after the registration field updates migration. Owners invite verified account emails via Team & access; invitees sign in and open Team invitations (`#/invitations`) to accept within seven days. Shared events then appear in their library. No automatic email is sent. Co-organisers have broad trusted operational access, including attendee/pass management, form editing, session CRUD and shared gate credentials. Event deletion, gate-code rotation, team management and direct scan deletion stay owner-only. Removing a member rotates the gate code and staff must reconnect; previously downloaded information cannot be recalled. Existing browser-local branding and dispatch markers are not shared. Up to 100 co-organisers plus outstanding invites per event. No viewer or scoped staff role is claimed. Production SQL and browser testing required.
+### Event teams and access
 
-### Event role-based access control
-Apply [20261210_role_based_access.sql](migrations/20261210_role_based_access.sql) after multi-organiser collaboration and coordinate the frontend deployment. Existing members and invites retain co-organiser role; new invites choose a role. Roles: owner (exclusive team edits, deletion, rotation), co-organiser (all operations), registration manager (forms, reviews, passes and detailed attendance), programme manager (sessions), gate operator (scanner), viewer (read-only event summary and aggregate counts). All memberships see aggregate counts; only owner/co-organiser/registration manager see full pass/registration data. Gate operator receives shared gate credential through the authenticated context RPC; legacy bearer-code scanner access remains, not identity-bound scanning. Downgrading gate access rotates the code. Previously exported data cannot be recalled. Direct event SELECT uses safe columns; wildcard SELECT is intentionally blocked. Server policies/RPCs enforce roles independently of UI routing. Owner/co-organiser can view team roster; only owner can edit it. Existing event, session, pass and registration records are preserved.
+For existing installations, apply the [collaboration migration](migrations/20261210_multi_organiser.sql), [role-based access](migrations/20261210_role_based_access.sql), [event creation fix](migrations/20261215_event_creation_rls_fix.sql) and [payment readiness](migrations/20261216_cashfree_payment_ready.sql) in order before [protected administration](migrations/20261218135301_protected_event_admin.sql). Fresh installations include these changes in [schema.sql](schema.sql).
+
+The event creator stays Owner. On EntryGo, new events and duplicates also have one protected Admin. Both have full event access, including pricing, membership changes, gate rotation and deletion. Payment safeguards still apply. If the admin creates an event, one **Owner & Admin** row represents both roles. Earlier events keep their original teams. Neither role can be invited, removed, reassigned or downgraded.
+
+To configure your own deployment, sign in with your intended admin and verify that account first. Add the following statement immediately after the protected administration migration's `begin;`, substituting your own verified email. Run the migration as the database operator.
+
+```sql
+set local entrygo.event_admin_email = 'admin@example.org';
+```
+
+The migration resolves the verified account once and sets its UUID as the default for future events. A missing or ambiguous account aborts the transaction. Without an explicit setting, the migration preserves an existing binding and leaves a fresh database unbound. Keep `eventAdminEmail` in `config.js` in sync for the creation notice, or remove the notice setting when unbound. The browser cannot assign access. Before deleting a bound Auth user, a database operator must reassign the default and any events referencing that account.
+
+Owners and admins can manage up to 100 invited team members and pending invitations combined. Co-organisers can view the roster and operate all modules, but cannot manage memberships, set pricing, rotate the gate code or delete events. Registration managers handle forms, reviews, passes and attendance. Programme managers handle sessions. Gate operators have scanner access. Viewers see a read-only summary. All roles see aggregate counts. Removing a member or revoking gate access rotates the shared gate code. Gate staff must reconnect.
 
 Role changes are rechecked in an open organiser workspace every 10 seconds while visible; backend checks apply on each new request. Revoked data already downloaded remains outside server control. The migration intentionally restricts wildcard event reads and direct owner/gate-code writes, so deploy the matching frontend together with SQL. On migration failure, PostgreSQL rolls back the transaction. Never grant table-wide event SELECT to restricted accounts.
 
 ### Direct team invitation links
-In **Team & access**, the owner enters the account email, chooses a role and clicks **Create invitation**. The returned invitation has a unique direct link (`/#/invitations/<invitation-id>`); copy it or use **Email invite** to open a prefilled email in your mail app. Existing pending invitations have the same sharing controls. EntryGo does not automatically send email. Only the invited, verified account can retrieve and accept the invitation via the existing team RPCs. The link does not grant access by itself. Expired, cancelled, accepted and wrong-account links show an unavailable state. Acceptance opens the event under its assigned role. OAuth sign-in restores the direct route in the same tab; if an email magic link opens a different tab, reopen the original invitation link or use the invitation inbox. Resending to the same email for the same event updates the existing invitation and renews its seven-day expiry; the old direct link then points to that renewed invitation. No additional SQL migration is required beyond the role-based access migration. Production sign-in and acceptance testing is required after deployment.
+In **Team & access**, the owner or admin enters the account email, chooses a role and clicks **Create invitation**. The returned invitation has a unique direct link (`/#/invitations/<invitation-id>`); copy it or use **Email invite** to open a prefilled email in your mail app. Existing pending invitations have the same sharing controls. EntryGo does not automatically send email. Only the invited, verified account can retrieve and accept the invitation via the existing team RPCs. The link does not grant access by itself. Expired, cancelled, accepted and wrong-account links show an unavailable state. Acceptance opens the event under its assigned role. OAuth sign-in restores the direct route in the same tab; if an email magic link opens a different tab, reopen the original invitation link or use the invitation inbox. Resending to the same email for the same event updates the existing invitation and renews its seven-day expiry; the old direct link then points to that renewed invitation. No additional SQL migration is required beyond the role-based access migration. Production sign-in and acceptance testing is required after deployment.
 
 ## Payment-ready registration (Cashfree)
 
-Event owners can set the fee for future public applications. Free approvals and CSV/manual passes remain free; paid approvals reserve capacity until a verified payment. Existing pass and badge designs are unchanged. Apply the payment migration and configure the Edge Function before deploying this frontend. See [Payment setup and staging checklist](PAYMENTS-SETUP.md). Live collections are disabled until credentials and gateway activation are configured; refunds and individual organiser settlements are not included.
+Event owners and admins can set the fee for future public applications. Free approvals and CSV/manual passes remain free; paid approvals reserve capacity until a verified payment. Existing pass and badge designs are unchanged. Apply the payment migration and configure the Edge Function before deploying this frontend. See [Payment setup and staging checklist](PAYMENTS-SETUP.md). Live collections are disabled until credentials and gateway activation are configured; refunds and individual organiser settlements are not included.

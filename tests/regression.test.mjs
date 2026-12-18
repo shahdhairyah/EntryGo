@@ -51,7 +51,10 @@ test("Pass management has no attendee email or WhatsApp dispatch entry points", 
   assert.ok(src.includes("data-copy="));
   assert.ok(src.includes("Open digital pass"));
   const worker = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  assert.ok(worker.includes("entrygo-pwa-badge-preflight-41"));
+  assert.match(worker, /const CACHE_NAME = "entrygo-pwa-[a-z-]+-\d+"/);
+  for (const module of ["organiser", "team-studio", "event-roles"]) {
+    assert.ok(worker.includes(`"./assets/js/${module}.js"`));
+  }
   const team = fs.readFileSync(path.join(ROOT, "assets/js/team-studio.js"), "utf8");
   assert.ok(team.includes("mailto:"));
 });

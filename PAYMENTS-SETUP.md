@@ -28,7 +28,7 @@ This change adds owner-defined INR public-registration fees, separate payment/ap
 
 ## Behavior and design decisions
 
-- INR stored as integer paise. The initial accepted amount range is ₹1–₹100,000, or ₹0 for free. Only event owners change pricing; registration managers may review applications.
+- INR stored as integer paise. The initial accepted amount range is ₹1–₹100,000, or ₹0 for free. Owners and protected event admins can change pricing. Registration managers may review applications.
 - Public registration displays the fee before submission. The fee snapshot is immutable for that application. Approved paid registrations reserve a seat, while free approvals issue a Standard QR pass immediately.
 - Payment is attempted on the private status page with a valid Indian mobile number. Gateway order ID is deterministic per registration and creation uses the registration UUID as an idempotency key. Existing active orders are reused; a failed or cancelled payment does not issue a pass.
 - One server-side transaction consumes a reserved seat and creates a single pass only for a verified Cashfree successful INR payment matching the snapshot. Receipt links, not client-supplied amounts or success flags, authorize the application status.
