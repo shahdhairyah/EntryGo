@@ -12,6 +12,7 @@ import { mountSessionsStudio } from "./sessions-studio.js";
 import { ROLE_LABELS, hasEventPermission } from "./event-roles.js";
 import { mountTeamStudio } from "./team-studio.js";
 import { mountPassTypes } from "./pass-types-studio.js";
+import { passTypeOptions, passHasType } from "./pass-type-options.js";
 let registrationCleanup=null;
 let eventAccess=null,accessTimer=null;
 const EVENT_COLUMNS="id,owner_id,name,club,starts_at,ends_at,venue,art,created_at,lifecycle_mode,event_template,max_attendees,qr_active,qr_auto_hours";
@@ -584,7 +585,8 @@ async function loadEventState(id) {
   let passTypes=[];
   if(sb&&!localBackend.isDemoSession()){
     const catalog=await sb.from("gp_pass_types").select("name,color,is_active,is_default,access_notes").eq("event_id",id).order("sort_order").order("name");
-    if(!catalog.error)passTypes=catalog.data||[];
+    if(catalog.error)throw new Error("Unable to load pass types for this event: "+catalog.error.message);
+    passTypes=catalog.data||[];
   }
   const state = { ev, passes, scans, paymentSummary, passTypes, first: new Map(), bounced: 0, upload: null, filter: "", filterStatus: "all", filterTier: "all", pageSize: 10, shown: 10 };
   for (const s of scans) s.is_first ? state.first.set(s.pass_id, s) : state.bounced++;
@@ -1161,9 +1163,11 @@ function renderPassTools(state) {
   if(!el)return;
   const total=state.passes.length,checked=state.first.size;
   const opts=(items,value)=>items.map(([v,l])=>`<option value="${esc(v)}" ${String(value)===String(v)?"selected":""}>${esc(l)}</option>`).join("");
+  const typeOptions=passTypeOptions(state.passTypes,state.passes);
+  const typeFilterOptions=[["all","All pass types"],...typeOptions.map(t=>[t.name,t.name+(t.archived?" (legacy)":t.active?"":" (inactive)")])];
   el.innerHTML=`<div class="pm-command"><div class="pm-action-scope"><label for="pmScope">Action scope</label><select id="pmScope" class="pm-select">${opts([["filtered","Filtered results"],["selected","Selected passes"],["all","All event passes"]],state.scope)}</select><span id="pmActionCount" class="pm-count"></span></div><div class="pm-command-buttons"><button class="orbit-btn orbit-primary" type="button" id="cpAll">${I.copy} Copy links</button><button class="orbit-btn" type="button" id="csv">${I.download} Export CSV</button><button class="orbit-btn" type="button" id="printBadgesBtn">${I.ticket} Design &amp; print badges</button></div></div>
   <div class="pm-filterbar"><div class="pm-tabs" id="statusPills" role="group" aria-label="Admission filter">${[["all","All",total],["in","Checked in",checked],["out","Pending",Math.max(0,total-checked)]].map(([v,l,n])=>`<button type="button" data-status="${v}" class="pm-tab ${state.filterStatus===v?"active":""}" aria-pressed="${state.filterStatus===v}">${l} <span class="pill-badge">${n}</span></button>`).join("")}</div><span class="pm-selection" id="pmSelection"></span><button class="pm-text-btn" id="pmClearSelection" type="button">Clear selection</button></div>
-  <div class="pm-filters"><label class="pm-search"><span>${I.search}</span><input id="filter" type="search" placeholder="Search name, contact or tier" aria-label="Search attendees" value="${esc(state.filter)}" autocomplete="off"></label><label><span class="pm-label">Pass type</span><select id="pmTier" class="pm-select">${opts([["all","All tiers"],["vip","VIP"],["standard","Standard"],["volunteer","Volunteer"],["backstage","Backstage"]],state.filterTier)}</select></label><label><span class="pm-label">Sort by</span><select id="pmSort" class="pm-select">${opts([["recent","Newest first"],["old","Oldest first"],["name","Name A–Z"],["nameDesc","Name Z–A"]],state.sort)}</select></label><button class="pm-text-btn" type="button" id="pmReset">Reset filters</button></div>`;
+  <div class="pm-filters"><label class="pm-search"><span>${I.search}</span><input id="filter" type="search" placeholder="Search name, contact or tier" aria-label="Search attendees" value="${esc(state.filter)}" autocomplete="off"></label><label><span class="pm-label">Pass type</span><select id="pmTier" class="pm-select">${opts(typeFilterOptions,state.filterTier)}</select></label><label><span class="pm-label">Sort by</span><select id="pmSort" class="pm-select">${opts([["recent","Newest first"],["old","Oldest first"],["name","Name A–Z"],["nameDesc","Name Z–A"]],state.sort)}</select></label><button class="pm-text-btn" type="button" id="pmReset">Reset filters</button></div>`;
   const bind=(id,fn,event="click")=>el.querySelector("#"+id).addEventListener(event,fn);
   const resetPage=()=>{state.page=1;renderList(state);};
   bind("pmScope",e=>{state.scope=e.target.value;pmSync(state);},"change");
@@ -1181,9 +1185,9 @@ function renderPassTools(state) {
 
 function rowHtml(state,p){
   const scan=state.first.get(p.id),tier=getTier(p);
-  const cur=p.tier||({vip:"VIP",volunteer:"Volunteer",backstage:"Backstage"}[tier.id]||"Standard");
+  const cur=String(p.tier||"Standard").trim()||"Standard";
   const initials=(p.name||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
-  return `<li data-id="${esc(p.id)}" class="${state.selected.has(p.id)?"pm-row-selected":""}"><label class="pm-check"><input type="checkbox" data-pm-select="${esc(p.id)}" ${state.selected.has(p.id)?"checked":""} aria-label="Select ${esc(p.name)}"></label><div class="pm-person"><span class="pm-avatar" aria-hidden="true">${esc(initials||"?")}</span><div><strong>${esc(p.name)}</strong><small>${esc(maskContact(p.contact))}</small></div></div><div class="pm-tier-cell"><span class="pm-mobile-label">Pass type</span><select class="pm-tier pm-tier-${esc(tier.id)}" data-change-tier="${esc(p.id)}" aria-label="Change tier for ${esc(p.name)}">${([...new Set([cur,...(state.passTypes.length?state.passTypes.filter(t=>t.is_active).map(t=>t.name):["Standard","VIP","Volunteer","Backstage"])])]).map(v=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(v)}</option>`).join("")}</select></div><div class="pm-admission"><span class="pm-mobile-label">Admission</span><span class="pm-state ${scan?"pm-in":"pm-out"}"><i></i>${scan?"Checked in":"Pending"}</span>${scan?`<small>${esc(fmtTime(scan.scanned_at))} · ${esc(scan.gate||"Gate 1")}</small>`:""}</div><div class="pm-row-actions">${p.token?`<button class="pm-icon-btn" type="button" data-copy="${esc(p.token)}" title="Copy pass link" aria-label="Copy pass link">${I.copy}</button><a class="pm-icon-btn" href="${esc(passUrl(p.token))}" target="_blank" rel="noopener noreferrer" title="Open digital pass" aria-label="Open digital pass">${I.open}</a>`:"<span class='pm-muted'>No QR</span>"}</div></li>`;
+  return `<li data-id="${esc(p.id)}" class="${state.selected.has(p.id)?"pm-row-selected":""}"><label class="pm-check"><input type="checkbox" data-pm-select="${esc(p.id)}" ${state.selected.has(p.id)?"checked":""} aria-label="Select ${esc(p.name)}"></label><div class="pm-person"><span class="pm-avatar" aria-hidden="true">${esc(initials||"?")}</span><div><strong>${esc(p.name)}</strong><small>${esc(maskContact(p.contact))}</small></div></div><div class="pm-tier-cell"><span class="pm-mobile-label">Pass type</span><select class="pm-tier pm-tier-${esc(tier.id)}" data-change-tier="${esc(p.id)}" aria-label="Change tier for ${esc(p.name)}">${([...new Set([cur,...passTypeOptions(state.passTypes,state.passes).filter(t=>t.active).map(t=>t.name)])]).map(v=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(v)}</option>`).join("")}</select></div><div class="pm-admission"><span class="pm-mobile-label">Admission</span><span class="pm-state ${scan?"pm-in":"pm-out"}"><i></i>${scan?"Checked in":"Pending"}</span>${scan?`<small>${esc(fmtTime(scan.scanned_at))} · ${esc(scan.gate||"Gate 1")}</small>`:""}</div><div class="pm-row-actions">${p.token?`<button class="pm-icon-btn" type="button" data-copy="${esc(p.token)}" title="Copy pass link" aria-label="Copy pass link">${I.copy}</button><a class="pm-icon-btn" href="${esc(passUrl(p.token))}" target="_blank" rel="noopener noreferrer" title="Open digital pass" aria-label="Open digital pass">${I.open}</a>`:"<span class='pm-muted'>No QR</span>"}</div></li>`;
 }
 
 function filteredPasses(state){
@@ -1192,7 +1196,7 @@ function filteredPasses(state){
     const checked=state.first.has(p.id),t=getTier(p);
     if(["in","checked"].includes(status)&&!checked)return false;
     if(["out","pending"].includes(status)&&checked)return false;
-    if(tier!=="all"&&t.id!==tier)return false;
+    if(!passHasType(p,tier))return false;
     return !q||[p.name,p.contact,p.tier,t.shortLabel].some(v=>String(v||"").toLowerCase().includes(q));
   }).sort((a,b)=>state.sort==="name"?String(a.name).localeCompare(String(b.name)):state.sort==="nameDesc"?String(b.name).localeCompare(String(a.name)):state.sort==="old"?String(a.created_at||"").localeCompare(String(b.created_at||"")):String(b.created_at||"").localeCompare(String(a.created_at||"")));
 }
