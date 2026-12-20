@@ -178,7 +178,7 @@ function paperTicket(p,{offline,used,closed,tier,short,qr}){
       <div class="pp-divider" aria-hidden="true"><span></span><b>ACCESS PASS</b><span></span></div>
       <div class="pp-main">
         <div class="pp-details"><p class="pp-overline">ISSUED TO / PASS HOLDER</p><h3 class="pp-holder${holderClass}">${esc(p.name)}</h3>
-          <div class="pp-tier"><span>ACCESS CATEGORY</span><strong>${esc(tier.label)}</strong></div>
+          <div class="pp-tier" style="border-color:${esc(p.tier_color||"#9db4a7")}"><span>ACCESS CATEGORY</span><strong>${esc(tier.label)}</strong></div>
           <dl class="pp-meta">
             <div>${icon("calendar")}<dt>START DATE &amp; TIME</dt><dd>${esc(ev.starts_at?fmtWhen(ev.starts_at):"To be announced")}</dd></div>
             ${ev.ends_at?`<div>${icon("calendar")}<dt>END DATE &amp; TIME</dt><dd>${esc(fmtWhen(ev.ends_at))}</dd></div>`:""}
@@ -201,13 +201,14 @@ function render(p, offline) {
   const ev = p.event, used = !!p.checked_in_at;
   const closed=["draft","archived"].includes(ev.lifecycle_mode)||Boolean(ev.ends_at&&Date.parse(ev.ends_at)<=Date.now());
   const tier = p.tier ? getTier({tier:p.tier}) : getTier(p);
+  const customColor=/^#[0-9a-f]{6}$/i.test(p.tier_color||'')?p.tier_color:null;
   const accent = safeAccent(ev.brand_accent);
   const title = local ? "Demo pass" : offline ? "Cached pass" : used ? "Checked in" : closed ? "Admission closed" : "Not yet checked in";
   const label = offline ? "Status not confirmed" : local ? "Local preview only" : used ? "Admission recorded" : closed ? "Admission unavailable" : "Ready to present";
   const short = token.length > 12 ? token.slice(0,6) + "•••" + token.slice(-4) : token.slice(0,4) + "•••" + token.slice(-3);
   const qr = used || closed ? "" : qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"QR entry pass for " + p.name});
   document.title = "Your digital pass · EntryGo";
-  view.classList.add("wallet-has-print");
+  view.classList.add("wallet-has-print");if(customColor)view.style.setProperty("--pass-accent",customColor);
   view.innerHTML = `
   <section class="wallet-intro"><div><p class="wallet-kicker">YOUR EVENT / YOUR ACCESS</p><h1>Your digital pass<span>.</span></h1><p>Keep this link private. Show your pass to the gate team.</p></div><div class="wallet-sync" id="walletSync">Checking status…</div></section>
   ${offline || local ? `<div class="wallet-notice" role="status"><strong>${local ? "Local demo — not for real admission" : "Connection unavailable"}</strong><span>${local ? "This pass belongs to the browser's demo data." : "Showing saved details. Gate staff must confirm your current status online."}</span></div>` : ""}
