@@ -12,6 +12,7 @@ test("Bulk-Mail includes separate email and phone, pass details, event schedule 
  assert.deepEqual(rows[0],BULK_MAIL_COLUMNS);
  assert.equal(rows.length,3);
  const row=Object.fromEntries(rows[0].map((k,i)=>[k,rows[1][i]]));
+ assert.equal(row.name,"Asha Patel");
  assert.equal(row.attendee_name,"Asha Patel");
  assert.equal(row.email,"asha@example.com");
  assert.equal(row.phone_number,"9876543210");
@@ -42,13 +43,13 @@ test("Custom form contact fields and existing pass contact are reconciled safely
 test("CSV escapes formula injection, quotes and newlines, includes UTF-8 BOM",()=>{
  const csv=bulkMailCsv({...options,passes:[{...p1,name:'=HYPERLINK("bad")',tier:'VIP, Speaker'}]});
  assert.ok(csv.startsWith("\uFEFF"));
- assert.match(csv,/\uFEFFattendee_name,email,phone_number/);
+ assert.match(csv,/\uFEFFname,attendee_name,email,phone_number/);
  assert.match(csv,/'=HYPERLINK/);
  const records=parseTable(csv);
  assert.equal(records.length,2);
  assert.equal(records[1][0].startsWith("'=HYPERLINK"),true);
- assert.equal(records[1][3],"VIP, Speaker");
- assert.match(records[1][19],/\n/);
+ assert.equal(records[1][4],"VIP, Speaker");
+ assert.match(records[1][20],/\n/);
 });
 
 test("Numeric roll numbers do not become phone numbers",()=>{
