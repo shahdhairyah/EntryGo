@@ -40,7 +40,7 @@ export function contactDetails(pass, registration = null) {
       if (typeof value!=="string") continue;
       const v=clean(value);
       if (!email && validEmail(v)) email=v;
-      if (!phone && validPhone(v)) phone=v;
+      // Do not treat numeric roll numbers or enrollment IDs as phone numbers.
     }
   }
   for (const item of values) {
