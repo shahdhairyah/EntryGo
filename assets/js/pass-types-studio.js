@@ -13,7 +13,12 @@ export async function mountPassTypes({root,sb,id,role,esc,toast,active}) {
    if(!active())return;
    rows=types.data||[];
    const report=await sb.rpc('gp_pass_type_analytics',{p_event:id});
-   if(!report.error&&active())metrics.innerHTML=(report.data||[]).map(m=>'<article class="orbit-panel pt-card" style="--pt-color:'+esc(m.color)+'"><strong>'+esc(m.name)+'</strong><p>'+m.issued+' issued · '+m.admitted+' checked in</p><p>'+m.applications+' applications · '+m.reserved+' payment reservations</p><p>'+Math.round(m.issued?100*m.admitted/m.issued:0)+'% attendance · '+(m.capacity===null?'Unlimited':Math.max(0,m.capacity-m.issued-m.reserved)+' available')+'</p></article>').join('');
+   if(!report.error&&active())metrics.innerHTML=(report.data||[]).map(m=>{
+     const available=m.capacity===null?null:Math.max(0,m.capacity-m.issued-m.reserved);
+     const flag=available===0?'full':available!==null&&available<=Math.max(1,Math.ceil(m.capacity*.1))?'low':'ok';
+     const warning=flag==='full'?'Automatically flagged: at capacity':flag==='low'?'Automatically flagged: nearing capacity':'';
+     return '<article class="orbit-panel pt-card" data-capacity="'+flag+'" style="--pt-color:'+esc(m.color)+'"><strong>'+esc(m.name)+'</strong><p>'+m.issued+' issued · '+m.admitted+' checked in</p><p>'+m.applications+' applications · '+m.reserved+' payment reservations</p><p>'+Math.round(m.issued?100*m.admitted/m.issued:0)+'% attendance · '+(available===null?'Unlimited':available+' available')+'</p>'+(warning?'<p class="pt-alert">'+warning+'</p>':'')+'</article>';
+   }).join('');
    const counts=new Map();for(const p of passes.data||[])counts.set(p.tier,(counts.get(p.tier)||0)+1);
    list.innerHTML=rows.map(p=>'<article class="orbit-panel pt-card" style="--pt-color:'+esc(p.color)+'"><div class="pt-card-head"><span class="pt-swatch"></span><strong>'+esc(p.name)+'</strong>'+(p.is_default?'<small>DEFAULT</small>':'')+'</div><p>'+esc(p.description||'Event credential')+'</p><p class="pt-access">'+esc(p.access_notes||'Access defined by event organiser')+'</p><div class="pt-meta"><span>'+((counts.get(p.name)||0).toLocaleString())+' issued'+(p.capacity===null?'':' / '+p.capacity)+'</span><span>'+(p.is_active?'Active':'Inactive')+' · '+(p.gate_allowed?'Entry allowed':'Entry blocked')+'</span></div>'+(editable?'<div class="orbit-actions"><button class="orbit-btn" data-edit="'+esc(p.id)+'" type="button">Edit</button><button class="orbit-btn" data-delete="'+esc(p.id)+'" type="button" '+(counts.get(p.name)?'disabled title="Assigned passes cannot be deleted"':'')+'>Delete</button></div>':'')+'</article>').join('')||'<p>No pass types configured.</p>';
  };
