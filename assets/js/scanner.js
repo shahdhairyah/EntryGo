@@ -22,9 +22,17 @@ function loadJsQR() {
   jsqrLoading ||= new Promise((resolve, reject) => {
     const s = document.createElement("script");
     s.src = new URL("vendor/jsQR.js", ROOT).href;
-    s.onload = () => resolve(window.jsQR);
+    s.onload = () => {
+      if (typeof window.jsQR === "function") resolve(window.jsQR);
+      else reject(new Error("QR decoder did not initialise"));
+    };
     s.onerror = () => reject(new Error("Couldn't load the QR decoder"));
     document.head.append(s);
+  }).catch((error) => {
+    // Allow a retry after a transient network failure instead of permanently
+    // reusing a rejected promise for the lifetime of the gate scanner.
+    jsqrLoading = null;
+    throw error;
   });
   return jsqrLoading;
 }
@@ -102,7 +110,10 @@ export class Camera {
     if(generation!==this.generation)throw new Error("Camera request cancelled");
     this.running = true;
     try {
-      this.devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+      const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+      // Ignore results from an earlier camera session after stop/flip.
+      if (generation !== this.generation) return;
+      this.devices = devices;
       const cur = this.track?.getSettings?.().deviceId;
       this.deviceIndex = this.devices.findIndex((d) => d.deviceId === cur);
     } catch {}
