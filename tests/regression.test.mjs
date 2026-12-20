@@ -41,9 +41,9 @@ test("Security: public RPC results cannot be overwritten with browser-controlled
 
 test("Reliability: QR decoder can recover from a failed script load", () => {
   const src = fs.readFileSync(path.join(ROOT, "assets/js/scanner.js"), "utf8");
-  assert.match(src, /typeof window\\.jsQR === "function"/);
+  assert.ok(src.includes('typeof window.jsQR === "function"'));
   assert.match(src, /jsqrLoading = null;/);
-  assert.match(src, /generation !== this\\.generation/);
+  assert.ok(src.includes("generation !== this.generation"));
 });
 
 test("Security: schema.sql revokes 6-parameter gp_admit", () => {
