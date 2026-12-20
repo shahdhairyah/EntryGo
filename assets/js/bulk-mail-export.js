@@ -4,7 +4,7 @@
 import { toCsv, isEmail, isPhone } from "./csv.js";
 
 export const BULK_MAIL_COLUMNS = Object.freeze([
-  "attendee_name","email","phone_number","pass_type","pass_link",
+  "name","attendee_name","email","phone_number","pass_type","pass_link",
   "event_name","event_host","event_date","event_start_time","event_end_date",
   "event_end_time","event_timezone","event_start_iso","event_end_iso",
   "event_location","event_id","pass_id","check_in_status",
@@ -77,7 +77,7 @@ export function bulkMailRows({passes,event,scans=new Map(),registrations=new Map
       "Thank you."
     ].join("\n");
     rows.push([
-      name,email,phone,tier,link,eventName,host,eventDate,startTime,endDate,endTime,
+      name,name,email,phone,tier,link,eventName,host,eventDate,startTime,endDate,endTime,
       TZ,start,end,place,clean(ev.id),clean(p.id),scans.has(p.id)?"Checked in":"Not checked in",subject,mail
     ]);
   }
