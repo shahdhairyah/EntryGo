@@ -217,8 +217,9 @@ export function getTier(passOrName, extraContact = "") {
     }
     if (t !== "standard") {
       // Custom tier
-      const upper = customTier.toUpperCase();
-      return { id: "custom", label: `${upper} PASS`, shortLabel: upper, icon: "🏷️", cssClass: "tier-backstage", badgeHtml: `<span class="tier-badge tier-backstage"><span class="tier-icon">🏷️</span> ${upper}</span>`, chipHtml: `<span class="tier-chip tier-backstage">🏷️ ${upper}</span>` };
+      const upper = customTier.toUpperCase().slice(0,48);
+      const safeUpper = esc(upper);
+      return { id: "custom", label: `${upper} PASS`, shortLabel: upper, icon: "🏷️", cssClass: "tier-backstage", badgeHtml: `<span class="tier-badge tier-backstage"><span class="tier-icon">🏷️</span> ${safeUpper}</span>`, chipHtml: `<span class="tier-chip tier-backstage">🏷️ ${safeUpper}</span>` };
     }
   }
 

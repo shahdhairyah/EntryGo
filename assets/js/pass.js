@@ -89,7 +89,7 @@ function normalize(p) {
   if (!p || !p.event || typeof p.event.name !== "string" || typeof p.name !== "string") return null;
   const e = p.event;
   return {
-    name:p.name, tier:typeof p.tier === "string" ? p.tier : "", checked_in_at:p.checked_in_at || null,
+    name:p.name, tier:typeof p.tier === "string" ? p.tier : "", tier_color:/^#[0-9a-f]{6}$/i.test(p.tier_color||"")?p.tier_color:"", access_notes:String(p.access_notes||"").slice(0,240), checked_in_at:p.checked_in_at || null,
     gate:p.gate || "", event:{id:e.id, name:e.name, club:e.club || "", starts_at:e.starts_at || "", ends_at:e.ends_at || "", lifecycle_mode:e.lifecycle_mode || "published", venue:e.venue || "", art:e.art,
       brand_accent:e.brand_accent || "", brand_tagline:e.brand_tagline || ""}
   };
@@ -178,7 +178,7 @@ function paperTicket(p,{offline,used,closed,tier,short,qr}){
       <div class="pp-divider" aria-hidden="true"><span></span><b>ACCESS PASS</b><span></span></div>
       <div class="pp-main">
         <div class="pp-details"><p class="pp-overline">ISSUED TO / PASS HOLDER</p><h3 class="pp-holder${holderClass}">${esc(p.name)}</h3>
-          <div class="pp-tier"><span>ACCESS CATEGORY</span><strong>${esc(tier.label)}</strong></div>
+          <div class="pp-tier" style="border-color:${esc(p.tier_color||"#9db4a7")}"><span>ACCESS CATEGORY</span><strong>${esc(tier.label)}</strong></div>
           <dl class="pp-meta">
             <div>${icon("calendar")}<dt>START DATE &amp; TIME</dt><dd>${esc(ev.starts_at?fmtWhen(ev.starts_at):"To be announced")}</dd></div>
             ${ev.ends_at?`<div>${icon("calendar")}<dt>END DATE &amp; TIME</dt><dd>${esc(fmtWhen(ev.ends_at))}</dd></div>`:""}
@@ -201,13 +201,14 @@ function render(p, offline) {
   const ev = p.event, used = !!p.checked_in_at;
   const closed=["draft","archived"].includes(ev.lifecycle_mode)||Boolean(ev.ends_at&&Date.parse(ev.ends_at)<=Date.now());
   const tier = p.tier ? getTier({tier:p.tier}) : getTier(p);
+  const customColor=/^#[0-9a-f]{6}$/i.test(p.tier_color||'')?p.tier_color:null;
   const accent = safeAccent(ev.brand_accent);
   const title = local ? "Demo pass" : offline ? "Cached pass" : used ? "Checked in" : closed ? "Admission closed" : "Not yet checked in";
   const label = offline ? "Status not confirmed" : local ? "Local preview only" : used ? "Admission recorded" : closed ? "Admission unavailable" : "Ready to present";
   const short = token.length > 12 ? token.slice(0,6) + "•••" + token.slice(-4) : token.slice(0,4) + "•••" + token.slice(-3);
   const qr = used || closed ? "" : qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"QR entry pass for " + p.name});
   document.title = "Your digital pass · EntryGo";
-  view.classList.add("wallet-has-print");
+  view.classList.add("wallet-has-print");if(customColor)view.style.setProperty("--pass-accent",customColor);
   view.innerHTML = `
   <section class="wallet-intro"><div><p class="wallet-kicker">YOUR EVENT / YOUR ACCESS</p><h1>Your digital pass<span>.</span></h1><p>Keep this link private. Show your pass to the gate team.</p></div><div class="wallet-sync" id="walletSync">Checking status…</div></section>
   ${offline || local ? `<div class="wallet-notice" role="status"><strong>${local ? "Local demo — not for real admission" : "Connection unavailable"}</strong><span>${local ? "This pass belongs to the browser's demo data." : "Showing saved details. Gate staff must confirm your current status online."}</span></div>` : ""}
@@ -215,7 +216,7 @@ function render(p, offline) {
     <article class="wallet-ticket" aria-label="Digital entry pass">
       <div class="wallet-cover"><div class="wallet-cover-image" aria-hidden="true"></div><div class="wallet-cover-content"><div class="wallet-cover-top"><span>ENTRYGO / EVENT ACCESS</span><span>SINGLE ENTRY</span></div><p>${esc(ev.club || "EVENT ADMISSION")}</p><h2>${esc(ev.name)}</h2>${ev.brand_tagline ? `<small>${esc(ev.brand_tagline)}</small>` : ""}</div></div>
       <div class="wallet-ticket-body">
-        <div class="wallet-status-row"><span class="wallet-tier tier-${esc(tier.id)}">${esc(tier.label)}</span><span class="wallet-pill ${offline || local ? "wallet-warn" : used ? "wallet-used" : closed ? "wallet-warn" : "wallet-ok"}"><i></i>${esc(title)}</span></div>
+        <div class="wallet-status-row"><span class="wallet-tier tier-${esc(tier.id)}" style="${customColor?`border-color:${customColor};color:${customColor}`:""}">${esc(tier.label)}</span><span class="wallet-pill ${offline || local ? "wallet-warn" : used ? "wallet-used" : closed ? "wallet-warn" : "wallet-ok"}"><i></i>${esc(title)}</span></div>
         <p class="wallet-field-label">PASS HOLDER</p><h3 class="wallet-holder">${esc(p.name)}</h3>
         <dl class="wallet-meta"><div>${icon("calendar")}<dt>DATE &amp; TIME</dt><dd>${esc(ev.starts_at ? fmtWhen(ev.starts_at)+(ev.ends_at?" → "+fmtWhen(ev.ends_at):"") : "To be announced")}</dd></div><div>${icon("pin")}<dt>VENUE</dt><dd>${esc(ev.venue || "Ask your organiser")}</dd></div></dl>
         <section class="experience-countdown" id="walletCountdown" hidden><div class="experience-countdown-head"><span>EVENT COUNTDOWN</span><strong id="walletCountdownLabel">Event starts in</strong></div><div class="experience-countdown-digits" role="timer" aria-live="off">${["days","hours","minutes","seconds"].map(k=>`<div><b data-countdown="${k}">00</b><small>${k}</small></div>`).join("")}</div></section>
