@@ -50,3 +50,8 @@ test("CSV escapes formula injection, quotes and newlines, includes UTF-8 BOM",()
  assert.equal(records[1][3],"VIP, Speaker");
  assert.match(records[1][19],/\n/);
 });
+
+test("Numeric roll numbers do not become phone numbers",()=>{
+ const details=contactDetails({contact:"roll@example.com"},{answers:{roll_number:"1234567890",enrollment_id:"9876543210"}});
+ assert.deepEqual(details,{email:"roll@example.com",phone:""});
+});
