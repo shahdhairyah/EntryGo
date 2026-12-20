@@ -1,5 +1,5 @@
 // EntryGo Offline Service Worker (Network-First with Offline Local Cache Fallback)
-const CACHE_NAME = "entrygo-pwa-bulk-mail-url-49";
+const CACHE_NAME = "entrygo-pwa-mail-template-50";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
