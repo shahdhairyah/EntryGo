@@ -1,7 +1,7 @@
 name: Payment readiness checks
 on:
   push:
-    branches: [feature/cashfree-payment-ready]
+    branches: [main, feature/cashfree-payment-ready]
   pull_request:
     branches: [main]
 permissions:
@@ -22,6 +22,8 @@ jobs:
           for f in assets/js/organiser.js assets/js/registration-admin.js assets/js/registration-review.js assets/js/registration-public.js sw.js; do
             node --input-type=module --check < "$f"
           done
+      - name: All JavaScript regression tests
+        run: node --test tests/*.test.mjs
       - name: Type-check Edge Function
         run: deno check supabase/functions/entrygo-payment/index.ts
       - name: Verify fail-closed behavior without gateway credentials
