@@ -7,7 +7,7 @@ export const BULK_MAIL_COLUMNS = Object.freeze([
   "name","attendee_name","email","phone_number","pass_type","pass_url","pass_link",
   "event_name","event_host","event_date","event_start_time","event_end_date",
   "event_end_time","event_timezone","event_start_iso","event_end_iso",
-  "event_location","event_id","pass_id","check_in_status",
+  "event_location","event_time","venue","organizer_name","event_id","pass_id","check_in_status",
   "email_subject","email_body"
 ]);
 
@@ -78,7 +78,7 @@ export function bulkMailRows({passes,event,scans=new Map(),registrations=new Map
     ].join("\n");
     rows.push([
       name,name,email,phone,tier,link,link,eventName,host,eventDate,startTime,endDate,endTime,
-      TZ,start,end,place,clean(ev.id),clean(p.id),scans.has(p.id)?"Checked in":"Not checked in",subject,mail
+      TZ,start,end,place,startTime,place,host,clean(ev.id),clean(p.id),scans.has(p.id)?"Checked in":"Not checked in",subject,mail
     ]);
   }
   return rows;
