@@ -79,11 +79,7 @@ export async function rpc(fn, args = {}, { token, signal } = {}) {
 
   const data = text ? JSON.parse(text) : null;
 
-  // Apply local tier override (set by organiser via UI) on top of server response
-  if (data && args.p_token) {
-    const localTier = localStorage.getItem(`gp_tier_${args.p_token}`);
-    if (localTier) data.tier = localTier;
-  }
+  // A pass tier must come from the database, not writable browser storage.
   return data;
 }
 
