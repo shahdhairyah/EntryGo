@@ -13,6 +13,7 @@ import { ROLE_LABELS, hasEventPermission } from "./event-roles.js";
 import { mountTeamStudio } from "./team-studio.js";
 import { mountPassTypes } from "./pass-types-studio.js";
 import { passTypeOptions, passHasType } from "./pass-type-options.js";
+import { bulkMailCsv, bulkMailRows } from "./bulk-mail-export.js";
 let registrationCleanup=null;
 let eventAccess=null,accessTimer=null;
 const EVENT_COLUMNS="id,owner_id,name,club,starts_at,ends_at,venue,art,created_at,lifecycle_mode,event_template,max_attendees,qr_active,qr_auto_hours";
@@ -726,7 +727,7 @@ function pmSync(state){
   const progress=view.querySelector("#pmProgress");if(progress)progress.style.width=(total?Math.min(100,100*checked/total):0)+"%";
   const selection=view.querySelector("#pmSelection");if(selection)selection.textContent=state.selected.size+" selected";
   const summary=view.querySelector("#pmActionCount");if(summary)summary.textContent=plural(pmActionList(state).length,"pass","passes");
-  const buttons=view.querySelectorAll("#cpAll,#csv,#printBadgesBtn");buttons.forEach(b=>b.disabled=!pmActionList(state).length);
+  const buttons=view.querySelectorAll("#cpAll,#csv,#csvBulk,#printBadgesBtn");buttons.forEach(b=>b.disabled=!pmActionList(state).length);
   const select=view.querySelector("#pmSelectPage");if(select){const visible=state.visible||[],n=visible.filter(p=>state.selected.has(p.id)).length;select.checked=!!visible.length&&n===visible.length;select.indeterminate=n>0&&n<visible.length;select.disabled=!visible.length;}
 }
 
@@ -1165,7 +1166,7 @@ function renderPassTools(state) {
   const opts=(items,value)=>items.map(([v,l])=>`<option value="${esc(v)}" ${String(value)===String(v)?"selected":""}>${esc(l)}</option>`).join("");
   const typeOptions=passTypeOptions(state.passTypes,state.passes);
   const typeFilterOptions=[["all","All pass types"],...typeOptions.map(t=>[t.name,t.name+(t.archived?" (legacy)":t.active?"":" (inactive)")])];
-  el.innerHTML=`<div class="pm-command"><div class="pm-action-scope"><label for="pmScope">Action scope</label><select id="pmScope" class="pm-select">${opts([["filtered","Filtered results"],["selected","Selected passes"],["all","All event passes"]],state.scope)}</select><span id="pmActionCount" class="pm-count"></span></div><div class="pm-command-buttons"><button class="orbit-btn orbit-primary" type="button" id="cpAll">${I.copy} Copy links</button><button class="orbit-btn" type="button" id="csv">${I.download} Export CSV</button><button class="orbit-btn" type="button" id="printBadgesBtn">${I.ticket} Design &amp; print badges</button></div></div>
+  el.innerHTML=`<div class="pm-command"><div class="pm-action-scope"><label for="pmScope">Action scope</label><select id="pmScope" class="pm-select">${opts([["filtered","Filtered results"],["selected","Selected passes"],["all","All event passes"]],state.scope)}</select><span id="pmActionCount" class="pm-count"></span></div><div class="pm-command-buttons"><button class="orbit-btn orbit-primary" type="button" id="cpAll">${I.copy} Copy links</button><button class="orbit-btn" type="button" id="csv">${I.download} Export existing CSV</button><button class="orbit-btn orbit-primary" type="button" id="csvBulk" title="Email, phone, pass link, event name, local schedule and venue for external bulk-mail tools">${I.download} Export Bulk-Mail CSV</button><button class="orbit-btn" type="button" id="printBadgesBtn">${I.ticket} Design &amp; print badges</button></div></div>
   <div class="pm-filterbar"><div class="pm-tabs" id="statusPills" role="group" aria-label="Admission filter">${[["all","All",total],["in","Checked in",checked],["out","Pending",Math.max(0,total-checked)]].map(([v,l,n])=>`<button type="button" data-status="${v}" class="pm-tab ${state.filterStatus===v?"active":""}" aria-pressed="${state.filterStatus===v}">${l} <span class="pill-badge">${n}</span></button>`).join("")}</div><span class="pm-selection" id="pmSelection"></span><button class="pm-text-btn" id="pmClearSelection" type="button">Clear selection</button></div>
   <div class="pm-filters"><label class="pm-search"><span>${I.search}</span><input id="filter" type="search" placeholder="Search name, contact or tier" aria-label="Search attendees" value="${esc(state.filter)}" autocomplete="off"></label><label><span class="pm-label">Pass type</span><select id="pmTier" class="pm-select">${opts(typeFilterOptions,state.filterTier)}</select></label><label><span class="pm-label">Sort by</span><select id="pmSort" class="pm-select">${opts([["recent","Newest first"],["old","Oldest first"],["name","Name A–Z"],["nameDesc","Name Z–A"]],state.sort)}</select></label><button class="pm-text-btn" type="button" id="pmReset">Reset filters</button></div>`;
   const bind=(id,fn,event="click")=>el.querySelector("#"+id).addEventListener(event,fn);
@@ -1173,6 +1174,34 @@ function renderPassTools(state) {
   bind("pmScope",e=>{state.scope=e.target.value;pmSync(state);},"change");
   bind("cpAll",async()=>{const list=pmActionList(state).filter(p=>p.token);if(!list.length)return toast("No valid links in this selection.","x");(await copyText(list.map(p=>p.name+": "+passUrl(p.token)).join("\n")))?toast(plural(list.length,"link")+" copied"):toast("Couldn't copy links.","x");});
   bind("csv",()=>{const list=pmActionList(state);if(!list.length)return;const safe=v=>/^[=+@\-\t\r]/.test(String(v??""))?"'"+v:String(v??"");const rows=[["name","contact","tier","pass_link","checked_in_at","gate"],...list.map(p=>{const scan=state.first.get(p.id);return [safe(p.name),safe(p.contact),safe(p.tier),p.token?passUrl(p.token):"",scan?.scanned_at||"",safe(scan?.gate)];})];const slug=state.ev.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event";download(slug+"-passes.csv",toCsv(rows));});
+  bind("csvBulk",async()=>{
+    const list=pmActionList(state);
+    if(!list.length)return toast("No passes match the selected scope.","x");
+    const button=el.querySelector("#csvBulk");button.disabled=true;button.setAttribute("aria-busy","true");
+    const registrations=new Map();
+    let enrichmentUnavailable=false;
+    try{
+      // Only organisers with registration-review access can read private answers.
+      // Other staff export the email OR phone present in the issued pass contact field.
+      if(sb&&!localBackend.isDemoSession()&&canEvent("registrations")){
+        for(let start=0;start<list.length;start+=150){
+          const ids=list.slice(start,start+150).map(p=>p.id);
+          const {data,error}=await sb.from("gp_registrations")
+            .select("pass_id,contact,answers").eq("event_id",state.ev.id).in("pass_id",ids);
+          if(error){enrichmentUnavailable=true;break;}
+          for(const r of data||[])if(r.pass_id)registrations.set(r.pass_id,r);
+        }
+      }
+      const options={passes:list,event:state.ev,scans:state.first,registrations,passLink:passUrl};
+      const rows=bulkMailRows(options);
+      const csv=bulkMailCsv(options);
+      const slug=state.ev.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event";
+      download(slug+"-bulk-mail.csv",csv);
+      const missing=rows.slice(1).filter(row=>!row[1]).length;
+      toast("Bulk-Mail CSV exported · "+list.length+" passes"+(missing?" · "+missing+" missing email":"")+(enrichmentUnavailable?" · extra registration fields unavailable":""));
+    }catch(error){toast(error?.message||"Could not export Bulk-Mail CSV.","x");}
+    finally{if(button.isConnected){button.disabled=false;button.removeAttribute("aria-busy");}}
+  });
   bind("printBadgesBtn",()=>printBadges(state,pmActionList(state)));
   bind("filter",e=>{state.filter=e.target.value;resetPage();},"input");
   bind("statusPills",e=>{const b=e.target.closest("[data-status]");if(!b)return;state.filterStatus=b.dataset.status;el.querySelectorAll("[data-status]").forEach(x=>{const active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-pressed",String(active));});resetPage();});
