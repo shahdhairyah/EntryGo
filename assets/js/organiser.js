@@ -534,6 +534,10 @@ async function eventForm(id=null,version=routeVersion,sourceId=null){
       if(localBackend.isDemoSession()||!sb){if(id)row.id=id;savedId=localBackend.saveEvent(row)?.id;}
       else{const q=id?sb.from("gp_events").update(row).eq("id",id).select("id").single():sb.from("gp_events").insert(row).select("id").single();const {data,error}=await q;if(error)throw error;savedId=data?.id;}
       if(!savedId)throw new Error("The event was not returned by the database.");
+      if(sourceId && sb && !localBackend.isDemoSession()){
+        const copied=await sb.rpc("gp_clone_pass_types",{p_source:sourceId,p_destination:savedId});
+        if(copied.error)throw new Error("Event draft created, but copying pass types failed: "+copied.error.message);
+      }
       try{localStorage.setItem("gp_brand_"+savedId,JSON.stringify(brandData));}catch{toast("Event saved, but local branding could not be stored.","x");}
       if(active()){toast(sourceId?"Event duplicated as a new draft":id?"Event updated":"Event created");location.hash="#/e/"+savedId;}
     }catch(e){if(active()){const message=e?.message||"";const creationRls=!id&&(e?.code==="42501"||/row.level security.*gp_events/i.test(message));setError(creationRls?"Event creation was blocked by database permissions. Sign in with your organiser account. If the error persists, ask the administrator to apply 20261215_event_creation_rls_fix.sql in Supabase. Your form details are retained.":/column.*(?:max_attendees|ends_at|lifecycle_mode|event_template)|schema cache/i.test(message)?"Database upgrade required. Apply the manual admission and sessions/capacity migrations in Supabase.":message||"Unable to save event. Try again.");}}
@@ -579,7 +583,7 @@ async function loadEventState(id) {
   passes.sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.name.localeCompare(b.name));
   let passTypes=[];
   if(sb&&!localBackend.isDemoSession()){
-    const catalog=await sb.from("gp_pass_types").select("name,color,is_active,is_default").eq("event_id",id).order("sort_order").order("name");
+    const catalog=await sb.from("gp_pass_types").select("name,color,is_active,is_default,access_notes").eq("event_id",id).order("sort_order").order("name");
     if(!catalog.error)passTypes=catalog.data||[];
   }
   const state = { ev, passes, scans, paymentSummary, passTypes, first: new Map(), bounced: 0, upload: null, filter: "", filterStatus: "all", filterTier: "all", pageSize: 10, shown: 10 };
@@ -1228,7 +1232,9 @@ function printBadges(state, list) {
     const ref = token ? token.slice(0,6) + "…" + token.slice(-4) : "Unavailable";
     let qr = ""; if(token){try{qr=qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"Entry QR for " + name});}catch{ /* Preflight flags an unrenderable credential. */ }}
     const nameSize = name.length > 72 ? "longest" : name.length > 36 ? "long" : "";
-    const [tierColor,tierTint,tierMark] = palettes[tier.id] || palettes.custom;
+    const catalog=state.passTypes.find(t=>t.name===p.tier);
+    const [presetColor,tierTint,tierMark] = palettes[tier.id] || palettes.custom;
+    const tierColor=hex(catalog?.color)||presetColor;
     const eventSize = title.length > 75 ? "longest" : title.length > 42 ? "long" : "";
     return `<article class="print-badge" data-qr-ready="${qr?"yes":"no"}" style="--event-accent:${accent};--tier-color:${tierColor};--tier-tint:${tierTint}">
       <header class="badge-mast">
