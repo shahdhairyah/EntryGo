@@ -4,11 +4,7 @@
 import { toCsv, isEmail, isPhone } from "./csv.js";
 
 export const BULK_MAIL_COLUMNS = Object.freeze([
-  "name","attendee_name","email","phone_number","pass_type","pass_url","pass_link",
-  "event_name","event_host","event_date","event_start_time","event_end_date",
-  "event_end_time","event_timezone","event_start_iso","event_end_iso",
-  "event_location","event_time","venue","organizer_name","event_id","pass_id","check_in_status",
-  "email_subject","email_body"
+  "name","email","event_name","event_date","event_time","venue","pass_link","organizer_name"
 ]);
 
 const TZ = "Asia/Kolkata";
@@ -50,37 +46,20 @@ export function contactDetails(pass, registration = null) {
   }
   return {email,phone};
 }
-export function bulkMailRows({passes,event,scans=new Map(),registrations=new Map(),passLink}) {
+// Exactly eight mail-merge fields, matching the confirmation email placeholders.
+// Keep the existing operational CSV as a separate export in organiser.js.
+export function bulkMailRows({passes,event,registrations=new Map(),passLink}) {
   const ev=event||{};
-  const eventName=clean(ev.name),host=clean(ev.club),place=clean(ev.venue);
-  const start=clean(ev.starts_at),end=clean(ev.ends_at);
-  const eventDate=date(start),startTime=time(start),endDate=date(end),endTime=time(end);
+  const eventName=clean(ev.name),organizer=clean(ev.club),venue=clean(ev.venue);
+  const eventDate=date(ev.starts_at),eventTime=time(ev.starts_at);
   const rows=[BULK_MAIL_COLUMNS];
-  for (const p of passes||[]) {
-    const {email,phone}=contactDetails(p,registrations.get(p.id));
-    const name=clean(p.name),tier=clean(p.tier)||"Standard";
-    const link=p.token?clean(passLink(p.token)):"";
-    const subject="Your "+eventName+" entry pass";
-    const schedule=[eventDate,startTime].filter(Boolean).join(" at ")||"To be announced";
-    const mail=[
-      "Hello "+(name||"Attendee")+",",
-      "",
-      "Your entry pass for "+(eventName||"the event")+" is ready.",
-      "Pass type: "+tier,
-      "Event date and time: "+schedule+" ("+TZ+")",
-      ...(end?["Event ends: "+[endDate,endTime].filter(Boolean).join(" at ")+" ("+TZ+")"]:[]),
-      "Location: "+(place||"To be announced"),
-      ...(host?["Organised by: "+host]:[]),
-      "Your personal pass link: "+(link||"Not yet issued"),
-      "",
-      "Please present the QR code on your pass at the entrance. Do not share this personal link.",
-      "Thank you."
-    ].join("\n");
+  for(const pass of passes||[]){
+    const {email}=contactDetails(pass,registrations.get(pass.id));
     rows.push([
-      name,name,email,phone,tier,link,link,eventName,host,eventDate,startTime,endDate,endTime,
-      TZ,start,end,place,startTime,place,host,clean(ev.id),clean(p.id),scans.has(p.id)?"Checked in":"Not checked in",subject,mail
+      clean(pass.name),email,eventName,eventDate,eventTime,venue,
+      pass.token&&typeof passLink==="function"?clean(passLink(pass.token)):"",organizer
     ]);
   }
   return rows;
 }
-export function bulkMailCsv(options) {return "\uFEFF"+toCsv(bulkMailRows(options));}
+export function bulkMailCsv(options){return "\\uFEFF"+toCsv(bulkMailRows(options));}
