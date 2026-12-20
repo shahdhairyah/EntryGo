@@ -17,7 +17,8 @@ test("Bulk-Mail includes separate email and phone, pass details, event schedule 
  assert.equal(row.email,"asha@example.com");
  assert.equal(row.phone_number,"9876543210");
  assert.equal(row.pass_type,"HOD & TEACHER");
- assert.equal(row.pass_link,"https://entrygo.live/p/#tok1");
+ assert.equal(row.pass_url,"https://entrygo.live/p/#tok1");
+ assert.equal(row.pass_link,row.pass_url);
  assert.equal(row.event_name,event.name);
  assert.equal(row.event_location,event.venue);
  assert.equal(row.event_date,"20 Dec 2026");
@@ -49,7 +50,8 @@ test("CSV escapes formula injection, quotes and newlines, includes UTF-8 BOM",()
  assert.equal(records.length,2);
  assert.equal(records[1][0].startsWith("'=HYPERLINK"),true);
  assert.equal(records[1][4],"VIP, Speaker");
- assert.match(records[1][20],/\n/);
+ assert.equal(records[1][5],records[1][6]);
+ assert.match(records[1][21],/\n/);
 });
 
 test("Numeric roll numbers do not become phone numbers",()=>{
