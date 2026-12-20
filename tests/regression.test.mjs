@@ -33,6 +33,19 @@ test("Security: core.js has no synthetic scan ok fallback or ZENTRYX", () => {
   assert.equal(src.includes("Valid pass admitted fallback"), false);
 });
 
+test("Security: public RPC results cannot be overwritten with browser-controlled tiers", () => {
+  const src = fs.readFileSync(path.join(ROOT, "assets/js/core.js"), "utf8");
+  assert.doesNotMatch(src, /gp_tier_/);
+  assert.match(src, /return data;/);
+});
+
+test("Reliability: QR decoder can recover from a failed script load", () => {
+  const src = fs.readFileSync(path.join(ROOT, "assets/js/scanner.js"), "utf8");
+  assert.match(src, /typeof window\\.jsQR === "function"/);
+  assert.match(src, /jsqrLoading = null;/);
+  assert.match(src, /generation !== this\\.generation/);
+});
+
 test("Security: schema.sql revokes 6-parameter gp_admit", () => {
   const sql = fs.readFileSync(path.join(ROOT, "schema.sql"), "utf8");
   assert.match(sql, /revoke all on function public\.gp_admit\(uuid, uuid, text, text, text, text\) from public, anon, authenticated;/i);
