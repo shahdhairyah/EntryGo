@@ -62,4 +62,4 @@ export function bulkMailRows({passes,event,registrations=new Map(),passLink}) {
   }
   return rows;
 }
-export function bulkMailCsv(options){return "\\uFEFF"+toCsv(bulkMailRows(options));}
+export function bulkMailCsv(options){return "\uFEFF"+toCsv(bulkMailRows(options));}
