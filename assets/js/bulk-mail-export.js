@@ -4,7 +4,7 @@
 import { toCsv, isEmail, isPhone } from "./csv.js";
 
 export const BULK_MAIL_COLUMNS = Object.freeze([
-  "name","email","event_name","event_date","event_time","venue","pass_link","organizer_name"
+  "name","email","event_name","event_date","event_time","venue","pass_url","organizer_name"
 ]);
 
 const TZ = "Asia/Kolkata";
