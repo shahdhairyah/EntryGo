@@ -89,7 +89,7 @@ function normalize(p) {
   if (!p || !p.event || typeof p.event.name !== "string" || typeof p.name !== "string") return null;
   const e = p.event;
   return {
-    name:p.name, tier:typeof p.tier === "string" ? p.tier : "", checked_in_at:p.checked_in_at || null,
+    name:p.name, tier:typeof p.tier === "string" ? p.tier : "", tier_color:/^#[0-9a-f]{6}$/i.test(p.tier_color||"")?p.tier_color:"", access_notes:String(p.access_notes||"").slice(0,240), checked_in_at:p.checked_in_at || null,
     gate:p.gate || "", event:{id:e.id, name:e.name, club:e.club || "", starts_at:e.starts_at || "", ends_at:e.ends_at || "", lifecycle_mode:e.lifecycle_mode || "published", venue:e.venue || "", art:e.art,
       brand_accent:e.brand_accent || "", brand_tagline:e.brand_tagline || ""}
   };
