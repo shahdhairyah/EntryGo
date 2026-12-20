@@ -7,7 +7,7 @@ const milestoneCounts = new Map();
 const $ = (id) => document.getElementById(id);
 const joinEl = $("join"), scanEl = $("scan");
 const S = {
-  code: null, gate: "Gate 1", event: null,
+  code: null, gate: "Gate 1", event: null, sessionId: null,
   device: store.get("gp.device") || Math.random().toString(36).slice(2, 10),
   last: { token: null, seen: 0, text: null, textSeen: 0 },
   busy: false, statsTimer: null, loopOn: false,
@@ -153,6 +153,15 @@ function showResult(r, method = "qr") {
     case "event_closed":
       showResultOverlay("warn","EVENT NOT OPEN", "", null, "Admission is disabled for this "+esc(r.lifecycle||"closed")+" event. Contact the organiser.");
       break;
+    case "access_denied":
+      showResultOverlay("warn","ACCESS DENIED",r.name,tier,"This pass type does not permit entry to the selected gate or session.");
+      break;
+    case "event_checkin_required":
+      showResultOverlay("warn","EVENT CHECK-IN REQUIRED",r.name,tier,"Scan the attendee at the main event gate before entering sessions.");
+      break;
+    case "unknown_session":
+      showResultOverlay("warn","SESSION UNAVAILABLE","",null,"Choose a valid event session.");
+      break;
     case "wrong_event":
       showResultOverlay("warn", "WRONG EVENT PASS", "", null, "This pass was issued for another event. Do not let them enter on this pass.");
       break;
@@ -178,8 +187,9 @@ async function scanToken(token) {
   const codeAtScan = S.code;
   if (!codeAtScan) { S.busy = false; return; }
   try {
-    const res = await rpc("gp_scan", { p_code: codeAtScan, p_token: token, p_gate: S.gate, p_device: S.device });
-    if (S.code !== codeAtScan) return;
+    const chosenSession=S.sessionId;
+    const res = chosenSession ? await rpc("gp_session_scan", {p_code:codeAtScan,p_session:chosenSession,p_token:token,p_gate:S.gate}) : await rpc("gp_scan", { p_code: codeAtScan, p_token: token, p_gate: S.gate, p_device: S.device });
+    if (S.code !== codeAtScan || S.sessionId !== chosenSession) return;
     if (res) {
       // Trust server-returned tier in production
       showResult(res);
@@ -401,6 +411,7 @@ $("photo").addEventListener("change", async (e) => {
 $("findBtn").addEventListener("click", openFind);
 function openFind() {
   if(document.querySelector(".sheet-bg")||scanEl.hidden)return;
+  if(S.sessionId){showResultOverlay("warn","SESSION SCAN REQUIRED","",null,"Use the QR scanner for session admission. Manual attendee search is for main event entry.");return;}
   const searchCode=S.code;
   const bg = document.createElement("div");
   bg.className = "sheet-bg";
@@ -512,6 +523,12 @@ function showScanner() {
   S.last={token:null,seen:0,text:null,textSeen:0};updateCameraToggle();camMessage("Ready","Start the camera or use another verification method.",null);
   $("evName").textContent = typo(S.event.name);
   $("gateName").textContent = S.gate;
+  let sessionControl=scanEl.querySelector("#egSessionControl");
+  if(!sessionControl){sessionControl=document.createElement("label");sessionControl.id="egSessionControl";sessionControl.style.cssText="display:grid;gap:7px;padding:12px;margin:10px 0;border:1px solid #365869;border-radius:12px;background:#0d2431;color:#e2f4fa;font-size:13px";scanEl.prepend(sessionControl);}
+  const sessions=Array.isArray(S.event?.sessions)?S.event.sessions:[];
+  sessionControl.innerHTML='<strong>Admission checkpoint</strong><select id="egSessionSelect" class="input" aria-label="Select event entry or session checkpoint"><option value="">Main event admission</option>'+sessions.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+'</option>').join("")+'</select><small>Session scanning requires prior main event check-in. A session QR can be admitted once per session.</small>';
+  S.sessionId=null;
+  sessionControl.querySelector("select").addEventListener("change",e=>{S.sessionId=e.target.value||null;S.last={token:null,seen:0,text:null,textSeen:0};camMessage("Checkpoint changed",S.sessionId?"Session admission active. Main event check-in is required.":"Main event admission active.",null);});
   document.title = `${S.gate} · ${typo(S.event.name)} · EntryGo`;
   $("recent").innerHTML = "<li>Waiting for event activity…</li>";
   setCounts(S.event.counts);
@@ -530,7 +547,7 @@ async function join(code, gate, { auto = false } = {}) {
   try {
     const ev = await rpc("gp_gate_join", { p_code: code });
     if (!ev) { if (auto) store.del("gp.gate"); return showJoin(auto ? "" : "No event has that code. Check it with the organiser; they may have made a new one."); }
-    S.code = code.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); S.gate = gate; S.event = ev;
+    S.code = code.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); S.gate = gate; S.event = ev; S.sessionId=null;
     store.set("gp.gate", { code: S.code, gate });
     showScanner();
     let perm=null;try{perm=await navigator.permissions?.query?.({name:"camera"});}catch{}
