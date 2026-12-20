@@ -1,5 +1,5 @@
 // EntryGo Offline Service Worker (Network-First with Offline Local Cache Fallback)
-const CACHE_NAME = "entrygo-pwa-pass-type-filter-46";
+const CACHE_NAME = "entrygo-pwa-bulk-mail-csv-47";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -41,6 +41,7 @@ const ASSETS_TO_CACHE = [
   "./assets/js/scanner.js",
   "./assets/js/core.js",
   "./assets/js/organiser.js",
+  "./assets/js/bulk-mail-export.js",
   "./assets/js/pass-type-options.js",
   "./assets/js/pass-types-studio.js",
   "./assets/css/pass-types-studio.css",
