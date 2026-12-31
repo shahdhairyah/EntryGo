@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
+
+test("Registration approval migration defaults to manual and restricts modes", () => {
+  const sql = read("migrations/20261231_registration_approval_mode.sql");
+  assert.match(sql, /approval_mode text not null default 'manual'/i);
+  assert.match(sql, /approval_mode in \('manual', 'automatic'\)/i);
+  assert.match(sql, /gp_reg_approval_mode_set/i);
+  assert.match(sql, /gp_team_permission\(p_event, 'registrations'\)/i);
+  assert.match(sql, /revision is distinct from p_revision/i);
+});
+
+test("Automatic registration approval is transactional, capacity-aware and payment-safe", () => {
+  const sql = read("migrations/20261231_registration_approval_mode.sql");
+  assert.match(sql, /form\.approval_mode='automatic'/i);
+  assert.match(sql, /status='approved',pass_id=new_pass/i);
+  assert.match(sql, /if reg\.fee_paise=0 then/i);
+  assert.match(sql, /payment_status='pending'/i);
+  assert.match(sql, /gp_passes/i);
+  assert.match(sql, /gp_pass_types/i);
+  assert.match(sql, /max_attendees/i);
+  assert.match(sql, /v_receipt_hash/i);
+  assert.match(sql, /revoke all on function public\.gp_reg_submit\(/i);
+});
+
+test("Registration studio exposes a saved manual/automatic approval selector", () => {
+  const src = read("assets/js/registration-admin.js");
+  assert.match(src, /id="rgApprovalMode"/);
+  assert.match(src, /value="manual"/);
+  assert.match(src, /value="automatic"/);
+  assert.match(src, /gp_reg_approval_mode_set/);
+  assert.match(src, /p_mode:mode/);
+  assert.match(src, /p_revision:revision/);
+});
+
+test("Public registration discloses automatic approval and payment behavior", () => {
+  const src = read("assets/js/registration-public.js");
+  assert.match(src, /approvalMode=data\.approval_mode==="automatic"/);
+  assert.match(src, /approved automatically/i);
+  assert.match(src, /verified payment/i);
+});

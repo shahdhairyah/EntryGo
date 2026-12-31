@@ -1,4 +1,8 @@
-# Changelog
+## 2026-12-31
+- Added event-level public registration approval modes: manual review or automatic approval.
+- Automatic approval issues free digital passes immediately and reserves paid registrations until verified payment.
+- Preserved manual approval as the default; existing applications are not retroactively changed.
+- Added transaction-safe, capacity-aware, idempotent public submission handling and approval-mode controls.
 
 ## 2026-12-16 — Complete credential layout and print preflight
 - All five print densities retain event name, host, date/time, venue, attendee, pass category, serial/reference, QR and admission guidance. Compact layouts use a dedicated QR rail; adaptive text fitting and preflight flag overflow or missing QR before printing. Added first-sheet test printing. Contact information and registration answers remain private.
