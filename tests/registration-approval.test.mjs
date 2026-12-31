@@ -64,7 +64,7 @@ test("Free and paid registration both work with manual and automatic approval", 
   assert.match(approval, /if reg\.fee_paise=0 then[\s\S]*?insert into public\.gp_passes/i);
 
   // Paid + Automatic: auto-approve/reserve, but do not issue a pass before payment.
-  assert.match(approval, /set status = 'approved',[\s\S]*?pass_id = new_pass/i);
+  assert.match(approval, /set status\s*=\s*'approved',[\s\S]*?pass_id\s*=\s*new_pass/i);
   assert.match(approval, /if reg\.fee_paise=0 then/i);
 
   // Free + Manual: manual review approves and issues the pass.
