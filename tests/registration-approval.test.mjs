@@ -11,7 +11,7 @@ test("Registration approval migration defaults to manual and restricts modes", (
   assert.match(sql, /approval_mode text not null default 'manual'/i);
   assert.match(sql, /approval_mode in \('manual', 'automatic'\)/i);
   assert.match(sql, /gp_reg_approval_mode_set/i);
-  assert.match(sql, /gp_team_permission\(p_event, 'registrations'\)/i);
+  assert.match(sql, /gp_team_permission\(p_event,\s*'registrations'\)/i);
   assert.match(sql, /revision is distinct from p_revision/i);
 });
 
