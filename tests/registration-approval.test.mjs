@@ -44,3 +44,35 @@ test("Public registration discloses automatic approval and payment behavior", ()
   assert.match(src, /approved automatically/i);
   assert.match(src, /verified payment/i);
 });
+
+test("Free and paid registration both work with manual and automatic approval", () => {
+  const approval = read("migrations/20261231_registration_approval_mode.sql");
+  const payments = read("migrations/20261216_cashfree_payment_ready.sql");
+  const admin = read("assets/js/registration-admin.js");
+  const publicPortal = read("assets/js/registration-public.js");
+
+  // Pricing is independent from the approval-mode selector.
+  assert.match(admin, /id="rgPayType"/);
+  assert.match(admin, /value="free"/);
+  assert.match(admin, /value="paid"/);
+  assert.match(admin, /id="rgApprovalMode"/);
+  assert.match(admin, /value="manual"/);
+  assert.match(admin, /value="automatic"/);
+
+  // Free + Automatic: immediate approval creates the selected digital pass.
+  assert.match(approval, /form\.approval_mode\s*=\s*'automatic'/i);
+  assert.match(approval, /if reg\.fee_paise=0 then[\s\S]*?insert into public\.gp_passes/i);
+
+  // Paid + Automatic: auto-approve/reserve, but do not issue a pass before payment.
+  assert.match(approval, /set status = 'approved',[\s\S]*?pass_id = new_pass/i);
+  assert.match(approval, /if reg\.fee_paise=0 then/i);
+
+  // Free + Manual: manual review approves and issues the pass.
+  assert.match(payments, /if r\.fee_paise=0 then[\s\S]*?insert into public\.gp_passes/i);
+
+  // Paid + Manual and Paid + Automatic share the same verified-payment gate.
+  assert.match(payments, /r\.status<>'approved' or r\.fee_paise<=0/i);
+  assert.match(payments, /insert into public\.gp_passes/i);
+  assert.match(publicPortal, /payment required to unlock your pass/i);
+  assert.match(publicPortal, /verified payment/i);
+});
