@@ -87,5 +87,5 @@ test("New workspace stylesheet is loaded and included in offline cache", () => {
   assert.ok(index.includes("assets/css/entrygo-pass-command.css?v=20270101"));
   assert.ok(sw.includes("./assets/css/entrygo-workspaces.css"));
   assert.ok(sw.includes("./assets/css/entrygo-pass-command.css"));
-  assert.ok(sw.includes("entrygo-pwa-security-scanner-67"));
+  assert.ok(sw.includes("entrygo-pwa-security-scanner-68"));
 });
