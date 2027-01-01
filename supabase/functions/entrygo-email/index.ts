@@ -155,7 +155,7 @@ Deno.serve(async req=>{
       return reply({submitted:submitted.sent,approval:approval?.sent||false});
     }
     if(input.action==="manual_pass"){
-      if(requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
+      if(requestOrigin&&requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
       const auth=req.headers.get("authorization")||"";
       const token=auth.replace(/^Bearer\s+/i,"");
       if(!token||token===auth)return reply({error:"Sign in required."},401);
@@ -169,7 +169,7 @@ Deno.serve(async req=>{
       return reply({sent:sent.sent,reason:sent.reason||null});
     }
     if(input.action==="review"){
-      if(requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
+      if(requestOrigin&&requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
       const auth=req.headers.get("authorization")||"";
       const token=auth.replace(/^Bearer\s+/i,"");
       if(!token||token===auth)return reply({error:"Sign in required."},401);
