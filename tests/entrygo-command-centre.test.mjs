@@ -54,7 +54,7 @@ test("Digital pass portal shares identity while preserving wallet actions and pr
 
 test("Wallet route uses the premium attendee experience without changing pass controls", () => {
   for (const marker of ["walletCopy", "walletShare", "walletPrint", "walletRefresh", "walletExpand", "walletQrDialog", "walletPrintDialog"]) {
-    assert.ok(wallet.includes(marker) || (marker === "walletExpand" && passJs.includes(marker)), "Missing attendee pass action: " + marker);
+    assert.ok(passJs.includes(marker) || (marker === "walletPrintDialog" && wallet.includes(marker)), "Missing attendee pass action: " + marker);
   }
   for (const selector of [".eg-wallet .wallet-intro", ".eg-wallet .wallet-ticket", ".eg-wallet .wallet-qr-frame", ".eg-wallet .wallet-panel", "@media screen and (max-width:560px)", "@media(prefers-reduced-motion:reduce)"]) {
     assert.ok(walletCommandCss.includes(selector), "Missing wallet design: " + selector);
