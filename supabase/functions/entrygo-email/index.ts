@@ -137,7 +137,7 @@ function messageFor(type:string,c:any,statusUrl:string){
   }
   if(type==="pass_ready"){
     if(!validPass)throw new SafeError("The paid entry pass is not ready yet.",409);
-    return {subject:"Payment confirmed — your EntryGo pass is ready",html:shell("Payment confirmed. You're all set.",'<p>Hello '+name+',</p><p>Your payment for <b>'+event+'</b> has been successfully verified.</p><p>Your digital entry pass is now ready. Present it at the event entrance.</p>'+details+schedule+actionButton("Open your digital pass",passUrl)+statusAction),text:"Hello "+c.attendee_name+", payment for "+c.event_name+" is verified. "+scheduleText+"Your EntryGo pass: "+passUrl+" "+scheduleText+"Status: "+statusUrl};
+    return {subject:"Payment confirmed — your EntryGo pass is ready",html:shell("Payment confirmed. You're all set.",'<p>Hello '+name+',</p><p>Your payment for <b>'+event+'</b> has been successfully verified.</p><p>Your digital entry pass is now ready. Present it at the event entrance.</p>'+details+schedule+actionButton("Open your digital pass",passUrl)+statusAction),text:"Hello "+c.attendee_name+", payment for "+c.event_name+" is verified. "+scheduleText+"Your EntryGo pass: "+passUrl+" Status: "+statusUrl};
   }
   throw new SafeError("Unknown email notification.");
 }
