@@ -44,6 +44,7 @@ Do not use the API Send Mail Token as the SMTP password, or the SMTP password as
 
 ## Notification workflow
 
+- Quick Pass Generator: after a live organiser creates one pass with an attendee email, EntryGo sends the digital pass link automatically. The mailer verifies the organiser session and event `passes` permission, then reads the recipient and pass token from Supabase; failed sends can be retried without creating another pass.
 - Registration submitted: send a confirmation with a private registration status link.
 - Automatic approval + free: send a second email with the digital pass link.
 - Automatic approval + paid: send the approval/payment email and status link. The status page provides the secure Cashfree checkout.
