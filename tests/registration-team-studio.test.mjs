@@ -15,7 +15,7 @@ test("Registration Studio keeps approval, pricing, application and form controls
 });
 test("Team Studio adds search and collaboration overview without weakening protected roles", () => {
   for (const feature of ["tmOverview", "tmSearch", "visibleMembers", "visibleInvites", "gp_team_invite", "gp_team_set_role", "gp_team_remove", "gp_team_cancel_invite", "m.is_admin", "tm-admin"]) assert.ok(team.includes(feature), "Missing team workflow or protection: " + feature);
-  assert.ok(team.includes('hasEventPermission(data.role,"administer")'));
+  assert.ok(team.includes('hasEventPermission(data?.role,"administer")'));
   assert.ok(team.includes("canInviteAs(m.role)"));
   for (const selector of [".tm-hero", ".tm-overview", ".tm-overview-card", ".tm-toolbar", ".tm-role-guide", "@media(max-width:560px)"]) assert.ok(teamCss.includes(selector), "Missing team UI styling: " + selector);
 });
