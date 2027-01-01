@@ -7,6 +7,8 @@ const regCss = readFileSync(new URL("../assets/css/registration.css", import.met
 const team = readFileSync(new URL("../assets/js/team-studio.js", import.meta.url), "utf8");
 const teamCss = readFileSync(new URL("../assets/css/team-studio.css", import.meta.url), "utf8");
 const teamCommandCss = readFileSync(new URL("../assets/css/entrygo-team-command.css", import.meta.url), "utf8");
+const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 
 test("Registration Studio keeps approval, pricing, application and form controls", () => {
   for (const feature of ["gp_reg_configure", "gp_reg_approval_mode_set", "gp_reg_fee_set", "gp_reg_payment_summary", "rgOverview", "rgMetrics", "rgPaymentMetrics", "rgAdd", "rgSave"]) assert.ok(reg.includes(feature), "Missing registration workflow: " + feature);
@@ -19,7 +21,10 @@ test("Team Studio adds search and collaboration overview without weakening prote
   assert.ok(team.includes('hasEventPermission(data?.role,"administer")'));
   assert.ok(team.includes("canInviteAs(m.role)"));
   for (const selector of [".tm-hero", ".tm-overview", ".tm-overview-card", ".tm-toolbar", ".tm-role-guide", "@media(max-width:560px)"]) assert.ok(teamCss.includes(selector), "Missing team UI styling: " + selector);
+  assert.ok(index.includes("assets/css/entrygo-team-command.css?v=20270101"));
   assert.ok(teamCommandCss.includes(".tm-command-v3 .tm-invite"));
   assert.ok(teamCommandCss.includes(".tm-command-v3 .tm-mail-status[data-state=sent]"));
   assert.ok(teamCommandCss.includes(".tm-command-v3 .tm-mail-status[data-state=failed]"));
+  assert.ok(sw.includes("./assets/css/entrygo-team-command.css"));
+  assert.ok(sw.includes("entrygo-pwa-security-scanner-64"));
 });
