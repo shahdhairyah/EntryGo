@@ -17,7 +17,7 @@ test("Registration review route receives the command-centre visual layer", () =>
 });
 
 test("Review decisions and server-side data workflow remain present", () => {
-  for (const marker of ["reviewQuery(sb,id,v)", "gp_registrations", "data-rr-decision", "data-rr-confirm", "data-rr-resend", "gp_registration_review", "rrRefresh", "rrPrev", "rrNext"]) {
+  for (const marker of ["reviewQuery(sb,id,v)", "gp_registrations", "data-rr-decision", "data-rr-confirm", "data-rr-resend", "gp_reg_review", "rrRefresh", "rrPrev", "rrNext"]) {
     assert.ok(review.includes(marker), "Registration review workflow missing: " + marker);
   }
 });
