@@ -1,0 +1,89 @@
+/* EntryGo command-centre identity layer · shared by organiser, scanner and attendee wallet. */
+:root{--eg-command-accent:#50e8cc;--eg-command-ink:#f2f7fb;--eg-command-muted:#9fb2c3;--eg-command-line:rgba(117,151,171,.2)}
+.eg-shell-header,.eg-shell-footer{position:relative}
+.eg-shell-header{isolation:isolate}
+.eg-shell-header:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,rgba(16,34,47,.94),rgba(8,17,28,.88));border:1px solid var(--eg-command-line);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.18)}
+.eg-shell-header .orbit-brand,.eg-shell-header .orbit-footer-brand{gap:11px}
+.eg-shell-header .orbit-brand img,.eg-shell-footer .orbit-footer-brand img{width:38px;height:38px;object-fit:contain;border-radius:10px;box-shadow:0 0 0 1px rgba(80,232,204,.16)}
+.eg-shell-header .orbit-brand strong,.eg-shell-footer .orbit-footer-brand strong{font-size:19px;letter-spacing:.045em;font-weight:850}
+.eg-shell-header .orbit-brand strong span,.eg-shell-footer .orbit-footer-brand strong span{color:var(--eg-command-accent)}
+.eg-shell-header .orbit-brand small,.eg-shell-footer .orbit-footer-brand small{display:block;margin-top:3px;color:var(--eg-command-accent);font-size:8px;font-weight:800;letter-spacing:.15em}
+.eg-shell-header .orbit-nav-links a,.eg-shell-header .orbit-nav-links span{transition:background .2s ease,border-color .2s ease,color .2s ease}
+.eg-shell-header .orbit-nav-links a:hover,.eg-shell-header .orbit-nav-links .eg-shell-current{background:rgba(80,232,204,.09);border-color:rgba(80,232,204,.28);color:#c9fff4}
+.eg-shell-header .orbit-nav-tag{border-color:rgba(80,232,204,.24);background:rgba(80,232,204,.07);color:#c9fff4;letter-spacing:.08em}
+.eg-shell-footer{overflow:hidden;border:1px solid var(--eg-command-line);border-radius:18px;background:linear-gradient(140deg,rgba(15,29,42,.98),rgba(8,15,25,.98));box-shadow:0 20px 50px rgba(0,0,0,.16)}
+.eg-shell-footer .eg-footer-accent{height:2px;background:linear-gradient(90deg,transparent,var(--eg-command-accent),#367bff,transparent);opacity:.8}
+.eg-shell-footer .orbit-footer-top{align-items:center}
+.eg-shell-footer .eg-footer-identity>p{max-width:30ch;color:var(--eg-command-muted);font-size:12px;letter-spacing:.015em}
+.eg-shell-footer .orbit-footer-top nav a,.eg-shell-footer .orbit-footer-top nav span{transition:color .2s ease}
+.eg-shell-footer .orbit-footer-top nav a:hover{color:var(--eg-command-accent)}
+.eg-shell-footer .eg-footer-support a{border-color:rgba(80,232,204,.25);background:rgba(80,232,204,.06);color:#c9fff4}
+.eg-shell-footer .orbit-footer-bottom{border-color:var(--eg-command-line);color:#8fa3b5}
+.eg-shell-footer .orbit-footer-bottom a{color:#c9fff4}
+.eg-shell-header a:focus-visible,.eg-shell-footer a:focus-visible{outline:2px solid var(--eg-command-accent);outline-offset:4px;border-radius:7px}
+
+/* Standalone scanner: the terminal remains distraction-free while sharing the same identity. */
+body.gate-terminal{background:radial-gradient(ellipse at 12% 0,rgba(36,120,119,.24),transparent 34%),radial-gradient(ellipse at 90% 100%,rgba(38,83,142,.18),transparent 36%),#080e16}
+.gate-terminal .gt-header{position:sticky;top:0;z-index:20;background:rgba(8,17,27,.88);backdrop-filter:blur(18px);border-color:var(--eg-command-line)}
+.gate-terminal .gt-header-inner{max-width:1480px;min-height:76px}
+.gate-terminal .gt-brand{gap:12px}
+.gate-terminal .gt-brand img{width:40px;height:40px;border-radius:11px;box-shadow:0 0 0 1px rgba(80,232,204,.2)}
+.gate-terminal .gt-brand strong{font-size:20px;letter-spacing:.075em;font-weight:850}
+.gate-terminal .gt-brand strong span{color:var(--eg-command-accent)}
+.gate-terminal .gt-brand small{font-size:8px;letter-spacing:.16em;font-weight:800;color:var(--eg-command-accent)}
+.gate-terminal .gt-header nav{gap:4px}
+.gate-terminal .gt-header nav>*{border:1px solid transparent;border-radius:8px}
+.gate-terminal .gt-header nav a:hover{background:rgba(80,232,204,.07);border-color:rgba(80,232,204,.16);color:#e8f7f5;text-decoration:none}
+.gate-terminal .gt-header nav [aria-current]{background:rgba(80,232,204,.1);border-color:rgba(80,232,204,.24);color:#aaffeb}
+.gate-terminal .gt-role{border-color:rgba(80,232,204,.24);background:rgba(80,232,204,.06);color:#c9fff4}
+.gate-terminal .gt-main{max-width:1480px}
+.gate-terminal .gt-join{max-width:1160px}
+.gate-terminal .gt-hero h1{letter-spacing:-.075em}
+.gate-terminal .gt-demo{height:190px;border-color:rgba(80,232,204,.28);background:linear-gradient(135deg,#102a35,#111d2c 65%,#102a35);box-shadow:inset 0 0 48px rgba(80,232,204,.06),0 20px 55px rgba(0,0,0,.18)}
+.gate-terminal .gt-connect,.gate-terminal .gt-camera-card,.gate-terminal .gt-activity,.gate-terminal .gt-session{border-color:rgba(115,151,171,.22);background:linear-gradient(145deg,rgba(17,31,45,.97),rgba(12,23,35,.97));box-shadow:0 18px 55px rgba(0,0,0,.16)}
+.gate-terminal .gt-connect{border-top:2px solid rgba(80,232,204,.62)}
+.gate-terminal .gt-primary{background:linear-gradient(110deg,#64f1d6,#41cdbd);box-shadow:0 8px 24px rgba(80,232,204,.13)}
+.gate-terminal .gt-primary:hover{filter:brightness(1.07)}
+.gate-terminal .gt-secondary{transition:background .18s ease,border-color .18s ease}
+.gate-terminal .gt-secondary:hover{border-color:rgba(80,232,204,.42)}
+.gate-terminal .viewport{border-color:rgba(80,232,204,.3);box-shadow:inset 0 0 0 1px rgba(80,232,204,.04)}
+.gate-terminal .gt-footer{width:calc(100% - 32px);max-width:1440px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;margin:14px auto 20px;padding:18px 20px;border:1px solid var(--eg-command-line);border-radius:14px;background:linear-gradient(120deg,rgba(15,29,42,.98),rgba(8,15,25,.98));color:#8fa3b5;font-size:11px}
+.gate-terminal .gt-footer .gt-footer-brand{display:flex;align-items:center;gap:10px;color:#f2f7fb}
+.gate-terminal .gt-footer .gt-footer-brand img{width:30px;height:30px;border-radius:8px}
+.gate-terminal .gt-footer .gt-footer-brand strong,.gate-terminal .gt-footer .gt-footer-brand small{display:block}
+.gate-terminal .gt-footer .gt-footer-brand strong{font-size:13px;letter-spacing:.08em}
+.gate-terminal .gt-footer .gt-footer-brand small{font-size:8px;letter-spacing:.12em;color:var(--eg-command-accent)}
+.gate-terminal .gt-footer nav{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.gate-terminal .gt-footer nav a,.gate-terminal .gt-footer nav span{color:#aebdca}
+.gate-terminal .gt-footer nav a:hover,.gate-terminal .gt-footer .gt-footer-credit a{color:var(--eg-command-accent)}
+.gate-terminal .gt-footer .gt-footer-credit{text-align:right}
+.gate-terminal .gt-footer .gt-footer-credit a{white-space:nowrap}
+@media(max-width:720px){.gate-terminal .gt-header-inner{min-height:66px;gap:8px}.gate-terminal .gt-header nav>*{padding:8px 9px;font-size:11px}.gate-terminal .gt-role{display:none}.gate-terminal .gt-footer{grid-template-columns:1fr auto;gap:12px}.gate-terminal .gt-footer nav{grid-column:1/-1;grid-row:2;justify-content:flex-start;padding-top:10px;border-top:1px solid var(--eg-command-line)}.gate-terminal .gt-footer .gt-footer-credit{text-align:right}}
+@media(max-width:420px){.gate-terminal .gt-brand img{width:34px;height:34px}.gate-terminal .gt-brand strong{font-size:16px}.gate-terminal .gt-brand small{font-size:7px}.gate-terminal .gt-header nav>*{padding:7px;font-size:10px}.gate-terminal .gt-footer{grid-template-columns:1fr}.gate-terminal .gt-footer .gt-footer-credit{text-align:left}.gate-terminal .gt-footer nav{grid-column:auto;grid-row:auto}}
+
+/* Attendee wallet: a calmer presentation surface with clear QR/pass hierarchy. */
+body.eg-wallet{background:radial-gradient(ellipse at 12% -5%,rgba(36,120,119,.24),transparent 38%),radial-gradient(ellipse at 100% 72%,rgba(38,83,142,.16),transparent 38%),#080d14}
+.eg-wallet .wallet-shell{width:min(100%,1200px);padding:clamp(14px,3vw,34px);gap:26px}
+.eg-wallet .eg-shell-header{width:100%;padding:10px 14px;min-height:66px;gap:12px}
+.eg-wallet .eg-shell-header .orbit-brand strong{font-size:18px}
+.eg-wallet .eg-shell-header .orbit-nav-links{gap:5px}
+.eg-wallet .eg-shell-header .orbit-nav-links a,.eg-wallet .eg-shell-header .orbit-nav-links span{border-radius:8px;padding:9px 11px}
+.eg-wallet .eg-shell-header .orbit-nav-actions{margin-left:auto}
+.eg-wallet #walletMain{padding:clamp(8px,1vw,14px) 0}
+.eg-wallet .wallet-loading,.eg-wallet .wallet-error-state{border-color:rgba(115,151,171,.23);background:linear-gradient(145deg,rgba(17,31,45,.96),rgba(12,23,35,.96));box-shadow:0 22px 65px rgba(0,0,0,.2)}
+.eg-wallet .wallet-ticket{border-color:rgba(115,151,171,.28);border-top-color:var(--eg-command-accent);box-shadow:0 22px 65px rgba(0,0,0,.24)}
+.eg-wallet .wallet-cover{min-height:190px}
+.eg-wallet .wallet-cover:after{background:linear-gradient(180deg,rgba(5,13,22,.76),rgba(10,20,30,.3) 38%,rgba(8,16,27,.94))}
+.eg-wallet .wallet-panel{border-color:rgba(115,151,171,.22);background:linear-gradient(145deg,rgba(17,31,45,.98),rgba(12,23,35,.98));box-shadow:0 14px 36px rgba(0,0,0,.13)}
+.eg-wallet .wallet-tier,.eg-wallet .wallet-pill{backdrop-filter:blur(8px)}
+.eg-wallet .wallet-primary{background:linear-gradient(110deg,#64f1d6,#41cdbd);border-color:transparent;color:#071b1b}
+.eg-wallet .wallet-button{transition:transform .18s ease,background .18s ease,border-color .18s ease}
+.eg-wallet .wallet-button:hover{transform:translateY(-1px);border-color:rgba(80,232,204,.5)}
+.eg-wallet .wallet-tools .wallet-button{min-height:48px}
+.eg-wallet .wallet-footer{border-color:var(--eg-command-line)}
+.eg-wallet .eg-shell-footer{width:100%;padding:0}
+.eg-wallet .eg-shell-footer .orbit-footer-top{padding:22px}
+.eg-wallet .eg-shell-footer .orbit-footer-bottom{padding:14px 22px}
+.eg-wallet .wallet-print-dialog{border-color:rgba(115,151,171,.34);box-shadow:0 25px 90px rgba(0,0,0,.55)}
+@media(max-width:760px){.eg-wallet .eg-shell-header{flex-wrap:wrap;padding:10px}.eg-wallet .eg-shell-header .orbit-nav-links{order:3;width:100%;justify-content:space-between}.eg-wallet .eg-shell-header .orbit-nav-links a,.eg-wallet .eg-shell-header .orbit-nav-links span{flex:1;justify-content:center}.eg-wallet .eg-shell-header .orbit-nav-actions{margin-left:auto}.eg-wallet .eg-shell-footer .orbit-footer-top{padding:18px}.eg-wallet .eg-shell-footer .orbit-footer-bottom{padding:12px 18px;gap:8px}}
+@media(prefers-reduced-motion:reduce){.eg-shell-header *,.eg-shell-footer *,.gate-terminal .gt-secondary,.eg-wallet .wallet-button{transition:none!important}}
