@@ -24,6 +24,18 @@ async function gateway(path:string,method="GET",body?:unknown,key?:string){
   if(!res.ok)throw new SafeError("Cashfree request could not be completed. Check payment status before retrying.",502);
   return await json(res);
 }
+async function notifyPaid(id:string){
+  try{
+    await fetch(dbUrl+"/functions/v1/entrygo-email",{
+      method:"POST",
+      headers:{apikey:dbKey,Authorization:"Bearer "+dbKey,"Content-Type":"application/json"},
+      body:JSON.stringify({action:"payment",registration_id:id}),
+      signal:AbortSignal.timeout(45000)
+    });
+  }catch{
+    // Payment stays verified. A later status check retries the idempotent pass email.
+  }
+}
 const orderId=(id:string)=>"eg_"+id.replaceAll("-","");
 function registrationId(order:unknown){
   if(typeof order!=="string"||!/^eg_[0-9a-f]{32}$/.test(order))return null;
@@ -45,7 +57,7 @@ async function verify(order:string,expected?:number,known?:any){
   if((typeof ref!=="string"&&!(typeof ref==="number"&&Number.isSafeInteger(ref)))||!/^\d{1,40}$/.test(String(ref)))throw new SafeError("Invalid gateway payment reference.",502);
   await rpc("gp_payment_complete",{p_registration:id,p_fee_paise:amount,p_payment_id:String(ref)});
   // Email is best-effort and must never change the verified payment result.
-  try{await fetch(dbUrl+"/functions/v1/entrygo-email",{method:"POST",headers:{apikey:dbKey,Authorization:"Bearer "+dbKey,"Content-Type":"application/json"},body:JSON.stringify({action:"payment",registration_id:id}),signal:AbortSignal.timeout(12000)});}catch{}
+  await notifyPaid(id);
   return {paid:true};
 }
 async function signed(req:Request,raw:string){
@@ -79,7 +91,7 @@ Deno.serve(async req=>{
     if(!["checkout","verify"].includes(input.action)||typeof input.receipt!=="string"||!/^[0-9a-f]{48}$/.test(input.receipt))return reply({error:"Invalid payment request."},400);
     const context=await rpc("gp_payment_context",{p_receipt:input.receipt});
     if(!context||!Number.isInteger(context.fee_paise)||context.fee_paise<=0)return reply({error:"No approved paid application found."},404);
-    if(context.payment_status==="paid")return reply({paid:true});
+    if(context.payment_status==="paid"){await notifyPaid(context.id);return reply({paid:true});}
     const order=orderId(context.id);
     let data=await gateway("/orders/"+order);
     if(data){
