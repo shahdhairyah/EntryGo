@@ -57,10 +57,17 @@ test("Security: gate.js has no gp_tier_ localStorage override", () => {
 });
 
 
-test("Pass management has no attendee email or WhatsApp dispatch entry points", () => {
+test("Quick Pass Generator lists every pass type and requests an authenticated pass email", () => {
   const src = fs.readFileSync(path.join(ROOT, "assets/js/organiser.js"), "utf8");
   assert.doesNotMatch(src, /openSendQueue|sendHref|openMailPreview|markPassSent|getSentStatus|filterDispatch|pmDispatch|sendAllBtn|wa\.me|gp_sent_|gp_msg_template|data-preview-mail|data-mark-sent|pm-dispatch/);
-  for (const id of ["cpAll", "csv", "printBadgesBtn", "pmSelectPage", "pmTier", "pmSort"]) assert.ok(src.includes(`id="${id}"`), `Missing ${id}`);
+  for (const id of ["cpAll", "csv", "printBadgesBtn", "pmSelectPage", "pmTier", "pmSort", "qaTier", "qaContact", "qaResult"]) assert.ok(src.includes(`id="${id}"`), `Missing ${id}`);
+  assert.ok(src.includes("quickPassTypeOptions(state)"));
+  assert.ok(src.includes("Inactive"));
+  assert.ok(src.includes("manual_pass"));
+  assert.ok(src.includes("Retry email"));
+  const mailer = fs.readFileSync(path.join(ROOT, "supabase/functions/entrygo-email/index.ts"), "utf8");
+  assert.ok(mailer.includes("gp_email_manual_pass_context"));
+  assert.ok(mailer.includes("gp_email_manual_pass_claim"));
   assert.ok(src.includes("data-copy="));
   assert.ok(src.includes("Open digital pass"));
   const worker = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
