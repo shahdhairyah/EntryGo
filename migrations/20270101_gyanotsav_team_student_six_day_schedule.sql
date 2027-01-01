@@ -62,3 +62,61 @@ end;
 $function$;
 revoke all on function public.gp_create_team_student_schedule(uuid,jsonb) from public;
 grant execute on function public.gp_create_team_student_schedule(uuid,jsonb) to authenticated;
+
+-- Team-student passes are admitted per assigned session, without a separate
+-- main-event scan. All other pass types retain the existing main-check-in rule.
+create or replace function public.gp_session_scan(p_code text,p_session uuid,p_token text,p_gate text default 'Session')
+returns json
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  ev public.gp_events;
+  sess public.gp_sessions;
+  credential public.gp_passes;
+  result public.gp_session_admissions;
+  is_team_student boolean := false;
+  has_session_policy boolean := false;
+begin
+  select * into ev from public.gp_events where gate_code=public.gp_norm_code(p_code);
+  if not found then return json_build_object('status','bad_code'); end if;
+  if ev.lifecycle_mode<>'published' or (ev.ends_at is not null and ev.ends_at<=now()) then
+    return json_build_object('status','event_closed');
+  end if;
+  select * into sess from public.gp_sessions where id=p_session and event_id=ev.id;
+  if not found then return json_build_object('status','unknown_session'); end if;
+  select * into credential from public.gp_passes where token=p_token and event_id=ev.id and length(p_token)>=32;
+  if not found then return json_build_object('status','unknown'); end if;
+  select exists(select 1 from public.gp_pass_types t where t.event_id=ev.id
+    and lower(regexp_replace(trim(t.name),'[[:space:]-]+','_','g'))='team_student'
+    and t.name=credential.tier) into is_team_student;
+  if not is_team_student and not exists(select 1 from public.gp_scans where pass_id=credential.id and is_first) then
+    return json_build_object('status','event_checkin_required','name',credential.name,'tier',credential.tier);
+  end if;
+  if exists(select 1 from public.gp_pass_types where event_id=ev.id and name=credential.tier and not gate_allowed) then
+    return json_build_object('status','access_denied','name',credential.name,'tier',credential.tier);
+  end if;
+  select exists(select 1 from public.gp_session_pass_types where session_id=sess.id) into has_session_policy;
+  if is_team_student and not exists(
+    select 1 from public.gp_session_pass_types a join public.gp_pass_types t on t.id=a.pass_type_id
+    where a.session_id=sess.id and a.event_id=ev.id and t.id in (
+      select id from public.gp_pass_types where event_id=ev.id and name=credential.tier
+    )
+  ) then
+    return json_build_object('status','access_denied','name',credential.name,'tier',credential.tier);
+  end if;
+  if has_session_policy and not exists(
+    select 1 from public.gp_session_pass_types a join public.gp_pass_types t on t.id=a.pass_type_id
+    where a.session_id=sess.id and a.event_id=ev.id and t.name=credential.tier
+  ) then
+    return json_build_object('status','access_denied','name',credential.name,'tier',credential.tier);
+  end if;
+  insert into public.gp_session_admissions(event_id,session_id,pass_id,gate)
+  values(ev.id,sess.id,credential.id,left(coalesce(p_gate,'Session'),40))
+  on conflict(session_id,pass_id) do nothing returning * into result;
+  if found then return json_build_object('status','ok','name',credential.name,'tier',credential.tier,'scanned_at',result.scanned_at,'gate',result.gate); end if;
+  select * into result from public.gp_session_admissions where session_id=sess.id and pass_id=credential.id;
+  return json_build_object('status','dup','name',credential.name,'tier',credential.tier,'first_at',result.scanned_at,'first_gate',result.gate);
+end;
+$function$;
