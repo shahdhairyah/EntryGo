@@ -1,0 +1,143 @@
+// EntryGo transactional registration mailer.
+// Zoho CPaaS / ZeptoMail API credentials are stored only in Supabase Edge Function secrets.
+const env=(key:string)=>Deno.env.get(key)||"";
+const origin=(env("ENTRYGO_EMAIL_ORIGIN")||"https://entrygo.live").replace(/\/$/,"");
+const dbUrl=env("SUPABASE_URL").replace(/\/$/,"");
+const dbKey=env("SUPABASE_SERVICE_ROLE_KEY");
+const zohoKey=env("ZOHO_CPAAS_API_KEY");
+const fromAddress=env("ENTRYGO_EMAIL_FROM");
+const fromName=env("ENTRYGO_EMAIL_NAME")||"EntryGo";
+const mailUrl="https://cpaas.zoho.in/v1.1/email";
+const headers={"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
+class SafeError extends Error{constructor(message:string,public status=400){super(message);}}
+const validEmail=(v:unknown):v is string=>typeof v==="string"&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+const esc=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
+const rupees=(paise:unknown)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(paise||0)/100);
+async function rpc(name:string,args:Record<string,unknown>,bearer=dbKey){
+  const res=await fetch(dbUrl+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:dbKey,Authorization:"Bearer "+bearer,"Content-Type":"application/json"},body:JSON.stringify(args),signal:AbortSignal.timeout(15000)});
+  let data:unknown=null;try{data=await res.json();}catch{}
+  if(!res.ok)throw new SafeError("Registration notification could not be prepared.",502);
+  return data as any;
+}
+function randomToken(){
+  return Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function sha256(value:string){
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+}
+function shell(title:string,content:string){
+  return '<!doctype html><html><body style="margin:0;padding:28px 12px;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#17212b"><div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #e5e9ee;border-radius:18px;overflow:hidden"><div style="padding:24px 28px;background:#111827;color:#fff"><div style="font-size:12px;letter-spacing:2px;color:#a7f3d0;font-weight:700">ENTRYGO / EVENT ACCESS</div><div style="margin-top:12px;font-size:25px;font-weight:700">'+esc(title)+'</div></div><div style="padding:28px;line-height:1.65;font-size:15px">'+content+'</div><div style="padding:18px 28px;background:#f8fafc;border-top:1px solid #e5e9ee;font-size:12px;color:#64748b">Sent by EntryGo · Event registration and access management</div></div></body></html>';
+}
+function actionButton(label:string,url:string){
+  return '<p style="margin:24px 0"><a href="'+esc(url)+'" style="display:inline-block;background:#111827;color:#fff;text-decoration:none;padding:13px 20px;border-radius:9px;font-weight:700">'+esc(label)+'</a></p>';
+}
+function messageFor(type:string,c:any,statusUrl:string){
+  const name=esc(c.attendee_name),event=esc(c.event_name),venue=c.event_venue?'<p><b>Venue:</b> '+esc(c.event_venue)+'</p>':"";
+  const details='<div style="margin:20px 0;padding:16px;background:#f8fafc;border:1px solid #e5e9ee;border-radius:10px"><p style="margin:0 0 8px"><b>Event:</b> '+event+'</p>'+venue+'<p style="margin:0"><b>Registration ID:</b> '+esc(c.registration_id)+'</p></div>';
+  const statusAction=actionButton("View registration status",statusUrl);
+  const validPass=typeof c.pass_token==="string"&&/^[A-Za-z0-9_-]{32,128}$/.test(c.pass_token);
+  const passUrl=validPass?origin+"/p/#"+encodeURIComponent(c.pass_token):"";
+  if(type==="submitted"){
+    const state=c.status==="approved"?(Number(c.fee_paise)>0?"Your registration has been approved. Complete payment from the status page to unlock your pass.":"Your registration has been automatically approved. Your pass is available from the status page."):c.status==="rejected"?"Your registration was not accepted.": "Your registration has been received and is waiting for admin approval.";
+    return {subject:"Registration submitted — "+c.event_name,html:shell("Registration submitted successfully",'<p>Hello '+name+',</p><p>We have received your registration for <b>'+event+'</b>.</p><p>'+state+'</p>'+details+statusAction+'<p style="color:#64748b;font-size:13px">Keep this private link to track your registration. Anyone with the link may be able to view its status and pass.</p>'),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" has been submitted. "+state+" Status: "+statusUrl};
+  }
+  if(type==="approved_free"){
+    if(!validPass)throw new SafeError("The approved free pass is not ready yet.",409);
+    return {subject:"You're approved — your EntryGo pass is ready",html:shell("Registration approved",'<p>Hello '+name+',</p><p>Good news! Your registration for <b>'+event+'</b> has been approved.</p><p>Your free digital entry pass is ready. Present it at the event entrance.</p>'+details+actionButton("Open your digital pass",passUrl)+statusAction),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" is approved. Your pass: "+passUrl+" Status: "+statusUrl};
+  }
+  if(type==="approved_paid"){
+    return {subject:"Registration approved — payment required for "+c.event_name,html:shell("Your registration is approved",'<p>Hello '+name+',</p><p>Your registration for <b>'+event+'</b> has been approved by the organiser.</p><div style="margin:20px 0;padding:16px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px"><p style="margin:0 0 6px"><b>Payment required</b></p><p style="margin:0">Amount due: <b>'+rupees(c.fee_paise)+'</b></p><p style="margin:8px 0 0">Complete payment securely from your registration status page. Your entry pass will be issued only after payment is verified.</p></div>'+details+actionButton("Continue to payment",statusUrl)+'<p style="color:#64748b;font-size:13px">The status page contains the secure Cashfree checkout and payment status controls. Do not pay again if your payment is already processing; refresh the status page first.</p>'),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" has been approved. Amount due: "+rupees(c.fee_paise)+". Complete payment from this secure status page: "+statusUrl+". Your pass is issued after payment verification."};
+  }
+  if(type==="rejected"){
+    return {subject:"Registration update — "+c.event_name,html:shell("Registration update",'<p>Hello '+name+',</p><p>Thank you for applying to <b>'+event+'</b>.</p><p>After review, the organiser has not approved this registration. No entry pass has been issued.</p>'+details+statusAction+'<p>Please contact the event organiser if you need further information.</p>'),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" was not approved. Status: "+statusUrl};
+  }
+  if(type==="pass_ready"){
+    if(!validPass)throw new SafeError("The paid entry pass is not ready yet.",409);
+    return {subject:"Payment confirmed — your EntryGo pass is ready",html:shell("Payment confirmed. You're all set.",'<p>Hello '+name+',</p><p>Your payment for <b>'+event+'</b> has been successfully verified.</p><p>Your digital entry pass is now ready. Present it at the event entrance.</p>'+details+actionButton("Open your digital pass",passUrl)+statusAction),text:"Hello "+c.attendee_name+", payment for "+c.event_name+" is verified. Your EntryGo pass: "+passUrl+" Status: "+statusUrl};
+  }
+  throw new SafeError("Unknown email notification.");
+}
+async function sendOne(type:string,c:any){
+  if(!validEmail(c?.recipient_email))return {sent:false,reason:"no_email"};
+  const claimed=await rpc("gp_email_claim",{p_registration:c.registration_id,p_type:type});
+  if(claimed!==true)return {sent:false,reason:"already_claimed"};
+  try{
+    const token=randomToken(),hash=await sha256(token);
+    await rpc("gp_email_issue_status_link",{p_registration:c.registration_id,p_token_hash:hash});
+    const statusUrl=origin+"/register/#status/"+token;
+    const message=messageFor(type,c,statusUrl);
+    const res=await fetch(mailUrl,{method:"POST",headers:{"Authorization":"Zoho-enczapikey "+zohoKey,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({from:{address:fromAddress,name:fromName},to:[{email_address:{address:c.recipient_email,name:String(c.attendee_name||"Attendee").slice(0,100)}}],subject:message.subject,htmlbody:message.html,textbody:message.text}),signal:AbortSignal.timeout(20000)});
+    let result:any=null;try{result=await res.json();}catch{}
+    if(!res.ok)throw new SafeError("Zoho CPaaS rejected the email (HTTP "+res.status+").",502);
+    const messageId=String(result?.data?.[0]?.message_id||result?.message_id||result?.request_id||"");
+    await rpc("gp_email_finish",{p_registration:c.registration_id,p_type:type,p_success:true,p_provider_message_id:messageId||null,p_error:null});
+    return {sent:true};
+  }catch(e){
+    const safe=e instanceof SafeError?e.message:"Email delivery failed.";
+    try{await rpc("gp_email_finish",{p_registration:c.registration_id,p_type:type,p_success:false,p_provider_message_id:null,p_error:safe});}catch{}
+    throw e;
+  }
+}
+async function sendApprovalIfNeeded(c:any){
+  if(c.status!=="approved")return null;
+  if(Number(c.fee_paise)>0&&c.payment_status==="pending")return await sendOne("approved_paid",c);
+  if(Number(c.fee_paise)===0&&c.payment_status==="free"&&c.pass_token)return await sendOne("approved_free",c);
+  return null;
+}
+async function getUser(token:string){
+  const res=await fetch(dbUrl+"/auth/v1/user",{headers:{apikey:dbKey,Authorization:"Bearer "+token},signal:AbortSignal.timeout(10000)});
+  if(!res.ok)return null;
+  try{return await res.json();}catch{return null;}
+}
+Deno.serve(async req=>{
+  try{
+    const requestOrigin=req.headers.get("origin");
+    if(req.method==="OPTIONS"){
+      if(requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
+      return new Response(null,{status:204,headers});
+    }
+    if(req.method!=="POST")return reply({error:"Method not allowed."},405);
+    if(!dbUrl||!dbKey||!zohoKey||!validEmail(fromAddress))return reply({error:"Email service is not configured. Add the Zoho CPaaS API key and sender details to Supabase Edge Function secrets."},503);
+    const raw=await req.text();if(raw.length>16000)return reply({error:"Request too large."},413);
+    const input=JSON.parse(raw);
+    if(input.action==="submitted"){
+      if(requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
+      if(typeof input.receipt!=="string"||!/^[0-9a-f]{48}$/.test(input.receipt))return reply({error:"Invalid registration receipt."},400);
+      const c=await rpc("gp_email_public_context",{p_receipt:input.receipt});
+      if(!c?.registration_id)return reply({error:"Registration not found."},404);
+      if(!validEmail(c.recipient_email))return reply({sent:false,reason:"no_email"});
+      const submitted=await sendOne("submitted",c);
+      const approval=await sendApprovalIfNeeded(c);
+      return reply({submitted:submitted.sent,approval:approval?.sent||false});
+    }
+    if(input.action==="review"){
+      if(requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
+      const auth=req.headers.get("authorization")||"";
+      const token=auth.replace(/^Bearer\s+/i,"");
+      if(!token||token===auth)return reply({error:"Sign in required."},401);
+      const user=await getUser(token);if(!user?.id)return reply({error:"Sign in required."},401);
+      if(typeof input.event_id!=="string"||typeof input.registration_id!=="string"||!["approved","rejected"].includes(input.decision))return reply({error:"Invalid review notification."},400);
+      const c=await rpc("gp_email_admin_context",{p_event:input.event_id,p_registration:input.registration_id,p_decision:input.decision},token);
+      if(!validEmail(c?.recipient_email))return reply({sent:false,reason:"no_email"});
+      const type=input.decision==="rejected"?"rejected":Number(c.fee_paise)>0?"approved_paid":"approved_free";
+      const sent=await sendOne(type,c);
+      return reply({sent:sent.sent});
+    }
+    if(input.action==="payment"){
+      const auth=req.headers.get("authorization")||"";
+      if(!dbKey||auth!=="Bearer "+dbKey)return reply({error:"Not authorised."},401);
+      if(typeof input.registration_id!=="string")return reply({error:"Invalid payment notification."},400);
+      const c=await rpc("gp_email_payment_context",{p_registration:input.registration_id});
+      if(!c?.registration_id)return reply({error:"Verified paid pass not found."},404);
+      if(!validEmail(c.recipient_email))return reply({sent:false,reason:"no_email"});
+      const sent=await sendOne("pass_ready",c);
+      return reply({sent:sent.sent});
+    }
+    return reply({error:"Unknown notification action."},400);
+  }catch(e){
+    if(e instanceof SafeError)return reply({error:e.message},e.status);
+    return reply({error:"Email notification could not be sent. Check the registration status page and email service configuration."},502);
+  }
+});
