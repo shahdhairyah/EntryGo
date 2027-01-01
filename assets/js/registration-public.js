@@ -1,7 +1,7 @@
 // Public registration is independent of organiser login and demo state.
 const root=document.getElementById("rgPublic");
 const emailFunctionUrl=()=>cfg.supabaseUrl.replace(/\/$/,"")+"/functions/v1/entrygo-email";
-async function requestEmail(body){try{const r=await fetch(emailFunctionUrl(),{method:"POST",headers:{apikey:cfg.supabaseAnonKey,"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(10000)});return r.ok;}catch{return false;}}
+async function requestEmail(body){try{const r=await fetch(emailFunctionUrl(),{method:"POST",headers:{apikey:cfg.supabaseAnonKey,"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(45000)});return r.ok;}catch{return false;}}
 const cfg=window.ENTRYGO||window.GATEPASS||{};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
