@@ -14,7 +14,7 @@ In Supabase Dashboard, open the EntryGo project, then go to **Edge Functions →
 
 | Secret | Value |
 | --- | --- |
-| `ZOHO_CPAAS_API_KEY` | The Send Mail Token / API key from Zoho CPaaS → Agent → SMTP/API → API |
+| `ZOHO_CPAAS_API_KEY` | The Send Mail Token / API key from Zoho CPaaS → Agent → SMTP/API → API. Paste the raw token; the function also strips an accidental `Zoho-enczapikey ` prefix. |
 | `ENTRYGO_EMAIL_FROM` | A verified sender email address enabled for that Zoho CPaaS Agent |
 | `ENTRYGO_EMAIL_NAME` | Sender display name, for example `EntryGo By ShahDhairyaH` |
 | `ENTRYGO_EMAIL_ORIGIN` | `https://entrygo.live` |
@@ -27,7 +27,7 @@ The Indian CPaaS data-center API endpoint used by this deployment is:
 https://cpaas.zoho.in/v1.1/email
 ```
 
-Use the endpoint shown in your own Zoho CPaaS API sample if your account is hosted in another data center. The API token is not the SMTP password.
+Use the endpoint shown in your own Zoho CPaaS API sample if your account is hosted in another data center. The API token is not the SMTP password. A 401 response from Zoho means the API Send Mail Token is not valid for the selected Agent/data centre; regenerate or copy the token from that Agent's SMTP/API → API tab, then replace the `ZOHO_CPAAS_API_KEY` Edge Function secret. Do not paste the SMTP password.
 
 ## If configuring Supabase Auth SMTP separately
 
