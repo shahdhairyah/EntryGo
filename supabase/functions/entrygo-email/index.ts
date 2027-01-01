@@ -65,11 +65,57 @@ async function sha256(value:string){
   return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
 }
 function shell(title:string,content:string){
-  return '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:28px 12px;background:#070b14;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;color:#dce8f4"><div style="max-width:600px;margin:0 auto;background:#0c1422;border:1px solid #203047;border-radius:18px;overflow:hidden"><div style="height:4px;background:#18c7b2;background-image:linear-gradient(90deg,#18c7b2 0%,#4b9eff 52%,#8b7cff 100%)"></div><div style="padding:27px 30px 22px;background:#0e1929;background-image:linear-gradient(135deg,#0e1929 0%,#101f31 70%,#102a33 100%)"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td valign="middle"><span style="display:inline-block;width:31px;height:31px;line-height:31px;text-align:center;border-radius:9px;background:#123d42;border:1px solid #1b6d70;color:#75f0dc;font-size:11px;font-weight:800;vertical-align:middle">EG</span><span style="margin-left:9px;vertical-align:middle;color:#f2f7fc;font-size:13px;font-weight:800;letter-spacing:1.7px">ENTRYGO</span></td><td align="right" valign="middle" style="font-size:9px;letter-spacing:1.35px;color:#7e96ae;font-weight:700">EVENT ACCESS <span style="color:#36cbb9">/</span> SYSTEM</td></tr></table><div style="margin-top:27px;font-size:26px;line-height:1.23;font-weight:750;letter-spacing:-.6px;color:#f3f7fb">'+esc(title)+'</div><div style="margin-top:9px;font-size:13px;line-height:1.65;color:#9badc1">Your event update, delivered securely by EntryGo.</div></div><div style="padding:7px 30px 29px;line-height:1.7;font-size:14px;color:#d3dfeb">'+content+'</div><div style="padding:19px 24px;background:#080f1b;border-top:1px solid #1d2b3e;text-align:center"><p style="margin:0 0 7px;font-size:11px;line-height:1.7;color:#8396aa">Digital Pass System powered by <a href="https://entrygo.live/" style="color:#63e4d2;font-weight:700;text-decoration:none">entrygo.live</a></p><p style="margin:0;font-size:11px;line-height:1.7;color:#8396aa">Event Technology managed by <a href="https://shahdhairyah.in/" style="color:#63e4d2;font-weight:700;text-decoration:none">shahdhairyah.in</a></p></div></div><div style="max-width:600px;margin:12px auto 0;text-align:center;font-size:10px;line-height:1.6;color:#56677d">This is an automated notification from EntryGo.</div></body></html>';
+  const safeTitle=esc(title);
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:28px 12px;background:#07121d;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;color:#e8f1f6"><div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">A secure event update from EntryGo. Your next step is ready inside.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#07121d" style="border-collapse:collapse;background:#07121d"><tr><td align="center" style="padding:0 0 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px;width:100%;border:1px solid #203b4a;border-radius:20px;overflow:hidden;background:#0c1a28"><tr><td height="4" bgcolor="#50e8cc" style="height:4px;background:#50e8cc;background-image:linear-gradient(90deg,#50e8cc 0%,#409dce 48%,#8b7cff 100%);font-size:1px;line-height:1px">&nbsp;</td></tr><tr><td bgcolor="#102133" style="padding:25px 28px 27px;background:#102133;background-image:linear-gradient(140deg,#102133 0%,#102a36 58%,#12253d 100%)"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" width="38" height="38" align="center" bgcolor="#153e44" style="width:38px;height:38px;border:1px solid #297a79;border-radius:11px;color:#83f2df;font-size:11px;font-weight:900;letter-spacing:-.4px">EG</td><td valign="middle" style="padding-left:11px"><div style="color:#f3f8fb;font-size:14px;line-height:1.1;font-weight:900;letter-spacing:2px">ENTRYGO</div><div style="margin-top:5px;color:#71dcca;font-size:8px;line-height:1.2;font-weight:800;letter-spacing:1.55px">EVENT COMMAND CENTRE</div></td></tr></table></td><td align="right" valign="middle" style="color:#829caf;font-size:8px;font-weight:800;letter-spacing:1.4px">EVENT ACCESS <span style="color:#50e8cc">/</span> SYSTEM</td></tr></table><div style="height:1px;margin:23px 0 19px;background:#294454;font-size:1px;line-height:1px">&nbsp;</div><div style="color:#75dcca;font-size:9px;line-height:1.4;font-weight:850;letter-spacing:1.65px">THE MOMENT, MANAGED.</div><div style="margin-top:9px;color:#f1f7fa;font-size:30px;line-height:1.18;font-weight:800;letter-spacing:-.9px">' + safeTitle + '</div><div style="margin-top:10px;color:#a8bdca;font-size:13px;line-height:1.65">A thoughtful update for your event journey. All the important details are gathered below.</div></td></tr><tr><td style="padding:25px 28px 29px;background:#0c1a28;color:#d5e2e9;font-size:14px;line-height:1.7">' + content + '</td></tr><tr><td bgcolor="#081420" style="padding:20px 24px 18px;border-top:1px solid #203645;background:#081420"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center"><div style="color:#a1b5c1;font-size:10px;line-height:1.7">DIGITAL PASS SYSTEM POWERED BY <a href="https://entrygo.live/" style="color:#68e8d4;font-weight:800;text-decoration:none">ENTRYGO.LIVE</a></div><div style="margin-top:4px;color:#8197a6;font-size:10px;line-height:1.7">EVENT TECHNOLOGY MANAGED BY <a href="https://shahdhairyah.in/" style="color:#68e8d4;font-weight:800;text-decoration:none">SHAHDHAIRYAH.IN</a></div><div style="margin-top:12px;color:#586f80;font-size:9px;line-height:1.6">This is an automated notification. Keep private links and QR credentials secure.</div></td></tr></table></td></tr></table></td></tr></table></body></html>';
 }
 function actionButton(label:string,url:string){
-  return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 6px"><tr><td align="center" bgcolor="#13a998" style="border-radius:9px;background:#13a998"><a href="'+esc(url)+'" style="display:inline-block;background:#13a998;border:1px solid #35d2be;color:#041b1a;text-decoration:none;padding:13px 20px;border-radius:9px;font-size:13px;font-weight:800;letter-spacing:.15px">'+esc(label)+'</a></td></tr></table>';
+  return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:23px 0 8px"><tr><td align="center" bgcolor="#50e8cc" style="border-radius:10px;background:#50e8cc"><a href="' + esc(url) + '" style="display:inline-block;background:#50e8cc;border:1px solid #78f5e2;color:#06201f;text-decoration:none;padding:14px 23px;border-radius:10px;font-size:13px;font-weight:850;letter-spacing:.1px"> ' + esc(label) + ' </a></td></tr></table>';
 }
+
+
+function teamInviteMessage(c:any,inviteUrl:string){
+  const labels:Record<string,string>={
+    "co-organiser":"Co-organiser",
+    "registration-manager":"Registration manager",
+    "programme-manager":"Programme manager",
+    "gate-operator":"Gate operator",
+    "viewer":"Viewer"
+  };
+  const event=esc(c.event_name||"your EntryGo event");
+  const role=esc(labels[c.role]||"Team member");
+  const inviter=esc(c.inviter_email||"Your event organiser");
+  const expiresValue=new Date(c.expires_at);
+  const expires=Number.isFinite(expiresValue.getTime())
+    ?new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"}).format(expiresValue)+" IST"
+    :"In 7 days";
+  const venue=c.event_venue?'<tr><td style="padding:10px 0;border-top:1px solid #29404e;color:#8ea5b4;font-size:10px;font-weight:800;letter-spacing:1px">VENUE</td><td align="right" style="padding:10px 0;border-top:1px solid #29404e;color:#edf6f7;font-size:12px;font-weight:700">'+esc(c.event_venue)+'</td></tr>':"";
+  const details='<div style="margin:20px 0 17px;padding:17px 18px;border:1px solid #2b4754;border-radius:13px;background:#102333"><div style="color:#6de4d0;font-size:9px;font-weight:850;letter-spacing:1.5px">YOUR TEAM INVITATION / 01</div><div style="margin-top:7px;color:#f1f7f9;font-size:19px;line-height:1.35;font-weight:800">'+event+'</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:13px;border-collapse:collapse"><tr><td style="padding:10px 0;border-top:1px solid #29404e;color:#8ea5b4;font-size:10px;font-weight:800;letter-spacing:1px">INVITED BY</td><td align="right" style="padding:10px 0;border-top:1px solid #29404e;color:#edf6f7;font-size:12px;font-weight:700">'+inviter+'</td></tr><tr><td style="padding:10px 0;border-top:1px solid #29404e;color:#8ea5b4;font-size:10px;font-weight:800;letter-spacing:1px">YOUR ROLE</td><td align="right" style="padding:10px 0;border-top:1px solid #29404e;color:#75ecd8;font-size:12px;font-weight:800">'+role+'</td></tr><tr><td style="padding:10px 0;border-top:1px solid #29404e;color:#8ea5b4;font-size:10px;font-weight:800;letter-spacing:1px">RESPONSE BY</td><td align="right" style="padding:10px 0;border-top:1px solid #29404e;color:#edf6f7;font-size:12px;font-weight:700">'+esc(expires)+'</td></tr>'+venue+'</table></div>';
+  const html=shell("You're invited to the team",'<p style="margin:0 0 8px;color:#f0f7fa;font-size:15px;font-weight:750">Hello there,</p><p style="margin:0 0 14px;color:#afc2ce">You have been invited to collaborate on <b style="color:#f0f7fa">'+event+'</b> using EntryGo. Your access is tied to the email address that received this invitation.</p>'+details+'<div style="margin:0 0 8px;padding:14px 16px;border:1px solid #275a59;border-radius:11px;background:#0d2b31"><div style="color:#7be7d5;font-size:10px;font-weight:850;letter-spacing:1px">A SECURE, VERIFIED INVITATION</div><div style="margin-top:5px;color:#bbd4d5;font-size:12px;line-height:1.65">Sign in to EntryGo with this exact email address to review and accept. You can decline the invitation from the same page.</div></div>'+actionButton("Review team invitation",inviteUrl)+'<p style="margin:12px 0 0;color:#849dad;font-size:11px;line-height:1.65">This invitation expires on '+esc(expires)+'. If you were not expecting it, you can ignore this message. No event access is granted until you accept.</p>');
+  return {
+    subject:"You're invited to "+String(c.event_name||"an EntryGo event")+" · EntryGo team",
+    html,
+    text:"You have been invited by "+String(c.inviter_email||"your event organiser")+" to join "+String(c.event_name||"an EntryGo event")+" as "+String(labels[c.role]||"Team member")+". Review the invitation using your verified email: "+inviteUrl+". It expires "+expires+". No access is granted until you accept."
+  };
+}
+async function sendTeamInvite(eventId:string,inviteId:string,resend:boolean,bearer:string){
+  const claim=await rpc("gp_team_invite_email_claim",{p_event:eventId,p_invite:inviteId,p_resend:resend},bearer);
+  if(!claim?.claimed)return {sent:false,reason:String(claim?.reason||"already_sent")};
+  try{
+    const inviteUrl=origin+"/#/invitations/"+encodeURIComponent(claim.invitation_id);
+    const message=teamInviteMessage(claim,inviteUrl);
+    const res=await fetch(mailUrl,{method:"POST",headers:{"Authorization":"Zoho-enczapikey "+zohoKey,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({from:{address:fromAddress,name:fromName},to:[{email_address:{address:claim.recipient_email,name:String(claim.recipient_email||"Team member").split("@")[0].slice(0,100)}}],subject:message.subject,htmlbody:message.html,textbody:message.text}),signal:AbortSignal.timeout(20000)});
+    let result:any=null;try{result=await res.json();}catch{}
+    if(!res.ok)throw zohoRejection(result,res.status);
+    const messageId=String(result?.data?.[0]?.message_id||result?.message_id||result?.request_id||"");
+    await rpc("gp_team_invite_email_finish",{p_event:eventId,p_invite:inviteId,p_success:true,p_provider_message_id:messageId||null,p_error:null},bearer);
+    return {sent:true};
+  }catch(e){
+    const safe=e instanceof SafeError?e.message:"Email delivery failed.";
+    try{await rpc("gp_team_invite_email_finish",{p_event:eventId,p_invite:inviteId,p_success:false,p_provider_message_id:null,p_error:safe},bearer);}catch{}
+    throw e;
+  }
+}
+
 
 function manualPassMessage(c:any){
   const validPass=typeof c?.pass_token==="string"&&/^[A-Za-z0-9_-]{32,128}$/.test(c.pass_token);
@@ -230,6 +276,17 @@ Deno.serve(async req=>{
       if(!validEmail(c.recipient_email))return reply({sent:false,reason:"no_email"});
       const sent=await sendManualPass(c,token);
       return reply({sent:sent.sent,reason:sent.reason||null});
+    }
+    if(input.action==="team_invite"){
+      if(!isAllowedRequestOrigin(requestOrigin))return reply({error:"Origin not allowed."},403);
+      const auth=req.headers.get("authorization")||"";
+      const token=auth.replace(/^Bearer\s+/i,"");
+      if(!token||token===auth)return reply({error:"Sign in required."},401);
+      const user=await getUser(token);if(!user?.id)return reply({error:"Sign in required."},401);
+      const isUuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+      if(!isUuid(input.event_id)||!isUuid(input.invitation_id))return reply({error:"Invalid event or invitation reference."},400);
+      const sent=await sendTeamInvite(input.event_id,input.invitation_id,input.resend===true,token);
+      return reply({sent:sent.sent,reason:sent.reason||null},sent.sent||sent.reason?200:502);
     }
     if(input.action==="review"){
       if(!isAllowedRequestOrigin(requestOrigin))return reply({error:"Origin not allowed."},403);
