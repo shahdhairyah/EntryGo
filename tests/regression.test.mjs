@@ -65,6 +65,9 @@ test("Quick Pass Generator lists every pass type and requests an authenticated p
   assert.ok(src.includes("Inactive"));
   assert.ok(src.includes("manual_pass"));
   assert.ok(src.includes("Retry email"));
+  assert.ok(src.includes("sendGeneratedPassEmails"), "Bulk Quick Pass generation must email valid attendee addresses");
+  assert.ok(src.includes("appendBulkPassEmailSummary"), "Bulk email results and failed-send retry must be visible");
+  assert.ok(src.includes("Email / contact column"));
   const mailer = fs.readFileSync(path.join(ROOT, "supabase/functions/entrygo-email/index.ts"), "utf8");
   assert.ok(mailer.includes("gp_email_manual_pass_context"));
   assert.ok(mailer.includes("gp_email_manual_pass_claim"));
