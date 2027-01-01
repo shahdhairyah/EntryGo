@@ -8,7 +8,7 @@ const zohoKey=env("ZOHO_CPAAS_API_KEY");
 const fromAddress=env("ENTRYGO_EMAIL_FROM");
 const fromName=env("ENTRYGO_EMAIL_NAME")||"EntryGo";
 const mailUrl="https://cpaas.zoho.in/v1.1/email";
-const headers={"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+const headers={"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Max-Age":"86400"};
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
 class SafeError extends Error{constructor(message:string,public status=400){super(message);}}
 const validEmail=(v:unknown):v is string=>typeof v==="string"&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
@@ -70,7 +70,12 @@ async function sendOne(type:string,c:any){
     const message=messageFor(type,c,statusUrl);
     const res=await fetch(mailUrl,{method:"POST",headers:{"Authorization":"Zoho-enczapikey "+zohoKey,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({from:{address:fromAddress,name:fromName},to:[{email_address:{address:c.recipient_email,name:String(c.attendee_name||"Attendee").slice(0,100)}}],subject:message.subject,htmlbody:message.html,textbody:message.text}),signal:AbortSignal.timeout(20000)});
     let result:any=null;try{result=await res.json();}catch{}
-    if(!res.ok)throw new SafeError("Zoho CPaaS rejected the email (HTTP "+res.status+").",502);
+    if(!res.ok){
+      const providerCode=String(result?.code||result?.error_code||result?.data?.[0]?.code||"");
+      const providerMessage=String(result?.message||result?.error||result?.data?.[0]?.message||"Request rejected").replace(/[\\r\\n]+/g," ").slice(0,220);
+      const detail=(providerCode?providerCode+": ":"")+providerMessage;
+      throw new SafeError("Zoho CPaaS rejected the email (HTTP "+res.status+"): "+detail,502);
+    }
     const messageId=String(result?.data?.[0]?.message_id||result?.message_id||result?.request_id||"");
     await rpc("gp_email_finish",{p_registration:c.registration_id,p_type:type,p_success:true,p_provider_message_id:messageId||null,p_error:null});
     return {sent:true};
@@ -95,7 +100,8 @@ Deno.serve(async req=>{
   try{
     const requestOrigin=req.headers.get("origin");
     if(req.method==="OPTIONS"){
-      if(requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
+      // This endpoint uses bearer tokens and one-time receipt tokens, not browser cookies.
+      // Wildcard CORS is safe here and avoids rejecting the site's apex/www origin during preflight.
       return new Response(null,{status:204,headers});
     }
     if(req.method!=="POST")return reply({error:"Method not allowed."},405);
@@ -103,7 +109,6 @@ Deno.serve(async req=>{
     const raw=await req.text();if(raw.length>16000)return reply({error:"Request too large."},413);
     const input=JSON.parse(raw);
     if(input.action==="submitted"){
-      if(requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
       if(typeof input.receipt!=="string"||!/^[0-9a-f]{48}$/.test(input.receipt))return reply({error:"Invalid registration receipt."},400);
       const c=await rpc("gp_email_public_context",{p_receipt:input.receipt});
       if(!c?.registration_id)return reply({error:"Registration not found."},404);
