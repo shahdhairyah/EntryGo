@@ -44,6 +44,8 @@ async function verify(order:string,expected?:number,known?:any){
   const ref=matches[0].cf_payment_id;
   if((typeof ref!=="string"&&!(typeof ref==="number"&&Number.isSafeInteger(ref)))||!/^\d{1,40}$/.test(String(ref)))throw new SafeError("Invalid gateway payment reference.",502);
   await rpc("gp_payment_complete",{p_registration:id,p_fee_paise:amount,p_payment_id:String(ref)});
+  // Email is best-effort and must never change the verified payment result.
+  try{await fetch(dbUrl+"/functions/v1/entrygo-email",{method:"POST",headers:{apikey:dbKey,Authorization:"Bearer "+dbKey,"Content-Type":"application/json"},body:JSON.stringify({action:"payment",registration_id:id}),signal:AbortSignal.timeout(12000)});}catch{}
   return {paid:true};
 }
 async function signed(req:Request,raw:string){
