@@ -19,14 +19,14 @@ jobs:
           deno-version: v2.x
       - name: JavaScript syntax
         run: |
-          for f in assets/js/organiser.js assets/js/registration-admin.js assets/js/registration-review.js assets/js/registration-public.js sw.js; do
+          for f in assets/js/organiser.js assets/js/team-studio.js assets/js/pass-types-studio.js assets/js/registration-admin.js assets/js/registration-review.js assets/js/registration-public.js sw.js; do
             node --input-type=module --check < "$f"
           done
       - name: All JavaScript regression tests
         run: node --test tests/*.test.mjs
       - name: Type-check Edge Function
         run: deno check supabase/functions/entrygo-payment/index.ts
-      - name: Verify fail-closed behavior without gateway credentials
+      - name: Type-check EntryGo email function\n        run: deno check supabase/functions/entrygo-email/index.ts\n      - name: Verify fail-closed behavior without gateway credentials
         run: |
           ENTRYGO_PAYMENTS_ENABLED=false CASHFREE_APP_ID='' CASHFREE_SECRET_KEY='' deno run --allow-env --allow-net=0.0.0.0:8000 supabase/functions/entrygo-payment/index.ts > /tmp/entrygo-payment.log 2>&1 &
           pid=$!
