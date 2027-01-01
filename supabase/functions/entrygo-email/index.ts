@@ -87,7 +87,7 @@ async function sendOne(type:string,c:any){
     let result:any=null;try{result=await res.json();}catch{}
     if(!res.ok){
       const providerCode=String(result?.code||result?.error_code||result?.data?.[0]?.code||"");
-      const providerMessage=String(result?.message||result?.error||result?.data?.[0]?.message||"Request rejected").replace(/[\\r\\n]+/g," ").slice(0,220);
+      const providerMessage=String(result?.message||result?.error||result?.data?.[0]?.message||"Request rejected").replace(/[\r\n]+/g," ").slice(0,220);
       const detail=(providerCode?providerCode+": ":"")+providerMessage;
       throw new SafeError("Zoho CPaaS rejected the email (HTTP "+res.status+"): "+detail,502);
     }
