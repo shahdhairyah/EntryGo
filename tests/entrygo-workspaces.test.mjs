@@ -45,5 +45,5 @@ test("Event Editor preserves event save and branding preview while receiving stu
 test("New workspace stylesheet is loaded and included in offline cache", () => {
   assert.ok(index.includes("assets/css/entrygo-workspaces.css?v=20270101"));
   assert.ok(sw.includes("./assets/css/entrygo-workspaces.css"));
-  assert.ok(sw.includes("entrygo-pwa-security-scanner-62"));
+  assert.ok(sw.includes("entrygo-pwa-security-scanner-63"));
 });
