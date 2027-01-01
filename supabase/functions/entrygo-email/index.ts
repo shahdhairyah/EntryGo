@@ -2,6 +2,19 @@
 // Zoho CPaaS / ZeptoMail API credentials are stored only in Supabase Edge Function secrets.
 const env=(key:string)=>Deno.env.get(key)||"";
 const origin=(env("ENTRYGO_EMAIL_ORIGIN")||"https://entrygo.live").replace(/\/$/,"");
+function isAllowedRequestOrigin(value:string|null){
+  if(!value)return true;
+  try{
+    const requestUrl=new URL(value);
+    if(requestUrl.protocol!=="https:")return false;
+    const hostname=requestUrl.hostname.toLowerCase();
+    const configuredHost=new URL(origin).hostname.toLowerCase();
+    return requestUrl.origin===new URL(origin).origin
+      || hostname==="entrygo.live"
+      || hostname.endsWith(".entrygo.live")
+      || hostname===configuredHost;
+  }catch{return false;}
+}
 const dbUrl=env("SUPABASE_URL").replace(/\/$/,"");
 const dbKey=env("SUPABASE_SERVICE_ROLE_KEY");
 const zohoKey=env("ZOHO_CPAAS_API_KEY");
@@ -155,7 +168,7 @@ Deno.serve(async req=>{
       return reply({submitted:submitted.sent,approval:approval?.sent||false});
     }
     if(input.action==="manual_pass"){
-      if(requestOrigin&&requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
+      if(!isAllowedRequestOrigin(requestOrigin))return reply({error:"Origin not allowed."},403);
       const auth=req.headers.get("authorization")||"";
       const token=auth.replace(/^Bearer\s+/i,"");
       if(!token||token===auth)return reply({error:"Sign in required."},401);
@@ -169,7 +182,7 @@ Deno.serve(async req=>{
       return reply({sent:sent.sent,reason:sent.reason||null});
     }
     if(input.action==="review"){
-      if(requestOrigin&&requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
+      if(!isAllowedRequestOrigin(requestOrigin))return reply({error:"Origin not allowed."},403);
       const auth=req.headers.get("authorization")||"";
       const token=auth.replace(/^Bearer\s+/i,"");
       if(!token||token===auth)return reply({error:"Sign in required."},401);
