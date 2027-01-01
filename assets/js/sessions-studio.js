@@ -95,12 +95,12 @@ return {event:e.data,sessions,passTypes:passTypes.data||[],accessRows:mapping.da
     if(duplicates.length){err.textContent="A Gyanotsav six-day schedule already exists for this event. Refresh the programme instead of creating duplicate checkpoints.";err.hidden=false;return;}
     busy=true;submit.disabled=true;submit.textContent="Creating 24 checkpoints…";
     try{
-      const inserted=await sb.from("gp_sessions").insert(rowsToCreate).select("id,event_id,title,starts_at,ends_at,venue,speaker,notes");
-      if(inserted.error)throw inserted.error;
-      const created=inserted.data||[];if(created.length!==24)throw Error("The database did not confirm all 24 sessions.");
-      for(const session of created){const policy=await sb.rpc("gp_set_session_pass_types",{p_event:id,p_session:session.id,p_pass_types:[type.id]});if(policy.error)throw policy.error;}
+      const payload=rowsToCreate.map(s=>({title:s.title,starts_at:s.starts_at,ends_at:s.ends_at}));
+      const result=await sb.rpc("gp_create_team_student_schedule",{p_event:id,p_sessions:payload});
+      if(result.error)throw result.error;
+      if(result.data?.status!=="created"||Number(result.data.count)!==24)throw Error("The database did not confirm all 24 restricted checkpoints.");
       if(!current())return;
-      rows=rows.concat(created);accessRows=accessRows.concat(created.map(s=>({session_id:s.id,pass_type_id:type.id})));
+      const data=await read();rows=data.sessions||[];accessRows=data.accessRows||[];
       teamScheduleDialog.close();teamScheduleForm.reset();filters={day:"all",status:"all",query:""};render();toast("24 team_student checkpoints created");
     }catch(error){if(current()){err.textContent=error?.message||"Could not create the six-day schedule. Check programme permissions and try again.";err.hidden=false;}}
     finally{busy=false;if(current()){submit.disabled=false;submit.textContent="Create 24 checkpoints";}}
