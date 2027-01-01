@@ -7,6 +7,7 @@ const gate = readFileSync(new URL("../gate/index.html", import.meta.url), "utf8"
 const wallet = readFileSync(new URL("../p/index.html", import.meta.url), "utf8");
 const gateCss = readFileSync(new URL("../assets/css/gate-terminal.css", import.meta.url), "utf8");
 const css = readFileSync(new URL("../assets/css/entrygo-command-centre.css", import.meta.url), "utf8");
+const walletCommandCss = readFileSync(new URL("../assets/css/entrygo-wallet-command.css", import.meta.url), "utf8");
 const passJs = readFileSync(new URL("../assets/js/pass.js", import.meta.url), "utf8");
 const gateJs = readFileSync(new URL("../assets/js/gate.js", import.meta.url), "utf8");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -39,6 +40,7 @@ test("Digital pass portal shares identity while preserving wallet actions and pr
   assert.ok(wallet.includes("ENTRYGO"));
   assert.ok(wallet.includes("EVENT COMMAND CENTRE"));
   assert.ok(wallet.includes("assets/css/entrygo-command-centre.css"));
+  assert.ok(wallet.includes("assets/css/entrygo-wallet-command.css"));
   assert.ok(wallet.includes("eg-shell-header"));
   assert.ok(wallet.includes("eg-shell-footer"));
   for (const marker of ["walletPrintDialog", "walletPrintConfirm", "walletStatus", "walletMain"]) {
@@ -50,7 +52,18 @@ test("Digital pass portal shares identity while preserving wallet actions and pr
   assert.ok(css.includes(".eg-wallet .wallet-ticket"));
 });
 
+test("Wallet route uses the premium attendee experience without changing pass controls", () => {
+  for (const marker of ["walletCopy", "walletShare", "walletPrint", "walletRefresh", "walletExpand", "walletQrDialog", "walletPrintDialog"]) {
+    assert.ok(wallet.includes(marker) || (marker === "walletExpand" && passJs.includes(marker)), "Missing attendee pass action: " + marker);
+  }
+  for (const selector of [".eg-wallet .wallet-intro", ".eg-wallet .wallet-ticket", ".eg-wallet .wallet-qr-frame", ".eg-wallet .wallet-panel", "@media screen and (max-width:560px)", "@media(prefers-reduced-motion:reduce)"]) {
+    assert.ok(walletCommandCss.includes(selector), "Missing wallet design: " + selector);
+  }
+  assert.ok(walletCommandCss.includes("@media screen"), "Wallet overrides must remain screen-only and preserve print output");
+  assert.ok(sw.includes("./assets/css/entrygo-wallet-command.css"));
+});
+
 test("Command-centre stylesheet is available offline with a fresh cache generation", () => {
   assert.ok(sw.includes("./assets/css/entrygo-command-centre.css"));
-  assert.match(sw, /entrygo-pwa-security-scanner-66/);
+  assert.match(sw, /entrygo-pwa-security-scanner-67/);
 });
