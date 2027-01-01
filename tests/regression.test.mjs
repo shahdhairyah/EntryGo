@@ -73,6 +73,10 @@ test("Quick Pass Generator lists every pass type and requests an authenticated p
   assert.ok(mailer.includes("gp_email_manual_pass_claim"));
   assert.ok(mailer.includes("eventScheduleHtml"), "Transactional emails must show event start and end time");
   assert.ok(mailer.includes("event_ends_at"), "Email templates must include the event end time");
+  assert.ok(mailer.includes('background:#070b14'), "Transactional emails must use the premium dark outer canvas");
+  assert.ok(mailer.includes('background:#0c1422'), "Transactional emails must use dark card surfaces");
+  assert.ok(mailer.includes('#63e4d2'), "Dark email theme must retain the EntryGo teal accent");
+  assert.ok(mailer.includes("YOUR EVENT / DETAILS"), "Digital pass email must use the redesigned dark event card");
   assert.ok(mailer.includes("Digital Pass System powered by"), "Email footer must include EntryGo branding");
   assert.ok(mailer.includes("Event Technology managed by"), "Email footer must include Shah Dhairya branding");
   assert.ok(mailer.includes('href="https://entrygo.live/"'), "Email footer must link to EntryGo");
