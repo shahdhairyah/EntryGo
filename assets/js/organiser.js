@@ -732,6 +732,11 @@ function pmSync(state){
 }
 
 // ── registrations: file / paste → preview → generate ──
+function activePassTypes(state){return (state.passTypes||[]).filter(p=>p.is_active);}
+function defaultActivePassType(state){
+  const active=activePassTypes(state);
+  return active.find(p=>p.is_default)?.name||active[0]?.name||"";
+}
 function renderReg(state) {
   const slot = view.querySelector("#regSlot");
   if (!slot) return;
@@ -764,7 +769,7 @@ function renderReg(state) {
           <label class="field">
             <span>Pass Tier / Category</span>
             <select class="select" id="qaTier">
-              ${(state.passTypes.length?state.passTypes.filter(p=>p.is_active).map(p=>p.name):["Standard","VIP","Volunteer","Backstage"]).map(name=>`<option value="${esc(name)}" ${state.passTypes.find(p=>p.name===name)?.is_default||!state.passTypes.length&&name==="Standard"?"selected":""}>${esc(name)}</option>`).join("")}
+              ${activePassTypes(state).map(p=>`<option value="${esc(p.name)}" ${p.name===defaultActivePassType(state)?"selected":""}>${esc(p.name)}</option>`).join("")}
             </select>
           </label>
         </div>
@@ -784,7 +789,7 @@ function renderReg(state) {
           <div style="display:flex;align-items:center;gap:6px">
             <span style="font-size:11px;color:#94A3B8">Tier:</span>
             <select class="select" id="pasteTier" style="padding:2px 8px;font-size:11px">
-              ${(state.passTypes.length?state.passTypes.filter(p=>p.is_active).map(p=>p.name):["Standard","VIP","Volunteer","Backstage"]).map(name=>`<option value="${esc(name)}" ${state.passTypes.find(p=>p.name===name)?.is_default?"selected":""}>${esc(name)}</option>`).join("")}
+              ${activePassTypes(state).map(p=>`<option value="${esc(p.name)}" ${p.name===defaultActivePassType(state)?"selected":""}>${esc(p.name)}</option>`).join("")}
             </select>
           </div>
         </div>
@@ -883,10 +888,7 @@ function renderReg(state) {
         <label class="field">
           <span>Default Tier (for rows without tier)</span>
           <select class="select" id="batchTier">
-            <option value="Standard" ${defaultTier === "Standard" ? "selected" : ""}>🎟️ Standard</option>
-            <option value="VIP" ${defaultTier === "VIP" ? "selected" : ""}>⭐ VIP</option>
-            <option value="Volunteer" ${defaultTier === "Volunteer" ? "selected" : ""}>🤝 Volunteer</option>
-            <option value="Backstage" ${defaultTier === "Backstage" ? "selected" : ""}>⚡ Backstage</option>
+            ${activePassTypes(state).map(p=>`<option value="${esc(p.name)}" ${defaultTier===p.name?"selected":""}>${esc(p.name)}</option>`).join("")}
           </select>
         </label>
       </div>
@@ -926,7 +928,7 @@ function renderReg(state) {
   slot.querySelector("#gen").addEventListener("click", () => generate(state));
 }
 
-function loadRows(state, text, fileName, defaultTier = "Standard") {
+function loadRows(state, text, fileName, defaultTier = defaultActivePassType(state)) {
   const rows = parseTable(text);
   if (!rows.length) return toast("That sheet is empty", "x");
   const a = analyse(rows);
@@ -963,6 +965,10 @@ async function generate(state) {
   const slot = view.querySelector("#regSlot");
   const total = list.length;
   if(state.issuing)return;
+  const activeNames=new Set(activePassTypes(state).map(p=>p.name));
+  if(!activeNames.size)return toast("This event has no active pass types. Open Pass Types, activate or create a pass type, then retry the CSV import.","x");
+  const invalidTier=list.find(p=>!activeNames.has(p.tier));
+  if(invalidTier)return toast("Pass type '"+invalidTier.tier+"' is not active for this event. Select an active event pass type in the CSV import preview.","x");
   if(total>capacityRemaining(state))return toast("Import exceeds available capacity. Increase the limit or reduce the roster.","x");
   state.issuing=true;
   slot.innerHTML = `
