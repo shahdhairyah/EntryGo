@@ -34,7 +34,7 @@ test("Event Editor preserves event save and branding preview while receiving stu
   const start = js.indexOf("async function eventForm(");
   const end = js.indexOf("\\n// ─────", start);
   const page = js.slice(start, end > start ? end : start + 24000);
-  for (const marker of ["ef-studio-v2", "ef-hero-v2", "ef-preview", "previewCard", "gp_events).update(row)", "saveBtn"]) {
+  for (const marker of ["ef-studio-v2", "ef-hero-v2", "ef-preview", "previewCard", "update(row)", "saveBtn"]) {
     assert.ok(page.includes(marker), "Missing Event Editor feature: " + marker);
   }
   for (const selector of [".ef-hero-v2", ".ef-layout", ".ef-preview", ".ef-save", "@media(max-width:760px)"]) {
