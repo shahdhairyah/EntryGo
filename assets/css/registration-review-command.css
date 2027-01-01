@@ -1,0 +1,104 @@
+/* Registration Review · Command Centre workspace */
+.rr-command-v2{--rr-accent:#50e8cc;--rr-line:rgba(126,160,180,.2);--rr-muted:#9fb2c3;--rr-text:#eef5f8;display:grid;gap:16px}
+.rr-command-v2 .rr-hero{padding:clamp(20px,2.6vw,30px);margin:0;align-items:center;border:1px solid rgba(80,232,204,.2);border-radius:18px;background:radial-gradient(ellipse at 88% -20%,rgba(44,137,128,.29),transparent 55%),linear-gradient(120deg,#132637,#0d1725 70%);box-shadow:0 18px 48px rgba(0,0,0,.2)}
+.rr-command-v2 .rr-hero:after{width:230px;height:230px;right:-65px;top:-160px;border-color:rgba(80,232,204,.16);box-shadow:0 0 0 25px rgba(80,232,204,.035),0 0 0 50px rgba(80,232,204,.025)}
+.rr-command-v2 .rr-hero>div:first-child{min-width:0}
+.rr-command-v2 .rr-back{display:inline-flex;align-items:center;gap:7px;color:#b8cbd6;font-size:11px;font-weight:650;margin-bottom:16px;text-decoration:none}
+.rr-command-v2 .rr-back:hover{color:var(--rr-accent)}
+.rr-command-v2 .rr-hero .eo-overline{display:flex;align-items:center;gap:8px;color:#8debd9;font-size:9px;letter-spacing:.17em;font-weight:800}
+.rr-command-v2 .rr-hero .eo-overline:before{content:"";width:17px;height:1px;background:var(--rr-accent);box-shadow:0 0 10px rgba(80,232,204,.7)}
+.rr-command-v2 .rr-hero h1{font-size:clamp(30px,3.6vw,43px);letter-spacing:-.055em;margin:8px 0 7px}
+.rr-command-v2 .rr-hero h1 span{color:var(--rr-accent)}
+.rr-command-v2 .rr-hero p:not(.eo-overline){font-size:12px;color:#a9bdc9;margin:0}
+.rr-command-v2 .rr-actions{gap:8px}
+.rr-command-v2 .rr-hero .orbit-btn{min-height:40px;padding:9px 13px;border-radius:9px;font-size:11px}
+.rr-command-v2 .rr-hero .orbit-primary{background:linear-gradient(110deg,#65f0d7,#42cbbd);color:#071c1b;border-color:transparent;box-shadow:0 7px 22px rgba(80,232,204,.12)}
+.rr-command-v2 .rr-kpis{gap:11px;margin:0}
+.rr-command-v2 .rr-kpi{position:relative;min-height:106px;padding:15px 17px 14px 18px;border-radius:14px;border:1px solid var(--rr-line);background:linear-gradient(145deg,rgba(19,37,52,.98),rgba(12,23,35,.98));box-shadow:0 12px 30px rgba(0,0,0,.12);gap:6px}
+.rr-command-v2 .rr-kpi:before{left:17px;top:0;width:34px;height:2px;background:#668397}
+.rr-command-v2 .rr-kpi:after{content:"";position:absolute;right:14px;top:14px;width:28px;height:28px;border-radius:9px;border:1px solid var(--rr-line);background:rgba(130,164,183,.06)}
+.rr-command-v2 .rr-kpi span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:750;color:#9eb4c2}
+.rr-command-v2 .rr-kpi strong{font-size:clamp(25px,2.4vw,32px);font-weight:760;letter-spacing:-.045em;color:#f0f7fa}
+.rr-command-v2 .rr-kpi small{font-size:10px;color:#8da5b5}
+.rr-command-v2 .rr-kpi-all:before{background:#74b3ce}
+.rr-command-v2 .rr-kpi-pending:before{background:#efc77d}
+.rr-command-v2 .rr-kpi-pending strong{color:#f7d99f}
+.rr-command-v2 .rr-kpi-approved:before{background:#50e8cc}
+.rr-command-v2 .rr-kpi-approved strong{color:#80f0d9}
+.rr-command-v2 .rr-kpi-rejected:before{background:#ed8e9d}
+.rr-command-v2 .rr-kpi-rejected strong{color:#f1a9b4}
+.rr-command-v2 .rr-kpi[aria-pressed=true]{border-color:rgba(80,232,204,.55);background:linear-gradient(145deg,rgba(24,57,57,.98),rgba(13,30,41,.98));box-shadow:0 0 0 1px rgba(80,232,204,.08),0 14px 34px rgba(0,0,0,.18)}
+.rr-command-v2 .rr-directory{padding:clamp(14px,2vw,22px);border:1px solid var(--rr-line)!important;border-radius:17px!important;background:linear-gradient(150deg,rgba(16,31,45,.99),rgba(10,19,30,.99))!important;box-shadow:0 18px 48px rgba(0,0,0,.18)}
+.rr-command-v2 .rr-directory-head{padding-bottom:14px;border-bottom:1px solid rgba(126,160,180,.13)}
+.rr-command-v2 .rr-directory-icon{width:43px;height:43px;border-color:rgba(80,232,204,.25);background:linear-gradient(145deg,rgba(80,232,204,.14),rgba(42,98,113,.16));color:#8af3df}
+.rr-command-v2 .rr-directory .rr-heading-group .eo-overline{color:#83cfc6;letter-spacing:.15em;font-size:9px;font-weight:800}
+.rr-command-v2 .rr-directory .rr-heading-group h2{font-size:19px;font-weight:740;letter-spacing:-.035em}
+.rr-command-v2 .rr-directory .rr-heading-group .rr-directory-subtitle{font-size:11px;color:#91a8b7}
+.rr-command-v2 .rr-head-controls{justify-content:flex-end}
+.rr-command-v2 .rr-directory .rr-head-controls .rr-sync{font-size:10px;color:#a6b9c6}
+.rr-command-v2 .rr-sync[data-state=online]{color:#91e8d6}
+.rr-command-v2 .rr-directory .rr-refresh-btn{min-height:36px;padding:7px 11px;border-color:rgba(126,160,180,.24);background:rgba(126,160,180,.06);color:#dce9ef}
+.rr-command-v2 .rr-directory .rr-refresh-btn:hover{border-color:rgba(80,232,204,.45);background:rgba(80,232,204,.08)}
+.rr-command-v2 .rr-tabs{gap:6px;margin:14px 0 13px;padding-bottom:12px;border-color:rgba(126,160,180,.15)}
+.rr-command-v2 .rr-tabs button{min-height:36px;gap:7px;padding:7px 12px;border:1px solid rgba(126,160,180,.13);border-radius:8px;background:rgba(126,160,180,.035);color:#a9bbc7;font-size:11px;font-weight:700}
+.rr-command-v2 .rr-tabs button[aria-pressed=true]{border-color:rgba(80,232,204,.38);background:rgba(80,232,204,.1);color:#9ef4e2}
+.rr-command-v2 .rr-tab-count{min-width:22px;background:rgba(126,160,180,.13);color:#d2e0e7}
+.rr-command-v2 .rr-tabs button[aria-pressed=true] .rr-tab-count{background:rgba(80,232,204,.16);color:#b7fff0}
+.rr-command-v2 .rr-tools{grid-template-columns:minmax(130px,.82fr) minmax(180px,1.5fr) minmax(125px,.72fr);gap:10px;margin-bottom:14px}
+.rr-command-v2 .rr-tools label{color:#9db2c0;font-size:10px;font-weight:700;letter-spacing:.025em}
+.rr-command-v2 .rr-tools .input,.rr-command-v2 .rr-pagination .input{min-height:39px;padding:8px 11px!important;border:1px solid rgba(126,160,180,.23)!important;border-radius:8px!important;background:#0a1723!important;color:#eaf3f7!important;font-size:12px}
+.rr-command-v2 .rr-tools .input:focus,.rr-command-v2 .rr-pagination .input:focus{border-color:rgba(80,232,204,.6)!important;box-shadow:0 0 0 3px rgba(80,232,204,.08)}
+.rr-command-v2 .rr-records-shell{border-color:rgba(126,160,180,.2);border-radius:12px;background:#0b1722}
+.rr-command-v2 .rr-table-caption{padding:12px 14px;background:linear-gradient(90deg,#172a39,#132332);border-color:rgba(126,160,180,.18)}
+.rr-command-v2 .rr-records-heading h3{font-size:12px;letter-spacing:.01em}
+.rr-command-v2 .rr-match-count{color:#8ea8b8}
+.rr-command-v2 .rr-density{background:#0a1722;border-color:rgba(126,160,180,.2)}
+.rr-command-v2 .rr-density button{font-size:10px}
+.rr-command-v2 .rr-density button[aria-pressed=true]{background:rgba(80,232,204,.1);border-color:rgba(80,232,204,.25);color:#a2f4e5}
+.rr-command-v2 .rr-table-wrap{max-height:68vh;scrollbar-color:#385469 #0b1722}
+.rr-command-v2 .rr-table{min-width:760px;font-size:12px}
+.rr-command-v2 .rr-table th{background:#1a2b3a;color:#aebfca;padding:12px 10px;font-size:9px;letter-spacing:.11em;border-bottom:1px solid rgba(126,160,180,.25)}
+.rr-command-v2 .rr-table td{padding:11px 10px;background:#0e1b28;border-color:rgba(126,160,180,.12)}
+.rr-command-v2 .rr-table tr:nth-child(even) td{background:#10202d}
+.rr-command-v2 .rr-table tr:hover td,.rr-command-v2 .rr-table tr:focus-within td{background:#17303a}
+.rr-command-v2 .rr-person strong{font-size:12px;color:#eff7fa}
+.rr-command-v2 .rr-person small{font-size:10px;color:#91a9b8}
+.rr-command-v2 .rr-avatar{width:32px;height:32px;border:1px solid rgba(80,232,204,.22);background:linear-gradient(145deg,#21464a,#1b3342);color:#96f2e1}
+.rr-command-v2 .rr-roll{border-color:rgba(126,160,180,.2);background:#091521;color:#c5d8e2;font-size:10px}
+.rr-command-v2 .rr-date strong{color:#d9e7ed;font-size:10px}
+.rr-command-v2 .rr-date small{color:#8fa7b6;font-size:10px}
+.rr-command-v2 .rr-status{font-size:9px;font-weight:800;letter-spacing:.025em}
+.rr-command-v2 .rr-status.rr-pending{border-color:rgba(240,199,123,.42);background:rgba(240,199,123,.075);color:#f1d49f}
+.rr-command-v2 .rr-status.rr-approved{border-color:rgba(80,232,204,.35);background:rgba(80,232,204,.07);color:#8debd9}
+.rr-command-v2 .rr-status.rr-rejected{border-color:rgba(237,142,157,.36);background:rgba(237,142,157,.07);color:#f0aab5}
+.rr-command-v2 .rr-pass-issued{color:#8debd9}
+.rr-command-v2 .rr-view{min-height:33px;padding:6px 9px;border-color:rgba(126,160,180,.23)!important;background:rgba(126,160,180,.06);font-size:10px!important}
+.rr-command-v2 .rr-view-pending{border-color:rgba(80,232,204,.35)!important;background:rgba(80,232,204,.1);color:#9ef4e2!important}
+.rr-command-v2 .rr-view:hover{border-color:rgba(80,232,204,.65)!important;background:rgba(80,232,204,.14);transform:translateY(-1px)}
+.rr-command-v2 .rr-pagination{padding:12px 14px;background:#132332;border-color:rgba(126,160,180,.17);color:#96adbb}
+.rr-command-v2 .rr-pagination .orbit-btn{min-height:34px;border-color:rgba(126,160,180,.22);background:rgba(126,160,180,.06);color:#dce8ee;font-size:10px}
+.rr-command-v2 .rr-pagination .orbit-btn:hover:not(:disabled){border-color:rgba(80,232,204,.45);background:rgba(80,232,204,.08)}
+.rr-command-v2 .rr-empty{padding:42px 14px}
+.rr-command-v2 .rr-empty-icon{background:rgba(80,232,204,.09);color:#8cebd9;border:1px solid rgba(80,232,204,.18)}
+.rr-command-v2 .rr-empty h3{font-size:15px;color:#e9f3f7}
+.rr-command-v2 .rr-empty p{color:#91a9b8}
+.rr-command-v2 .rr-directory-help{color:#91a8b7}
+.rr-command-v2 .rr-directory-help summary:hover{color:#9ef4e2}
+.rr-command-v2 .rr-dialog{width:min(690px,calc(100% - 24px));padding:clamp(18px,3vw,26px);border-color:rgba(80,232,204,.25);border-radius:17px;background:linear-gradient(145deg,#142635,#0d1927);box-shadow:0 28px 100px rgba(0,0,0,.65)}
+.rr-command-v2 .rr-dialog-head{border-color:rgba(126,160,180,.2)}
+.rr-command-v2 .rr-dialog-head .eo-overline{color:#85e5d4}
+.rr-command-v2 .rr-dialog-head h2{font-size:22px;letter-spacing:-.04em}
+.rr-command-v2 .rr-fields>div{background:#0b1722;border-color:rgba(126,160,180,.19);border-radius:9px}
+.rr-command-v2 .rr-fields dt{color:#91a9b8;letter-spacing:.045em}
+.rr-command-v2 .rr-fields dd{color:#edf6f8}
+.rr-command-v2 .rr-confirm{border-color:rgba(80,232,204,.22);background:rgba(80,232,204,.055)}
+.rr-command-v2 .rr-confirm strong{color:#effaf9}
+.rr-command-v2 .rr-confirm p{color:#a4bac6}
+.rr-command-v2 .rr-decision .rr-danger{border-color:rgba(237,142,157,.42)!important;background:rgba(237,142,157,.07)}
+.rr-command-v2 .rr-decision .orbit-primary{background:linear-gradient(110deg,#65f0d7,#42cbbd);color:#071c1b;border-color:transparent}
+.rr-command-v2 .rr-decision .orbit-btn{min-height:42px;padding:9px 13px;font-size:11px}
+.rr-command-v2 .rg-error{border:1px solid rgba(237,142,157,.3);border-radius:9px;background:rgba(237,142,157,.07);color:#f1b8c1;padding:11px 13px;font-size:12px}
+@media(max-width:900px){.rr-command-v2 .rr-tools{grid-template-columns:1fr 1.5fr}.rr-command-v2 .rr-tools label:last-child{grid-column:1/-1}.rr-command-v2 .rr-table{min-width:740px}}
+@media(max-width:650px){.rr-command-v2{gap:12px}.rr-command-v2 .rr-hero{align-items:flex-start;padding:18px 15px;gap:14px}.rr-command-v2 .rr-hero .rr-actions{width:100%}.rr-command-v2 .rr-hero .rr-actions>a{flex:1;justify-content:center;text-align:center}.rr-command-v2 .rr-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rr-command-v2 .rr-kpi{min-height:94px;padding:12px}.rr-command-v2 .rr-kpi:after{width:21px;height:21px;right:10px;top:10px}.rr-command-v2 .rr-directory{padding:12px}.rr-command-v2 .rr-directory-head{align-items:flex-start}.rr-command-v2 .rr-head-controls{width:100%;justify-content:space-between}.rr-command-v2 .rr-tools{grid-template-columns:1fr;gap:9px}.rr-command-v2 .rr-tools label:last-child{grid-column:auto}.rr-command-v2 .rr-table{min-width:720px}.rr-command-v2 .rr-pagination{align-items:flex-start}.rr-command-v2 .rr-pagination>.rr-actions{width:100%;justify-content:space-between}.rr-command-v2 .rr-dialog{padding:16px}}
+@media(max-width:390px){.rr-command-v2 .rr-hero .rr-actions{flex-direction:column}.rr-command-v2 .rr-hero .rr-actions>a{width:100%}.rr-command-v2 .rr-kpi strong{font-size:24px}.rr-command-v2 .rr-kpi small{max-width:14ch}.rr-command-v2 .rr-directory .rr-heading-group{align-items:flex-start}.rr-command-v2 .rr-directory-icon{width:36px;height:36px}}
+@media(prefers-reduced-motion:reduce){.rr-command-v2,.rr-command-v2 .rr-record,.rr-command-v2 .rr-spinner{animation:none!important}.rr-command-v2 *{scroll-behavior:auto!important;transition:none!important}.rr-command-v2 .rr-view:hover{transform:none}}
