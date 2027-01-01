@@ -1,0 +1,64 @@
+/* EntryGo Pass Operations — premium credentials control surface */
+.pm-command-v3{--pm-command-accent:#50e8cc;--pm-command-line:rgba(126,166,184,.2);--pm-command-muted:#9ab1bf;display:grid;gap:14px}
+.pm-command-v3 .pm-hero-v2{position:relative;overflow:hidden;min-height:230px;padding:clamp(23px,3.3vw,38px);border-color:rgba(80,232,204,.23);border-radius:20px;background:radial-gradient(ellipse at 88% -5%,rgba(64,165,157,.28),transparent 48%),radial-gradient(ellipse at 8% 100%,rgba(57,111,160,.18),transparent 45%),linear-gradient(125deg,#132b3b,#0e1c2b 68%,#102438);box-shadow:0 22px 60px rgba(0,0,0,.22)}
+.pm-command-v3 .pm-hero-v2:before{content:"";position:absolute;z-index:-1;right:6%;top:15%;width:185px;height:185px;border-radius:50%;border:1px solid rgba(80,232,204,.15);box-shadow:0 0 0 18px rgba(80,232,204,.035),0 0 0 38px rgba(80,232,204,.02)}
+.pm-command-v3 .pm-hero-v2:after{border-color:rgba(80,232,204,.13);box-shadow:0 0 0 32px rgba(80,232,204,.03),0 0 0 64px rgba(80,232,204,.02)}
+.pm-command-v3 .pm-hero-v2 .pm-overline{color:#83ead8;font-size:9px;letter-spacing:.18em}
+.pm-command-v3 .pm-hero-v2 h1{font-size:clamp(37px,4.8vw,58px);letter-spacing:-.075em}
+.pm-command-v3 .pm-hero-v2 h1 span{color:var(--pm-command-accent)}
+.pm-command-v3 .pm-hero-v2 .pm-subtitle{font-size:12px;color:#a5bac8}
+.pm-command-v3 .pm-hero-v2 .pm-event-name{font-size:16px;color:#f2f8fa}
+.pm-command-v3 .pm-hero-meta span{border-color:rgba(80,232,204,.2);background:rgba(8,30,38,.56);color:#b4d8d8}
+.pm-command-v3 .pm-hero-actions .orbit-btn{min-height:41px;padding:9px 13px;border:1px solid rgba(126,166,184,.27);border-radius:9px;background:rgba(8,22,34,.52);color:#d6e7ed;font-size:10px;backdrop-filter:blur(8px)}
+.pm-command-v3 .pm-hero-actions .orbit-primary{background:linear-gradient(110deg,#68f1d8,#42cbbd);border-color:transparent;color:#061d1b!important;font-weight:850}
+.pm-command-v3 .pm-ops-ribbon{display:flex;align-items:center;gap:10px;min-height:43px;padding:9px 13px;border:1px solid rgba(80,232,204,.16);border-radius:11px;background:linear-gradient(90deg,rgba(17,49,54,.75),rgba(14,30,45,.9));color:#9ab5c0}
+.pm-command-v3 .pm-ops-spark{width:7px;height:7px;flex:none;border-radius:50%;background:#50e8cc;box-shadow:0 0 0 4px rgba(80,232,204,.12),0 0 14px rgba(80,232,204,.45)}
+.pm-command-v3 .pm-ops-code{font-size:9px;font-weight:900;letter-spacing:.14em;color:#8cebd9}
+.pm-command-v3 .pm-ops-copy{font-size:9px;font-weight:750;letter-spacing:.06em;color:#7895a3}
+.pm-command-v3 .pm-ops-copy i{padding:0 3px;color:#50e8cc;font-style:normal}
+.pm-command-v3 .pm-ops-ribbon a{margin-left:auto;color:#9eeedd;font-size:10px;font-weight:750;text-decoration:none}
+.pm-command-v3 .pm-ops-ribbon a:hover{color:#e2fff8}
+.pm-command-v3 #eventCapacity{border-color:var(--pm-command-line);border-radius:15px;background:linear-gradient(145deg,#132839,#0d1c29);box-shadow:0 12px 28px rgba(0,0,0,.14)}
+.pm-command-v3 .pm-metrics-v2{gap:11px}
+.pm-command-v3 .pm-metric{min-height:130px;padding:17px;border-color:var(--pm-command-line);border-radius:15px;background:linear-gradient(145deg,#162c3b,#0e1e2b);box-shadow:0 13px 34px rgba(0,0,0,.15)}
+.pm-command-v3 .pm-metric:before{content:"";position:absolute;left:17px;top:0;width:37px;height:2px;background:#50e8cc}
+.pm-command-v3 .pm-metric:nth-child(2):before{background:#8cdbc7}
+.pm-command-v3 .pm-metric:nth-child(3):before{background:#eacb8f}
+.pm-command-v3 .pm-metric:nth-child(4):before{background:#78b6e2}
+.pm-command-v3 .pm-metric-icon{background:rgba(80,232,204,.08);border-color:rgba(80,232,204,.25);color:#92efdd}
+.pm-command-v3 .pm-metric p{color:#9db5c1;font-size:10px;font-weight:650}
+.pm-command-v3 .pm-metric strong{color:#f1f8f9;font-size:clamp(27px,3vw,36px);letter-spacing:-.05em}
+.pm-command-v3 .pm-metric small{color:#819baa;font-size:9px}
+.pm-command-v3 .pm-progress{background:#29424f;border-radius:99px;overflow:hidden}
+.pm-command-v3 .pm-progress i{background:linear-gradient(90deg,#50e8cc,#6fbbdc);box-shadow:0 0 13px rgba(80,232,204,.26)}
+.pm-command-v3 .pm-directory-v2{border-color:var(--pm-command-line)!important;border-radius:18px!important;background:linear-gradient(155deg,#122534,#0b1926)!important;box-shadow:0 19px 48px rgba(0,0,0,.19)}
+.pm-command-v3 .pm-directory-v2 .pm-overline{color:#82e0d0}
+.pm-command-v3 .pm-directory-v2 .pm-directory-head{border-color:rgba(126,166,184,.17)}
+.pm-command-v3 .pm-directory-v2 .pm-directory-head h2{color:#eef6f8}
+.pm-command-v3 .pm-directory-v2 .pm-directory-head p:not(.pm-overline){color:#91a9b7}
+.pm-command-v3 .pm-directory-v2 .pm-command{border-color:rgba(126,166,184,.19);background:rgba(5,18,29,.6)}
+.pm-command-v3 .pm-directory-v2 .pm-command-buttons .orbit-btn{border-color:rgba(126,166,184,.23);background:rgba(126,166,184,.07);color:#dcebef}
+.pm-command-v3 .pm-directory-v2 .pm-command-buttons .orbit-primary{background:linear-gradient(110deg,#68f1d8,#42cbbd);border-color:transparent;color:#061d1b!important}
+.pm-command-v3 .pm-directory-v2 .pm-action-scope label,.pm-command-v3 .pm-directory-v2 .pm-label{color:#9bb5c1}
+.pm-command-v3 .pm-directory-v2 .pm-select,.pm-command-v3 .pm-directory-v2 .pm-search input,.pm-command-v3 .pm-directory-v2 .pm-filters .pm-select{border-color:rgba(126,166,184,.23);background:#091a27;color:#eaf3f6}
+.pm-command-v3 .pm-directory-v2 .pm-tabs .pm-tab{border-color:rgba(126,166,184,.17);background:rgba(126,166,184,.055);color:#9db5c0}
+.pm-command-v3 .pm-directory-v2 .pm-tabs .pm-tab.active{border-color:rgba(80,232,204,.36);background:rgba(80,232,204,.11);color:#9df2e3}
+.pm-command-v3 .pm-directory-v2 .pm-count,.pm-command-v3 .pm-directory-v2 .pm-selection{color:#8bead7}
+.pm-command-v3 .pm-directory-v2 .pm-table-wrap{border-color:rgba(126,166,184,.18);background:#0a1723}
+.pm-command-v3 .pm-directory-v2 .pm-table-heading{background:#1a2d3b;color:#a9bdc8}
+.pm-command-v3 .pm-directory-v2 .pm-passlist>li{border-color:rgba(126,166,184,.18)!important;background:linear-gradient(110deg,#132636,#0f202d)!important}
+.pm-command-v3 .pm-directory-v2 .pm-passlist>li:hover{border-color:rgba(80,232,204,.38)!important;background:#16303a!important}
+.pm-command-v3 .pm-directory-v2 .pm-passlist>li.pm-row-selected{border-color:rgba(80,232,204,.56)!important;background:#15352f!important}
+.pm-command-v3 .pm-directory-v2 .pm-person strong{color:#edf6f8}
+.pm-command-v3 .pm-directory-v2 .pm-person small{color:#91aab8}
+.pm-command-v3 .pm-directory-v2 .pm-avatar{border-color:rgba(80,232,204,.23);background:linear-gradient(145deg,#20474a,#193447);color:#a4f2e5}
+.pm-command-v3 .pm-directory-v2 .pm-tier{border-color:rgba(126,166,184,.23);background:#081824;color:#e9f4f7}
+.pm-command-v3 .pm-directory-v2 .pm-state.pm-in{color:#88ebd3}
+.pm-command-v3 .pm-directory-v2 .pm-state.pm-out{color:#edcf93}
+.pm-command-v3 .pm-directory-v2 .pm-icon-btn{border-color:rgba(126,166,184,.2);background:#142c38;color:#c9e0e5}
+.pm-command-v3 .pm-directory-v2 .pm-icon-btn:hover{border-color:rgba(80,232,204,.45);background:#1b3d43}
+.pm-command-v3 .pm-directory-v2 .pm-pagination{border-top:1px solid rgba(126,166,184,.17);color:#8fa8b6}
+.pm-command-v3 .pm-note{color:#8aa3b1}
+@media(max-width:820px){.pm-command-v3 .pm-hero-v2{padding:22px}.pm-command-v3 .pm-hero-actions{width:100%;flex-wrap:wrap}.pm-command-v3 .pm-ops-ribbon{flex-wrap:wrap}.pm-command-v3 .pm-ops-ribbon a{margin-left:0}}
+@media(max-width:580px){.pm-command-v3{gap:11px}.pm-command-v3 .pm-hero-v2{padding:18px 15px;border-radius:15px}.pm-command-v3 .pm-hero-v2 h1{font-size:36px}.pm-command-v3 .pm-hero-actions{gap:6px}.pm-command-v3 .pm-hero-actions .orbit-btn{flex:1;justify-content:center;text-align:center}.pm-command-v3 .pm-ops-ribbon{gap:7px;padding:9px}.pm-command-v3 .pm-ops-copy{flex-basis:calc(100% - 20px)}.pm-command-v3 .pm-ops-ribbon a{margin-left:17px}.pm-command-v3 .pm-metrics-v2{gap:8px}.pm-command-v3 .pm-metric{min-height:116px;padding:13px}.pm-command-v3 .pm-directory-v2{padding:12px!important}.pm-command-v3 .pm-directory-v2 .pm-directory-head h2{font-size:20px}.pm-command-v3 .pm-directory-v2 .pm-command{padding:10px}.pm-command-v3 .pm-directory-v2 .pm-command-buttons .orbit-btn{flex:1 1 42%;justify-content:center}.pm-command-v3 .pm-directory-v2 .pm-filters{grid-template-columns:1fr}.pm-command-v3 .pm-directory-v2 .pm-search{grid-column:auto}}
+@media(prefers-reduced-motion:reduce){.pm-command-v3 *{transition:none!important;animation:none!important}}
