@@ -42,6 +42,15 @@ For Zoho CPaaS SMTP, the documented values are:
 
 Do not use the API Send Mail Token as the SMTP password, or the SMTP password as `ZOHO_CPAAS_API_KEY`.
 
+## Transactional email design
+
+HTML notifications use a responsive, branded EntryGo layout with event information and an event schedule showing both start and end times in India Standard Time (IST). The shared footer includes:
+
+- Digital Pass System powered by [entrygo.live](https://entrygo.live/)
+- Event Technology managed by [shahdhairyah.in](https://shahdhairyah.in/)
+
+The schedule is read from the event's `starts_at` and `ends_at` fields. If either time has not been configured on the event, the email displays "To be announced" rather than inventing a time.
+
 ## Notification workflow
 
 - Quick Pass Generator: after a live organiser creates one pass with an attendee email, EntryGo sends the digital pass link automatically. The mailer verifies the organiser session and event `passes` permission, then reads the recipient and pass token from Supabase; failed sends can be retried without creating another pass.
