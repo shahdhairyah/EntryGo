@@ -52,5 +52,5 @@ test("Digital pass portal shares identity while preserving wallet actions and pr
 
 test("Command-centre stylesheet is available offline with a fresh cache generation", () => {
   assert.ok(sw.includes("./assets/css/entrygo-command-centre.css"));
-  assert.match(sw, /entrygo-pwa-security-scanner-62/);
+  assert.match(sw, /entrygo-pwa-security-scanner-63/);
 });
