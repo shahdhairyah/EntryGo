@@ -585,7 +585,7 @@ async function loadEventState(id) {
   passes.sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.name.localeCompare(b.name));
   let passTypes=[];
   if(sb&&!localBackend.isDemoSession()){
-    const catalog=await sb.from("gp_pass_types").select("name,color,is_active,is_default,access_notes").eq("event_id",id).order("sort_order").order("name");
+    const catalog=await sb.from("gp_pass_types").select("name,color,is_active,is_default,access_notes,capacity,gate_allowed").eq("event_id",id).order("sort_order").order("name");
     if(catalog.error)throw new Error("Unable to load pass types for this event: "+catalog.error.message);
     passTypes=catalog.data||[];
   }
@@ -737,6 +737,20 @@ function defaultActivePassType(state){
   const active=activePassTypes(state);
   return active.find(p=>p.is_default)?.name||active[0]?.name||"";
 }
+function quickPassTypeOptions(state){
+  const all=state.passTypes||[];
+  if(!all.length)return '<option value="" selected disabled>No pass types configured</option>';
+  const available=all.filter(p=>p.is_active&&p.gate_allowed!==false&&!(p.capacity!=null&&state.passes.filter(x=>x.tier===p.name).length>=Number(p.capacity)));
+  const preferred=available.find(p=>p.is_default)?.name||available[0]?.name||"";
+  const placeholder=preferred?"":'<option value="" selected disabled>No active pass type available</option>';
+  return placeholder+all.map(p=>{
+    const issued=state.passes.filter(x=>x.tier===p.name).length;
+    const full=p.capacity!=null&&issued>=Number(p.capacity);
+    const selectable=!!p.is_active&&p.gate_allowed!==false&&!full;
+    const note=!p.is_active?" — Inactive":p.gate_allowed===false?" — Event entry disabled":full?" — Capacity full":"";
+    return '<option value="'+esc(p.name)+'" '+(selectable?"":"disabled ")+(p.name===preferred?"selected":"")+'>'+esc(p.name+note)+'</option>';
+  }).join("");
+}
 function renderReg(state) {
   const slot = view.querySelector("#regSlot");
   if (!slot) return;
@@ -752,7 +766,7 @@ function renderReg(state) {
       </label>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn small" type="button" id="pasteBtn">${I.copy}Paste rows</button>
-        <button class="btn small btn-glow-cyan" type="button" id="quickAddBtn" style="border-color:#38BDF8;color:#38BDF8">${I.plus}Add Single Pass (VIP / Standard)</button>
+        <button class="btn small btn-glow-cyan" type="button" id="quickAddBtn" style="border-color:#38BDF8;color:#38BDF8">${I.plus}Generate Single Pass</button>
       </div>
 
       <!-- Quick Add Single Pass Form Modal / Drawer -->
@@ -769,18 +783,20 @@ function renderReg(state) {
           <label class="field">
             <span>Pass Tier / Category</span>
             <select class="select" id="qaTier">
-              ${activePassTypes(state).map(p=>`<option value="${esc(p.name)}" ${p.name===defaultActivePassType(state)?"selected":""}>${esc(p.name)}</option>`).join("")}
+              ${quickPassTypeOptions(state)}
             </select>
           </label>
         </div>
         <label class="field">
-          <span>Phone or Email (Required)</span>
-          <input class="input" id="qaContact" placeholder="e.g. 9876543210 or name@gmail.com" autocomplete="off" required>
+          <span>Attendee Email (Required)</span>
+          <input class="input" id="qaContact" type="email" placeholder="student@example.com" autocomplete="email" maxlength="254" required>
         </label>
         <button class="btn-primary compact" type="button" id="qaSubmit">
           <span class="tix">${I.ticket}</span>
-          <span class="label">Generate Pass Immediately</span>
+          <span class="label">Create Pass &amp; Send Email</span>
         </button>
+        <p id="qaHint" style="font-size:11px;color:#94A3B8;margin:0">All event pass types are listed. Inactive, full, or event-disabled types cannot be issued. The digital pass email is sent automatically after creation.</p>
+        <div id="qaResult" role="status" aria-live="polite" hidden style="font-size:12px;padding:10px;border-radius:8px;background:rgba(15,23,42,.7)"></div>
       </div>
 
       <div id="pasteBox" class="stack" hidden>
@@ -826,31 +842,67 @@ function renderReg(state) {
       slot.querySelector("#quickAddBox").hidden = true;
     });
 
-    slot.querySelector("#qaSubmit").addEventListener("click", async () => {
-      const nameIn = slot.querySelector("#qaName").value.trim();
-      const tierIn = slot.querySelector("#qaTier").value;
-      const contactIn = slot.querySelector("#qaContact").value.trim();
-      if (!nameIn) return toast("Enter attendee name", "x");
-      if (!contactIn) return toast("Enter phone number or email address", "x");
-
-      const newPass = [{
-        event_id: state.ev.id,
-        name: nameIn,
-        contact: contactIn,
-        tier: tierIn
-      }];
-
+    let lastQuickPassId=null;
+    let quickMailBusy=false;
+    const qaResult=slot.querySelector("#qaResult");
+    const qaSubmit=slot.querySelector("#qaSubmit");
+    const setQuickMailStatus=(message,kind="info",retry=false)=>{
+      if(!qaResult)return;
+      qaResult.hidden=false;qaResult.replaceChildren();
+      qaResult.style.border="1px solid "+(kind==="success"?"rgba(16,185,129,.45)":kind==="error"?"rgba(248,113,113,.45)":"rgba(148,163,184,.25)");
+      qaResult.style.color=kind==="success"?"#6EE7B7":kind==="error"?"#FCA5A5":"#CBD5E1";
+      const text=document.createElement("span");text.textContent=message;qaResult.append(text);
+      if(retry&&lastQuickPassId){
+        const button=document.createElement("button");button.type="button";button.className="btn small";button.textContent="Retry email";
+        button.style.marginLeft="8px";button.addEventListener("click",()=>deliverQuickPassEmail(lastQuickPassId));qaResult.append(button);
+      }
+    };
+    const deliverQuickPassEmail=async passId=>{
+      if(quickMailBusy)return;
+      quickMailBusy=true;qaSubmit.disabled=true;qaSubmit.querySelector(".label").textContent="Sending pass email…";
+      setQuickMailStatus("Pass created. Sending the digital pass email…");
+      try{
+        const result=await sendQuickPassEmail(state.ev.id,passId);
+        lastQuickPassId=null;
+        setQuickMailStatus(result.already?"This pass email has already been sent or is already being processed.":"Pass created. Email accepted by the delivery provider.", "success");
+        toast(result.already?"Pass email already sent or processing.":"Pass created and email sent.");
+      }catch(error){
+        setQuickMailStatus("Pass created, but email was not sent: "+(error?.message||"Email delivery failed."), "error", true);
+        toast("Pass created, but email delivery failed. Use Retry email after fixing the mail settings.", "x");
+      }finally{
+        quickMailBusy=false;state.issuing=false;
+        if(slot.isConnected){qaSubmit.disabled=false;qaSubmit.querySelector(".label").textContent="Create Pass & Send Email";}
+      }
+    };
+    qaSubmit.addEventListener("click", async () => {
+      const nameIn=slot.querySelector("#qaName").value.trim();
+      const tierIn=slot.querySelector("#qaTier").value;
+      const emailIn=slot.querySelector("#qaContact").value.trim();
+      if(!nameIn)return toast("Enter attendee name","x");
+      if(!emailIn||!isEmail(emailIn))return toast("Enter a valid attendee email address","x");
+      const chosen=(state.passTypes||[]).find(p=>p.name===tierIn);
+      if(!chosen||!chosen.is_active||chosen.gate_allowed===false)return toast("Select an active pass type that allows event entry.","x");
+      const issued=state.passes.filter(p=>p.tier===tierIn).length;
+      if(chosen.capacity!=null&&issued>=Number(chosen.capacity))return toast("The selected pass type has reached capacity.","x");
       if(state.issuing)return;
       if(capacityRemaining(state)<1)return toast("Event capacity reached.","x");
-      state.issuing=true;const submit=slot.querySelector("#qaSubmit");submit.disabled=true;
-      const res = await insertPassesWithFallback(state.ev.id, newPass);
-      state.issuing=false;submit.disabled=false;
-      if(!slot.isConnected||view.dataset.event!==state.ev.id)return;
-      if (res.error) return toast(res.error.message, "x");
-      if (res.data) state.passes.push(...res.data);
-
-      toast(`Created ${tierIn} pass for ${nameIn}`);
-      renderReg(state); renderStat(state); renderAnalytics(state); renderPassTools(state); renderList(state);
+      state.issuing=true;qaSubmit.disabled=true;qaSubmit.querySelector(".label").textContent="Generating pass…";
+      const res=await insertPassesWithFallback(state.ev.id,[{event_id:state.ev.id,name:nameIn,contact:emailIn,tier:tierIn}]);
+      if(!slot.isConnected||view.dataset.event!==state.ev.id){state.issuing=false;return;}
+      if(res.error){state.issuing=false;qaSubmit.disabled=false;qaSubmit.querySelector(".label").textContent="Create Pass & Send Email";return toast(res.error.message,"x");}
+      const issuedPass=res.data?.[0];
+      if(issuedPass)state.passes.push(issuedPass);
+      slot.querySelector("#qaName").value="";
+      slot.querySelector("#qaContact").value="";
+      if(issuedPass?.id&&!localBackend.isDemoSession()){
+        lastQuickPassId=issuedPass.id;
+        const count=view.querySelector("#pcount");if(count)count.textContent=plural(state.passes.length,"pass","passes");
+        renderStat(state);renderAnalytics(state);renderPassTools(state);renderList(state);
+        await deliverQuickPassEmail(issuedPass.id);
+      }else{
+        state.issuing=false;qaSubmit.disabled=false;qaSubmit.querySelector(".label").textContent="Create Pass & Send Email";
+        setQuickMailStatus("Demo pass created locally. Automatic email delivery is available in a live, connected event.", "info");
+      }
     });
 
     slot.querySelector("#pasteUse").addEventListener("click", () => {
@@ -945,6 +997,20 @@ function loadRows(state, text, fileName, defaultTier = defaultActivePassType(sta
   renderReg(state);
 }
 
+
+async function sendQuickPassEmail(eventId,passId){
+  if(localBackend.isDemoSession()||!sb)throw new Error("Automatic email delivery requires a live, signed-in organiser account.");
+  const {data,error}=await sb.functions.invoke("entrygo-email",{body:{action:"manual_pass",event_id:eventId,pass_id:passId}});
+  if(error){
+    let message=error.message||"Email notification failed.";
+    try{const payload=await error.context?.clone?.().json();if(payload?.error)message=payload.error;}catch{}
+    throw new Error(message);
+  }
+  if(data?.sent===true)return {sent:true};
+  if(data?.reason==="already_sent_or_in_progress")return {sent:false,already:true};
+  if(data?.reason==="no_email")throw new Error("No valid attendee email is saved on this pass.");
+  throw new Error(data?.error||"Email service did not confirm the send.");
+}
 
 // Helper: Insert passes with smart fallback (tier column omission & localBackend cache fallback)
 async function insertPassesWithFallback(eventId,passList){
