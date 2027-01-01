@@ -789,7 +789,7 @@ function renderReg(state) {
         </div>
         <label class="field">
           <span>Attendee Email (Required)</span>
-          <input class="input" id="qaContact" type="email" placeholder="student@example.com" autocomplete="email" maxlength="254" required>
+          <input class="input" id="qaContact" type="email" placeholder="student@example.com" autocomplete="email" maxlength="160" required>
         </label>
         <button class="btn-primary compact" type="button" id="qaSubmit">
           <span class="tix">${I.ticket}</span>
