@@ -68,7 +68,7 @@ function shell(title:string,content:string){
   return '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:32px 12px;background:#eef2f7;font-family:Arial,Helvetica,sans-serif;color:#172033"><div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #dfe6ef;border-radius:20px;overflow:hidden;box-shadow:0 12px 36px rgba(15,23,42,.08)"><div style="height:5px;background:#14b8a6"></div><div style="padding:30px 32px 28px;background:#0b1730;background-image:linear-gradient(120deg,#0b1730 0%,#142b4d 58%,#0f766e 100%);color:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td style="font-size:11px;letter-spacing:2.2px;color:#8ce5d7;font-weight:700">ENTRYGO <span style="color:#7d91b1">/</span> DIGITAL EVENT ACCESS</td><td align="right" style="font-size:10px;letter-spacing:1.2px;color:#c5d2e4">OFFICIAL NOTIFICATION</td></tr></table><div style="margin-top:25px;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.4px">'+esc(title)+'</div><div style="margin-top:9px;font-size:13px;line-height:1.6;color:#c5d2e4">Your event experience, organised and ready.</div></div><div style="padding:30px 32px 32px;line-height:1.65;font-size:15px;color:#344256">'+content+'</div><div style="padding:22px 24px;background:#f7f9fc;border-top:1px solid #e5ebf3;text-align:center"><p style="margin:0 0 7px;font-size:12px;line-height:1.6;color:#526176">Digital Pass System powered by <a href="https://entrygo.live/" style="color:#0f766e;font-weight:700;text-decoration:none">entrygo.live</a></p><p style="margin:0;font-size:12px;line-height:1.6;color:#526176">Event Technology managed by <a href="https://shahdhairyah.in/" style="color:#0f766e;font-weight:700;text-decoration:none">shahdhairyah.in</a></p></div></div><div style="max-width:640px;margin:14px auto 0;text-align:center;font-size:10px;line-height:1.5;color:#91a0b3">Please do not reply to this automated notification unless your event organiser has asked you to.</div></body></html>';
 }
 function actionButton(label:string,url:string){
-  return '<p style="margin:24px 0"><a href="'+esc(url)+'" style="display:inline-block;background:#111827;color:#fff;text-decoration:none;padding:13px 20px;border-radius:9px;font-weight:700">'+esc(label)+'</a></p>';
+  return '<p style="margin:24px 0 8px"><a href="'+esc(url)+'" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;padding:14px 22px;border-radius:10px;font-size:14px;font-weight:700;letter-spacing:.1px">'+esc(label)+'</a></p>';
 }
 function manualPassMessage(c:any){
   const validPass=typeof c?.pass_token==="string"&&/^[A-Za-z0-9_-]{32,128}$/.test(c.pass_token);
@@ -92,29 +92,52 @@ function manualPassMessage(c:any){
     text:"Hello "+String(c.attendee_name||"Attendee")+", your "+String(c.pass_tier||"General")+" EntryGo pass for "+String(c.event_name||"the event")+" is ready. "+textSchedule+" Open your digital pass: "+passUrl
   };
 }
+
+function eventScheduleHtml(c:any){
+  const formatEventTime=(value:unknown)=>{
+    if(typeof value!=="string"&&typeof value!=="number")return "To be announced";
+    const parsed=new Date(value);
+    if(!Number.isFinite(parsed.getTime()))return "To be announced";
+    return new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"}).format(parsed)+" IST";
+  };
+  const start=esc(formatEventTime(c.event_starts_at));
+  const end=esc(formatEventTime(c.event_ends_at));
+  return '<div style="margin:14px 0 20px;padding:16px 18px;border-radius:12px;background:#f7fafc;border:1px solid #e1e9f2"><div style="font-size:10px;letter-spacing:1.5px;font-weight:700;color:#0f766e;margin-bottom:10px">EVENT SCHEDULE · IST</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td width="50%" valign="top" style="padding:9px 10px 9px 0;border-top:1px solid #e2e8f0"><div style="font-size:10px;color:#718096;font-weight:700;letter-spacing:1px">STARTS</div><div style="font-size:13px;line-height:1.5;color:#1e293b;font-weight:700;margin-top:4px">'+start+'</div></td><td width="50%" valign="top" style="padding:9px 0 9px 10px;border-top:1px solid #e2e8f0"><div style="font-size:10px;color:#718096;font-weight:700;letter-spacing:1px">ENDS</div><div style="font-size:13px;line-height:1.5;color:#1e293b;font-weight:700;margin-top:4px">'+end+'</div></td></tr></table></div>';
+}
+function eventScheduleText(c:any){
+  const formatEventTime=(value:unknown)=>{
+    if(typeof value!=="string"&&typeof value!=="number")return "To be announced";
+    const parsed=new Date(value);
+    if(!Number.isFinite(parsed.getTime()))return "To be announced";
+    return new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(parsed)+" IST";
+  };
+  return "Event starts: "+formatEventTime(c.event_starts_at)+". Event ends: "+formatEventTime(c.event_ends_at)+". ";
+}
+
 function messageFor(type:string,c:any,statusUrl:string){
   const name=esc(c.attendee_name),event=esc(c.event_name),venue=c.event_venue?'<p><b>Venue:</b> '+esc(c.event_venue)+'</p>':"";
   const details='<div style="margin:20px 0;padding:16px;background:#f8fafc;border:1px solid #e5e9ee;border-radius:10px"><p style="margin:0 0 8px"><b>Event:</b> '+event+'</p>'+venue+'<p style="margin:0"><b>Registration ID:</b> '+esc(c.registration_id)+'</p></div>';
+  const schedule=eventScheduleHtml(c),scheduleText=eventScheduleText(c);
   const statusAction=actionButton("View registration status",statusUrl);
   const validPass=typeof c.pass_token==="string"&&/^[A-Za-z0-9_-]{32,128}$/.test(c.pass_token);
   const passUrl=validPass?origin+"/p/#"+encodeURIComponent(c.pass_token):"";
   if(type==="submitted"){
     const state=c.status==="approved"?(Number(c.fee_paise)>0?"Your registration has been approved. Complete payment from the status page to unlock your pass.":"Your registration has been automatically approved. Your pass is available from the status page."):c.status==="rejected"?"Your registration was not accepted.": "Your registration has been received and is waiting for admin approval.";
-    return {subject:"Registration submitted — "+c.event_name,html:shell("Registration submitted successfully",'<p>Hello '+name+',</p><p>We have received your registration for <b>'+event+'</b>.</p><p>'+state+'</p>'+details+statusAction+'<p style="color:#64748b;font-size:13px">Keep this private link to track your registration. Anyone with the link may be able to view its status and pass.</p>'),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" has been submitted. "+state+" Status: "+statusUrl};
+    return {subject:"Registration submitted — "+c.event_name,html:shell("Registration submitted successfully",'<p>Hello '+name+',</p><p>We have received your registration for <b>'+event+'</b>.</p><p>'+state+'</p>'+details+schedule+statusAction+'<p style="color:#64748b;font-size:13px">Keep this private link to track your registration. Anyone with the link may be able to view its status and pass.</p>'),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" has been submitted. "+state+" "+scheduleText+"Status: "+statusUrl};
   }
   if(type==="approved_free"){
     if(!validPass)throw new SafeError("The approved free pass is not ready yet.",409);
-    return {subject:"You're approved — your EntryGo pass is ready",html:shell("Registration approved",'<p>Hello '+name+',</p><p>Good news! Your registration for <b>'+event+'</b> has been approved.</p><p>Your free digital entry pass is ready. Present it at the event entrance.</p>'+details+actionButton("Open your digital pass",passUrl)+statusAction),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" is approved. Your pass: "+passUrl+" Status: "+statusUrl};
+    return {subject:"You're approved — your EntryGo pass is ready",html:shell("Registration approved",'<p>Hello '+name+',</p><p>Good news! Your registration for <b>'+event+'</b> has been approved.</p><p>Your free digital entry pass is ready. Present it at the event entrance.</p>'+details+schedule+actionButton("Open your digital pass",passUrl)+statusAction),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" is approved. Your pass: "+passUrl+" "+scheduleText+"Status: "+statusUrl};
   }
   if(type==="approved_paid"){
-    return {subject:"Registration approved — payment required for "+c.event_name,html:shell("Your registration is approved",'<p>Hello '+name+',</p><p>Your registration for <b>'+event+'</b> has been approved by the organiser.</p><div style="margin:20px 0;padding:16px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px"><p style="margin:0 0 6px"><b>Payment required</b></p><p style="margin:0">Amount due: <b>'+rupees(c.fee_paise)+'</b></p><p style="margin:8px 0 0">Complete payment securely from your registration status page. Your entry pass will be issued only after payment is verified.</p></div>'+details+actionButton("Continue to payment",statusUrl)+'<p style="color:#64748b;font-size:13px">The status page contains the secure Cashfree checkout and payment status controls. Do not pay again if your payment is already processing; refresh the status page first.</p>'),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" has been approved. Amount due: "+rupees(c.fee_paise)+". Complete payment from this secure status page: "+statusUrl+". Your pass is issued after payment verification."};
+    return {subject:"Registration approved — payment required for "+c.event_name,html:shell("Your registration is approved",'<p>Hello '+name+',</p><p>Your registration for <b>'+event+'</b> has been approved by the organiser.</p><div style="margin:20px 0;padding:16px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px"><p style="margin:0 0 6px"><b>Payment required</b></p><p style="margin:0">Amount due: <b>'+rupees(c.fee_paise)+'</b></p><p style="margin:8px 0 0">Complete payment securely from your registration status page. Your entry pass will be issued only after payment is verified.</p></div>'+details+schedule+actionButton("Continue to payment",statusUrl)+'<p style="color:#64748b;font-size:13px">The status page contains the secure Cashfree checkout and payment status controls. Do not pay again if your payment is already processing; refresh the status page first.</p>'),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" has been approved. "+scheduleText+"Amount due: "+rupees(c.fee_paise)+". Complete payment from this secure status page: "+statusUrl+". Your pass is issued after payment verification."};
   }
   if(type==="rejected"){
-    return {subject:"Registration update — "+c.event_name,html:shell("Registration update",'<p>Hello '+name+',</p><p>Thank you for applying to <b>'+event+'</b>.</p><p>After review, the organiser has not approved this registration. No entry pass has been issued.</p>'+details+statusAction+'<p>Please contact the event organiser if you need further information.</p>'),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" was not approved. Status: "+statusUrl};
+    return {subject:"Registration update — "+c.event_name,html:shell("Registration update",'<p>Hello '+name+',</p><p>Thank you for applying to <b>'+event+'</b>.</p><p>After review, the organiser has not approved this registration. No entry pass has been issued.</p>'+details+schedule+statusAction+'<p>Please contact the event organiser if you need further information.</p>'),text:"Hello "+c.attendee_name+", your registration for "+c.event_name+" was not approved. "+scheduleText+"Status: "+statusUrl};
   }
   if(type==="pass_ready"){
     if(!validPass)throw new SafeError("The paid entry pass is not ready yet.",409);
-    return {subject:"Payment confirmed — your EntryGo pass is ready",html:shell("Payment confirmed. You're all set.",'<p>Hello '+name+',</p><p>Your payment for <b>'+event+'</b> has been successfully verified.</p><p>Your digital entry pass is now ready. Present it at the event entrance.</p>'+details+actionButton("Open your digital pass",passUrl)+statusAction),text:"Hello "+c.attendee_name+", payment for "+c.event_name+" is verified. Your EntryGo pass: "+passUrl+" Status: "+statusUrl};
+    return {subject:"Payment confirmed — your EntryGo pass is ready",html:shell("Payment confirmed. You're all set.",'<p>Hello '+name+',</p><p>Your payment for <b>'+event+'</b> has been successfully verified.</p><p>Your digital entry pass is now ready. Present it at the event entrance.</p>'+details+schedule+actionButton("Open your digital pass",passUrl)+statusAction),text:"Hello "+c.attendee_name+", payment for "+c.event_name+" is verified. "+scheduleText+"Your EntryGo pass: "+passUrl+" "+scheduleText+"Status: "+statusUrl};
   }
   throw new SafeError("Unknown email notification.");
 }
