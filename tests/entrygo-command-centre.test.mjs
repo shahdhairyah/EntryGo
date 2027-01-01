@@ -29,7 +29,7 @@ test("Gate terminal has consistent navigation, cross-links, footer and dedicated
   for (const marker of ["joinForm", "gtCameraToggle", "leaveBtn", "egAdmissionCount", "gtRetry"]) {
     assert.ok(gate.includes(marker), "Gate scanner control missing: " + marker);
   }
-  for (const marker of ["joinForm", "gp_gate_connect", "gp_gate_scan", "gp_gate_stats"]) {
+  for (const marker of ["joinForm", "gp_gate_join", "gp_scan", "gp_gate_stats"]) {
     assert.ok(gateJs.includes(marker), "Gate scanner logic missing: " + marker);
   }
   assert.ok(gateCss.includes(".gt-workspace"));
@@ -44,7 +44,7 @@ test("Digital pass portal shares identity while preserving wallet actions and pr
   for (const marker of ["walletPrintDialog", "walletPrintConfirm", "walletStatus", "walletMain"]) {
     assert.ok(wallet.includes(marker), "Wallet shell feature missing: " + marker);
   }
-  for (const marker of ["gp_pass", "validToken", "openPrintPreview", "walletPrintSheet", "window.print()"]) {
+  for (const marker of ["gp_pass", "validToken", "openPrintPreview", "wallet-print-sheet", "window.print()"]) {
     assert.ok(passJs.includes(marker), "Wallet pass logic missing: " + marker);
   }
   assert.ok(css.includes(".eg-wallet .wallet-ticket"));
