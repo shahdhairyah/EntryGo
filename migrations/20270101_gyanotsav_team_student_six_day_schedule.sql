@@ -120,3 +120,14 @@ begin
   return json_build_object('status','dup','name',credential.name,'tier',credential.tier,'first_at',result.scanned_at,'first_gate',result.gate);
 end;
 $function$;
+
+
+-- Provision the dedicated pass category for the current CVMU Gyanotsav event.
+-- Existing Student, Student Team, Teacher and other pass types are untouched.
+insert into public.gp_pass_types(event_id,name,description,color,access_notes,capacity,is_active,is_default,sort_order,gate_allowed)
+select e.id,'team_student','Six-day team student pass with session-based access.','#4757D5',
+  'Access is granted only to assigned Gyanotsav sessions.',null,true,false,100,true
+from public.gp_events e
+where e.id='a0ad5ae8-dc7b-4af4-b7a8-2f84f5157d48'::uuid
+and not exists(select 1 from public.gp_pass_types t where t.event_id=e.id
+  and lower(regexp_replace(trim(t.name),'[[:space:]-]+','_','g'))='team_student');
