@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const js = readFileSync(new URL("../assets/js/organiser.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../assets/css/entrygo-workspaces.css", import.meta.url), "utf8");
+const passCommandCss = readFileSync(new URL("../assets/css/entrygo-pass-command.css", import.meta.url), "utf8");
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 
@@ -20,7 +21,7 @@ test("Passes route retains core attendance, bulk actions, and paid-pass-safe del
   const start = js.indexOf("async function passManagementView(");
   const end = js.indexOf("\\nfunction pmIcon", start);
   const page = js.slice(start, end > start ? end : start + 6000);
-  for (const marker of ["pm-hero-v2", "pm-metrics-v2", "pm-directory-v2", "renderPassTools(state)", "renderList(state)", "startLive(state)"]) {
+  for (const marker of ["pm-hero-v2", "pm-metrics-v2", "pm-directory-v2", "pm-command-v3", "pm-ops-ribbon", "renderPassTools(state)", "renderList(state)", "startLive(state)"]) {
     assert.ok(page.includes(marker), "Missing Passes workspace feature: " + marker);
   }
   assert.ok(js.includes("gp_passes_delete"));
@@ -28,6 +29,8 @@ test("Passes route retains core attendance, bulk actions, and paid-pass-safe del
   for (const selector of [".pm-hero-v2", ".pm-metrics-v2", ".pm-directory-v2", ".pm-passlist>li", "@media(max-width:480px)"]) {
     assert.ok(css.includes(selector), "Missing Passes design: " + selector);
   }
+  assert.ok(passCommandCss.includes(".pm-command-v3 .pm-ops-ribbon"));
+  assert.ok(passCommandCss.includes(".pm-command-v3 .pm-metric"));
 });
 
 test("Event Editor preserves event save and branding preview while receiving studio styling", () => {
@@ -45,5 +48,5 @@ test("Event Editor preserves event save and branding preview while receiving stu
 test("New workspace stylesheet is loaded and included in offline cache", () => {
   assert.ok(index.includes("assets/css/entrygo-workspaces.css?v=20270101"));
   assert.ok(sw.includes("./assets/css/entrygo-workspaces.css"));
-  assert.ok(sw.includes("entrygo-pwa-security-scanner-63"));
+  assert.ok(sw.includes("entrygo-pwa-security-scanner-64"));
 });
