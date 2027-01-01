@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const js = readFileSync(new URL("../assets/js/organiser.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../assets/css/entrygo-workspaces.css", import.meta.url), "utf8");
 const passCommandCss = readFileSync(new URL("../assets/css/entrygo-pass-command.css", import.meta.url), "utf8");
+const eventCommandCss = readFileSync(new URL("../assets/css/entrygo-event-command.css", import.meta.url), "utf8");
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 
@@ -45,10 +46,25 @@ test("Event Editor preserves event save and branding preview while receiving stu
   }
 });
 
+
+test("Event Overview route receives the responsive Event Operations Desk design", () => {
+  const start = js.indexOf("async function eventView(");
+  const end = js.indexOf("function dailySchedule(", start);
+  const page = js.slice(start, end > start ? end : start + 18000);
+  for (const marker of ["eo-hero", "orbitOpenGate", "eventCapacity", "lcToggle", "lcArchive", "/registrations", "/sessions", "renderEventPanels(state)", "startLive(state)"]) {
+    assert.ok(page.includes(marker), "Event Overview workflow missing: " + marker);
+  }
+  for (const selector of ["--eo-accent:#68e4db", ".eo-hero:before", ".eo-metrics", ".eo-main #eventCapacity", ".eo-main .sc-agenda-link", "@media(max-width:540px)"]) {
+    assert.ok(eventCommandCss.includes(selector), "Missing Event Overview design: " + selector);
+  }
+  assert.ok(index.includes("assets/css/entrygo-event-command.css"));
+  assert.ok(sw.includes("./assets/css/entrygo-event-command.css"));
+});
+
 test("New workspace stylesheet is loaded and included in offline cache", () => {
   assert.ok(index.includes("assets/css/entrygo-workspaces.css?v=20270101"));
   assert.ok(index.includes("assets/css/entrygo-pass-command.css?v=20270101"));
   assert.ok(sw.includes("./assets/css/entrygo-workspaces.css"));
   assert.ok(sw.includes("./assets/css/entrygo-pass-command.css"));
-  assert.ok(sw.includes("entrygo-pwa-security-scanner-64"));
+  assert.ok(sw.includes("entrygo-pwa-security-scanner-65"));
 });
