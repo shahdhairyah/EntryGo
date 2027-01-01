@@ -33,6 +33,21 @@ function shell(title:string,content:string){
 function actionButton(label:string,url:string){
   return '<p style="margin:24px 0"><a href="'+esc(url)+'" style="display:inline-block;background:#111827;color:#fff;text-decoration:none;padding:13px 20px;border-radius:9px;font-weight:700">'+esc(label)+'</a></p>';
 }
+function manualPassMessage(c:any){
+  const validPass=typeof c?.pass_token==="string"&&/^[A-Za-z0-9_-]{32,128}$/.test(c.pass_token);
+  if(!validPass)throw new SafeError("The generated pass is not ready yet.",409);
+  const name=esc(c.attendee_name),event=esc(c.event_name),tier=esc(c.pass_tier||"General");
+  const venue=c.event_venue?'<p><b>Venue:</b> '+esc(c.event_venue)+'</p>':"";
+  const when=c.event_starts_at&&Number.isFinite(Date.parse(c.event_starts_at))
+    ?'<p><b>Starts:</b> '+esc(new Intl.DateTimeFormat("en-IN",{dateStyle:"full",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(c.event_starts_at)))+'</p>':"";
+  const passUrl=origin+"/p/#"+encodeURIComponent(c.pass_token);
+  const details='<div style="margin:20px 0;padding:16px;background:#f8fafc;border:1px solid #e5e9ee;border-radius:10px"><p style="margin:0 0 8px"><b>Event:</b> '+event+'</p><p style="margin:0 0 8px"><b>Pass type:</b> '+tier+'</p>'+venue+when+'</div>';
+  return {
+    subject:"Your EntryGo pass for "+String(c.event_name||"the event"),
+    html:shell("Your digital pass is ready",'<p>Hello '+name+',</p><p>Your organiser has issued your digital entry pass for <b>'+event+'</b>.</p>'+details+actionButton("Open your digital pass",passUrl)+'<p style="color:#64748b;font-size:13px">Keep this email private. Your QR pass is unique to you and should not be shared.</p>'),
+    text:"Hello "+String(c.attendee_name||"Attendee")+", your "+String(c.pass_tier||"General")+" EntryGo pass for "+String(c.event_name||"the event")+" is ready. Open your digital pass: "+passUrl+(c.event_venue?" Venue: "+c.event_venue+".":"")
+  };
+}
 function messageFor(type:string,c:any,statusUrl:string){
   const name=esc(c.attendee_name),event=esc(c.event_name),venue=c.event_venue?'<p><b>Venue:</b> '+esc(c.event_venue)+'</p>':"";
   const details='<div style="margin:20px 0;padding:16px;background:#f8fafc;border:1px solid #e5e9ee;border-radius:10px"><p style="margin:0 0 8px"><b>Event:</b> '+event+'</p>'+venue+'<p style="margin:0"><b>Registration ID:</b> '+esc(c.registration_id)+'</p></div>';
@@ -85,6 +100,28 @@ async function sendOne(type:string,c:any){
     throw e;
   }
 }
+async function sendManualPass(c:any,bearer:string){
+  if(!validEmail(c?.recipient_email))return {sent:false,reason:"no_email"};
+  const claimed=await rpc("gp_email_manual_pass_claim",{p_event:c.event_id,p_pass:c.pass_id},bearer);
+  if(claimed!==true)return {sent:false,reason:"already_sent_or_in_progress"};
+  try{
+    const message=manualPassMessage(c);
+    const res=await fetch(mailUrl,{method:"POST",headers:{"Authorization":"Zoho-enczapikey "+zohoKey,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({from:{address:fromAddress,name:fromName},to:[{email_address:{address:c.recipient_email,name:String(c.attendee_name||"Attendee").slice(0,100)}}],subject:message.subject,htmlbody:message.html,textbody:message.text}),signal:AbortSignal.timeout(20000)});
+    let result:any=null;try{result=await res.json();}catch{}
+    if(!res.ok){
+      const providerCode=String(result?.code||result?.error_code||result?.data?.[0]?.code||"");
+      const providerMessage=String(result?.message||result?.error||result?.data?.[0]?.message||"Request rejected").replace(/[\r\n]+/g," ").slice(0,220);
+      throw new SafeError("Zoho CPaaS rejected the email (HTTP "+res.status+"): "+(providerCode?providerCode+": ":"")+providerMessage,502);
+    }
+    const messageId=String(result?.data?.[0]?.message_id||result?.message_id||result?.request_id||"");
+    await rpc("gp_email_manual_pass_finish",{p_event:c.event_id,p_pass:c.pass_id,p_success:true,p_provider_message_id:messageId||null,p_error:null},bearer);
+    return {sent:true};
+  }catch(e){
+    const safe=e instanceof SafeError?e.message:"Email delivery failed.";
+    try{await rpc("gp_email_manual_pass_finish",{p_event:c.event_id,p_pass:c.pass_id,p_success:false,p_provider_message_id:null,p_error:safe},bearer);}catch{}
+    throw e;
+  }
+}
 async function sendApprovalIfNeeded(c:any){
   if(c.status!=="approved")return null;
   if(Number(c.fee_paise)>0&&c.payment_status==="pending")return await sendOne("approved_paid",c);
@@ -116,6 +153,20 @@ Deno.serve(async req=>{
       const submitted=await sendOne("submitted",c);
       const approval=await sendApprovalIfNeeded(c);
       return reply({submitted:submitted.sent,approval:approval?.sent||false});
+    }
+    if(input.action==="manual_pass"){
+      if(requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
+      const auth=req.headers.get("authorization")||"";
+      const token=auth.replace(/^Bearer\s+/i,"");
+      if(!token||token===auth)return reply({error:"Sign in required."},401);
+      const user=await getUser(token);if(!user?.id)return reply({error:"Sign in required."},401);
+      const isUuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+      if(!isUuid(input.event_id)||!isUuid(input.pass_id))return reply({error:"Invalid event or pass reference."},400);
+      const c=await rpc("gp_email_manual_pass_context",{p_event:input.event_id,p_pass:input.pass_id},token);
+      if(!c?.pass_id)return reply({error:"Pass not found for this event."},404);
+      if(!validEmail(c.recipient_email))return reply({sent:false,reason:"no_email"});
+      const sent=await sendManualPass(c,token);
+      return reply({sent:sent.sent,reason:sent.reason||null});
     }
     if(input.action==="review"){
       if(requestOrigin!==origin)return reply({error:"Origin not allowed."},403);
