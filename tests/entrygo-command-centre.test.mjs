@@ -5,10 +5,13 @@ import { readFileSync } from "node:fs";
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const gate = readFileSync(new URL("../gate/index.html", import.meta.url), "utf8");
 const wallet = readFileSync(new URL("../p/index.html", import.meta.url), "utf8");
+const registration = readFileSync(new URL("../register/index.html", import.meta.url), "utf8");
 const gateCss = readFileSync(new URL("../assets/css/gate-terminal.css", import.meta.url), "utf8");
 const css = readFileSync(new URL("../assets/css/entrygo-command-centre.css", import.meta.url), "utf8");
 const walletCommandCss = readFileSync(new URL("../assets/css/entrygo-wallet-command.css", import.meta.url), "utf8");
 const passJs = readFileSync(new URL("../assets/js/pass.js", import.meta.url), "utf8");
+const registrationJs = readFileSync(new URL("../assets/js/registration-public.js", import.meta.url), "utf8");
+const registrationCommandCss = readFileSync(new URL("../assets/css/entrygo-registration-command.css", import.meta.url), "utf8");
 const gateJs = readFileSync(new URL("../assets/js/gate.js", import.meta.url), "utf8");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 
@@ -63,7 +66,20 @@ test("Wallet route uses the premium attendee experience without changing pass co
   assert.ok(sw.includes("./assets/css/entrygo-wallet-command.css"));
 });
 
+test("Public registration portal uses the premium application experience", () => {
+  assert.ok(registration.includes("ENTRYGO / REGISTRATION"));
+  assert.ok(registration.includes("assets/css/registration-portal.css"));
+  assert.ok(registration.includes("assets/css/entrygo-registration-command.css"));
+  for (const marker of ["gp_reg_form", "gp_reg_submit_typed", "gp_reg_status", "approval_mode", "automaticApproval", "paymentRequest", "rpProgress", "rgForm", "rgCopyReceipt"]) {
+    assert.ok(registrationJs.includes(marker), "Registration workflow missing: " + marker);
+  }
+  for (const selector of [".rp-event", ".rp-form-card", ".rp-progress", ".rp-status-main", ".rp-receipt", ".rp-state-approved", "@media screen and (max-width:600px)", "@media(prefers-reduced-motion:reduce)"]) {
+    assert.ok(registrationCommandCss.includes(selector), "Missing registration portal design: " + selector);
+  }
+  assert.ok(sw.includes("./assets/css/entrygo-registration-command.css"));
+});
+
 test("Command-centre stylesheet is available offline with a fresh cache generation", () => {
   assert.ok(sw.includes("./assets/css/entrygo-command-centre.css"));
-  assert.match(sw, /entrygo-pwa-security-scanner-67/);
+  assert.match(sw, /entrygo-pwa-security-scanner-68/);
 });
