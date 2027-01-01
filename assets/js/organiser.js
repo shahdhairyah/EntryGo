@@ -935,7 +935,7 @@ function renderReg(state) {
     <div class="upload-preview" ${open ? "" : "hidden"}>
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:10px">
         <label class="field"><span>Name column *</span><select class="select" id="nameCol">${opt(nameCol)}</select></label>
-        <label class="field"><span>Contact column</span><select class="select" id="contactCol">${opt(contactCol, true)}</select></label>
+        <label class="field"><span>Email / contact column</span><select class="select" id="contactCol">${opt(contactCol, true)}</select></label>
         <label class="field"><span>Tier column</span><select class="select" id="tierCol">${opt(tierCol, true)}</select></label>
         <label class="field">
           <span>Default Tier (for rows without tier)</span>
@@ -964,6 +964,7 @@ function renderReg(state) {
         </div>
         <button class="btn small pinkline" type="button" id="cancelUp" style="align-self:center">${I.x}Cancel</button>
       </div>
+      <p class="fine" style="margin:8px 0 2px">After pass creation, EntryGo emails each attendee with a valid email address in the selected Email / contact column. Phone numbers, blank values and invalid email addresses still receive a pass, but are skipped for email delivery.</p>
     </div>
     <button class="btn-primary" type="button" id="gen" ${n && n<=capacityRemaining(state) ? "" : "disabled"}>
       <span class="tix">${I.ticket}</span>
@@ -1012,6 +1013,82 @@ async function sendQuickPassEmail(eventId,passId){
   throw new Error(data?.error||"Email service did not confirm the send.");
 }
 
+async function sendGeneratedPassEmails(eventId,passes,onProgress){
+  const rows=Array.isArray(passes)?passes:[];
+  const targets=rows.filter(pass=>pass?.id&&isEmail(String(pass.contact||"").trim()));
+  const summary={eligible:targets.length,sent:0,already:0,skipped:rows.length-targets.length,failed:[],completed:0};
+  let cursor=0;
+  const worker=async()=>{
+    while(cursor<targets.length){
+      const pass=targets[cursor++];
+      try{
+        const result=await sendQuickPassEmail(eventId,pass.id);
+        if(result?.already)summary.already++;
+        else if(result?.sent)summary.sent++;
+        else throw new Error("Email provider did not confirm acceptance.");
+      }catch(error){
+        summary.failed.push({id:pass.id,name:pass.name,contact:pass.contact,message:error?.message||"Email delivery failed."});
+      }finally{
+        summary.completed++;
+        try{onProgress?.(summary);}catch{}
+      }
+    }
+  };
+  await Promise.all(Array.from({length:Math.min(5,targets.length)},()=>worker()));
+  return summary;
+}
+
+function appendBulkPassEmailSummary(eventId,summary){
+  const host=view.querySelector("#regSlot");
+  if(!host)return;
+  const panel=document.createElement("div");
+  panel.setAttribute("role","status");
+  panel.setAttribute("aria-live","polite");
+  panel.style.cssText="margin-top:10px;padding:12px;border:1px solid rgba(56,189,248,.28);border-radius:10px;background:rgba(15,23,42,.55);font-size:12px;color:#CBD5E1";
+  const line=document.createElement("p");
+  line.style.cssText="margin:0;line-height:1.6";
+  panel.append(line);
+  const retry=document.createElement("button");
+  retry.type="button";
+  retry.className="btn small";
+  retry.style.marginTop="8px";
+  retry.hidden=true;
+  const refresh=()=>{
+    if(summary.demo){
+      line.textContent="Demo mode: passes were created locally. Email delivery is available only for live, signed-in organiser accounts.";
+      retry.hidden=true;
+      return;
+    }
+    if(summary.eligible===0){
+      line.textContent="Passes created. No valid email addresses were found in the selected contact column, so no emails were sent.";
+    }else{
+      line.textContent="Bulk pass email results — provider accepted: "+summary.sent+"; already sent / processing: "+summary.already+"; failed: "+summary.failed.length+"; skipped (missing or invalid email): "+summary.skipped+".";
+    }
+    retry.hidden=summary.failed.length===0;
+    retry.textContent=summary.failed.length?"Retry "+summary.failed.length+" failed email"+(summary.failed.length===1?"":"s"):"";
+  };
+  retry.addEventListener("click",async()=>{
+    if(retry.disabled||!summary.failed.length)return;
+    const pending=summary.failed.slice();
+    retry.disabled=true;
+    retry.textContent="Retrying email…";
+    try{
+      const again=await sendGeneratedPassEmails(eventId,pending,progress=>{
+        retry.textContent="Retrying email… "+progress.completed+"/"+progress.eligible;
+      });
+      summary.sent+=again.sent;
+      summary.already+=again.already;
+      summary.failed=again.failed;
+    }finally{
+      retry.disabled=false;
+      refresh();
+    }
+  });
+  panel.append(retry);
+  refresh();
+  host.append(panel);
+}
+
 // Helper: Insert passes with smart fallback (tier column omission & localBackend cache fallback)
 async function insertPassesWithFallback(eventId,passList){
   const batch=passList.map(p=>({event_id:eventId,name:p.name,contact:p.contact||"",tier:p.tier||"Standard"}));
@@ -1046,6 +1123,7 @@ async function generate(state) {
     </div>`;
   const gc = slot.querySelector("#gc");
   let done = 0, shown = 0, failed = null;
+  const createdPasses = [];
   const tick = () => {
     if (shown < done) { shown += Math.max(1, Math.ceil((done - shown) / 6)); gc.textContent = Math.min(shown, done); }
     if (shown < total && !failed) requestAnimationFrame(tick);
@@ -1065,19 +1143,32 @@ async function generate(state) {
     }
     if (res.data) {
       state.passes.push(...res.data);
+      createdPasses.push(...res.data);
       done += res.data.length;
     }
   }
   await new Promise((r) => setTimeout(r, 450));
   gc.textContent = done;
+  let emailSummary=null;
+  if(createdPasses.length){
+    if(localBackend.isDemoSession()||!sb){
+      emailSummary={eligible:0,sent:0,already:0,skipped:createdPasses.length,failed:[],completed:0,demo:true};
+    }else{
+      const progressLabel=slot.querySelector(".label small");
+      emailSummary=await sendGeneratedPassEmails(state.ev.id,createdPasses,progress=>{
+        if(progressLabel)progressLabel.textContent="Sending digital passes by email: "+progress.completed+"/"+progress.eligible;
+      });
+    }
+  }
   state.upload = null;
   state.issuing=false;
   if(view.dataset.event!==state.ev.id||!slot.isConnected)return;
   if (failed) toast(`Stopped after ${done}: ${failed.message}`, "x");
+  else if(emailSummary)toast(`${plural(done, "pass", "passes")} ready · ${emailSummary.sent} email(s) accepted · ${emailSummary.failed.length} failed`);
   else toast(`${plural(done, "pass", "passes")} ready`);
   renderReg(state); renderStat(state); renderAnalytics(state); renderPassTools(state); renderList(state);
+  if(emailSummary)appendBulkPassEmailSummary(state.ev.id,emailSummary);
 }
-
 
 function detectFraudAlerts(state) {
   const allScans = state.scans || [];
