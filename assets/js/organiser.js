@@ -727,8 +727,60 @@ function pmSync(state){
   const progress=view.querySelector("#pmProgress");if(progress)progress.style.width=(total?Math.min(100,100*checked/total):0)+"%";
   const selection=view.querySelector("#pmSelection");if(selection)selection.textContent=state.selected.size+" selected";
   const summary=view.querySelector("#pmActionCount");if(summary)summary.textContent=plural(pmActionList(state).length,"pass","passes");
-  const buttons=view.querySelectorAll("#cpAll,#csv,#csvBulk,#printBadgesBtn");buttons.forEach(b=>b.disabled=!pmActionList(state).length);
+  const buttons=view.querySelectorAll("#cpAll,#csv,#csvBulk,#printBadgesBtn,#pmDelete");buttons.forEach(b=>b.disabled=state.deleting||!pmActionList(state).length);
   const select=view.querySelector("#pmSelectPage");if(select){const visible=state.visible||[],n=visible.filter(p=>state.selected.has(p.id)).length;select.checked=!!visible.length&&n===visible.length;select.indeterminate=n>0&&n<visible.length;select.disabled=!visible.length;}
+}
+
+async function deletePassesFromDirectory(state,passIds){
+  if(state.deleting)return;
+  if(!sb||localBackend.isDemoSession())return toast("Pass deletion is available for live organiser events only.","x");
+  const requested=Array.from(new Set((passIds||[]).map(String))).filter(id=>state.passes.some(p=>p.id===id));
+  if(!requested.length)return toast("Choose at least one pass to delete.","x");
+  const checked=requested.filter(id=>state.first.has(id)).length;
+  const countLabel=plural(requested.length,"pass","passes");
+  const warning="Permanently delete "+countLabel+" from "+String(state.ev.name||"this event")+"?"+(checked?" "+checked+" checked-in admission record(s) will also be removed.":"")+"\n\nPaid passes are protected and will be skipped. This action cannot be undone.";
+  if(!window.confirm(warning))return;
+  state.deleting=true;pmSync(state);
+  const trigger=view.querySelector("#pmDelete");
+  if(trigger){trigger.disabled=true;trigger.setAttribute("aria-busy","true");}
+  try{
+    const {data,error}=await sb.rpc("gp_passes_delete",{p_event:state.ev.id,p_pass_ids:requested});
+    if(error)throw error;
+    const result=Array.isArray(data)?data[0]:data;
+    const deletedIds=Array.isArray(result?.deleted_ids)?result.deleted_ids.map(String):[];
+    const deletedSet=new Set(deletedIds);
+    if(deletedSet.size){
+      state.passes=state.passes.filter(p=>!deletedSet.has(p.id));
+      state.scans=state.scans.filter(scan=>!deletedSet.has(scan.pass_id));
+      state.first=new Map(Array.from(state.first.entries()).filter(([passId])=>!deletedSet.has(passId)));
+      state.bounced=state.scans.filter(scan=>!scan.is_first).length;
+      for(const id of deletedSet)state.selected.delete(id);
+      state.page=1;
+      renderCapacity(state);
+      renderPassTools(state);
+      renderList(state);
+    }
+    const deleted=Number(result?.deleted??deletedSet.size)||0;
+    const protectedPaid=Number(result?.protected_paid)||0;
+    const notFound=Number(result?.not_found)||0;
+    if(deleted){
+      const extras=[];
+      if(protectedPaid)extras.push(protectedPaid+" paid protected");
+      if(notFound)extras.push(notFound+" unavailable");
+      toast("Deleted "+plural(deleted,"pass","passes")+(extras.length?" · "+extras.join(" · "):""));
+    }else if(protectedPaid){
+      toast("No passes deleted · "+plural(protectedPaid,"paid pass","paid passes")+" are protected.","x");
+    }else{
+      toast("No matching passes were deleted.","x");
+    }
+  }catch(error){
+    toast(error?.message||"Could not delete passes. Refresh and try again.","x");
+  }finally{
+    state.deleting=false;
+    const current=view.querySelector("#pmDelete");
+    if(current){current.disabled=!pmActionList(state).length;current.removeAttribute("aria-busy");}
+    pmSync(state);
+  }
 }
 
 // ── registrations: file / paste → preview → generate ──
@@ -1329,7 +1381,7 @@ function renderPassTools(state) {
   const opts=(items,value)=>items.map(([v,l])=>`<option value="${esc(v)}" ${String(value)===String(v)?"selected":""}>${esc(l)}</option>`).join("");
   const typeOptions=passTypeOptions(state.passTypes,state.passes);
   const typeFilterOptions=[["all","All pass types"],...typeOptions.map(t=>[t.name,t.name+(t.archived?" (legacy)":t.active?"":" (inactive)")])];
-  el.innerHTML=`<div class="pm-command"><div class="pm-action-scope"><label for="pmScope">Action scope</label><select id="pmScope" class="pm-select">${opts([["filtered","Filtered results"],["selected","Selected passes"],["all","All event passes"]],state.scope)}</select><span id="pmActionCount" class="pm-count"></span></div><div class="pm-command-buttons"><button class="orbit-btn orbit-primary" type="button" id="cpAll">${I.copy} Copy links</button><button class="orbit-btn" type="button" id="csv">${I.download} Export existing CSV</button><button class="orbit-btn orbit-primary" type="button" id="csvBulk" title="Email, phone, pass link, event name, local schedule and venue for external bulk-mail tools">${I.download} Export Bulk-Mail CSV</button><button class="orbit-btn" type="button" id="printBadgesBtn">${I.ticket} Design &amp; print badges</button></div></div>
+  el.innerHTML=`<div class="pm-command"><div class="pm-action-scope"><label for="pmScope">Action scope</label><select id="pmScope" class="pm-select">${opts([["filtered","Filtered results"],["selected","Selected passes"],["all","All event passes"]],state.scope)}</select><span id="pmActionCount" class="pm-count"></span></div><div class="pm-command-buttons"><button class="orbit-btn orbit-primary" type="button" id="cpAll">${I.copy} Copy links</button><button class="orbit-btn" type="button" id="csv">${I.download} Export existing CSV</button><button class="orbit-btn orbit-primary" type="button" id="csvBulk" title="Email, phone, pass link, event name, local schedule and venue for external bulk-mail tools">${I.download} Export Bulk-Mail CSV</button><button class="orbit-btn" type="button" id="printBadgesBtn">${I.ticket} Design &amp; print badges</button><button class="orbit-btn" type="button" id="pmDelete" style="border-color:#8a3f52;color:#ff9caf;background:rgba(125,32,54,.13)" title="Delete passes in the selected action scope">${I.trash} Delete passes</button></div></div>
   <div class="pm-filterbar"><div class="pm-tabs" id="statusPills" role="group" aria-label="Admission filter">${[["all","All",total],["in","Checked in",checked],["out","Pending",Math.max(0,total-checked)]].map(([v,l,n])=>`<button type="button" data-status="${v}" class="pm-tab ${state.filterStatus===v?"active":""}" aria-pressed="${state.filterStatus===v}">${l} <span class="pill-badge">${n}</span></button>`).join("")}</div><span class="pm-selection" id="pmSelection"></span><button class="pm-text-btn" id="pmClearSelection" type="button">Clear selection</button></div>
   <div class="pm-filters"><label class="pm-search"><span>${I.search}</span><input id="filter" type="search" placeholder="Search name, contact or tier" aria-label="Search attendees" value="${esc(state.filter)}" autocomplete="off"></label><label><span class="pm-label">Pass type</span><select id="pmTier" class="pm-select">${opts(typeFilterOptions,state.filterTier)}</select></label><label><span class="pm-label">Sort by</span><select id="pmSort" class="pm-select">${opts([["recent","Newest first"],["old","Oldest first"],["name","Name A–Z"],["nameDesc","Name Z–A"]],state.sort)}</select></label><button class="pm-text-btn" type="button" id="pmReset">Reset filters</button></div>`;
   const bind=(id,fn,event="click")=>el.querySelector("#"+id).addEventListener(event,fn);
@@ -1366,6 +1418,7 @@ function renderPassTools(state) {
     finally{if(button.isConnected){button.disabled=false;button.removeAttribute("aria-busy");}}
   });
   bind("printBadgesBtn",()=>printBadges(state,pmActionList(state)));
+  bind("pmDelete",()=>deletePassesFromDirectory(state,pmActionList(state).map(p=>p.id)));
   bind("filter",e=>{state.filter=e.target.value;resetPage();},"input");
   bind("statusPills",e=>{const b=e.target.closest("[data-status]");if(!b)return;state.filterStatus=b.dataset.status;el.querySelectorAll("[data-status]").forEach(x=>{const active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-pressed",String(active));});resetPage();});
   bind("pmTier",e=>{state.filterTier=e.target.value;resetPage();},"change");
@@ -1379,7 +1432,7 @@ function rowHtml(state,p){
   const scan=state.first.get(p.id),tier=getTier(p);
   const cur=String(p.tier||"Standard").trim()||"Standard";
   const initials=(p.name||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
-  return `<li data-id="${esc(p.id)}" class="${state.selected.has(p.id)?"pm-row-selected":""}"><label class="pm-check"><input type="checkbox" data-pm-select="${esc(p.id)}" ${state.selected.has(p.id)?"checked":""} aria-label="Select ${esc(p.name)}"></label><div class="pm-person"><span class="pm-avatar" aria-hidden="true">${esc(initials||"?")}</span><div><strong>${esc(p.name)}</strong><small>${esc(maskContact(p.contact))}</small></div></div><div class="pm-tier-cell"><span class="pm-mobile-label">Pass type</span><select class="pm-tier pm-tier-${esc(tier.id)}" data-change-tier="${esc(p.id)}" aria-label="Change tier for ${esc(p.name)}">${([...new Set([cur,...passTypeOptions(state.passTypes,state.passes).filter(t=>t.active).map(t=>t.name)])]).map(v=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(v)}</option>`).join("")}</select></div><div class="pm-admission"><span class="pm-mobile-label">Admission</span><span class="pm-state ${scan?"pm-in":"pm-out"}"><i></i>${scan?"Checked in":"Pending"}</span>${scan?`<small>${esc(fmtTime(scan.scanned_at))} · ${esc(scan.gate||"Gate 1")}</small>`:""}</div><div class="pm-row-actions">${p.token?`<button class="pm-icon-btn" type="button" data-copy="${esc(p.token)}" title="Copy pass link" aria-label="Copy pass link">${I.copy}</button><a class="pm-icon-btn" href="${esc(passUrl(p.token))}" target="_blank" rel="noopener noreferrer" title="Open digital pass" aria-label="Open digital pass">${I.open}</a>`:"<span class='pm-muted'>No QR</span>"}</div></li>`;
+  return `<li data-id="${esc(p.id)}" class="${state.selected.has(p.id)?"pm-row-selected":""}"><label class="pm-check"><input type="checkbox" data-pm-select="${esc(p.id)}" ${state.selected.has(p.id)?"checked":""} aria-label="Select ${esc(p.name)}"></label><div class="pm-person"><span class="pm-avatar" aria-hidden="true">${esc(initials||"?")}</span><div><strong>${esc(p.name)}</strong><small>${esc(maskContact(p.contact))}</small></div></div><div class="pm-tier-cell"><span class="pm-mobile-label">Pass type</span><select class="pm-tier pm-tier-${esc(tier.id)}" data-change-tier="${esc(p.id)}" aria-label="Change tier for ${esc(p.name)}">${([...new Set([cur,...passTypeOptions(state.passTypes,state.passes).filter(t=>t.active).map(t=>t.name)])]).map(v=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(v)}</option>`).join("")}</select></div><div class="pm-admission"><span class="pm-mobile-label">Admission</span><span class="pm-state ${scan?"pm-in":"pm-out"}"><i></i>${scan?"Checked in":"Pending"}</span>${scan?`<small>${esc(fmtTime(scan.scanned_at))} · ${esc(scan.gate||"Gate 1")}</small>`:""}</div><div class="pm-row-actions">${p.token?`<button class="pm-icon-btn" type="button" data-copy="${esc(p.token)}" title="Copy pass link" aria-label="Copy pass link">${I.copy}</button><a class="pm-icon-btn" href="${esc(passUrl(p.token))}" target="_blank" rel="noopener noreferrer" title="Open digital pass" aria-label="Open digital pass">${I.open}</a>`:"<span class='pm-muted'>No QR</span>"}<button class="pm-icon-btn" type="button" data-delete-pass="${esc(p.id)}" title="Delete this pass" aria-label="Delete pass for ${esc(p.name)}" style="border-color:#713b4c;color:#ff9caf;background:rgba(125,32,54,.14)">${I.trash}</button></div></li>`;
 }
 
 function filteredPasses(state){
@@ -1754,6 +1807,8 @@ function renderList(state){
   pmSync(state);
   ul.onclick = async (e) => {
     if(e.target.closest("[data-pm-reset]")){view.querySelector("#pmReset")?.click();return;}
+    const del=e.target.closest("[data-delete-pass]");
+    if(del){e.preventDefault();await deletePassesFromDirectory(state,[del.dataset.deletePass]);return;}
     const b = e.target.closest("[data-copy]");
     if (!b) return;
     (await copyText(passUrl(b.dataset.copy))) ? toast("Pass link copied") : toast("Couldn't copy", "x");
