@@ -51,6 +51,20 @@ test("Security: schema.sql revokes 6-parameter gp_admit", () => {
   assert.match(sql, /revoke all on function public\.gp_admit\(uuid, uuid, text, text, text, text\) from public, anon, authenticated;/i);
 });
 
+test("Pass directory supports single and scoped bulk deletion with paid-pass protection", () => {
+  const organiser = fs.readFileSync(path.join(ROOT, "assets/js/organiser.js"), "utf8");
+  const migration = fs.readFileSync(path.join(ROOT, "migrations/20270101223000_pass_deletion.sql"), "utf8");
+  assert.ok(organiser.includes('id="pmDelete"'), "Pass tools must expose bulk delete");
+  assert.ok(organiser.includes("data-delete-pass="), "Each pass row must expose its own delete action");
+  assert.ok(organiser.includes('sb.rpc("gp_passes_delete"'), "Deletion must go through the authorised database RPC");
+  assert.ok(organiser.includes("pmActionList(state).map(p=>p.id)"), "Bulk delete must follow the selected action scope");
+  assert.ok(organiser.includes("window.confirm(warning)"), "Delete actions must require confirmation");
+  assert.ok(migration.includes("gp_team_permission(p_event,'passes')"), "Deletion must enforce event pass permissions");
+  assert.ok(migration.includes("payment_status='paid'"), "Paid passes must be protected");
+  assert.ok(migration.includes("'protected_paid'"), "The RPC must report protected paid passes");
+  assert.ok(migration.includes("'deleted_ids'"), "The RPC must return deleted IDs for immediate UI sync");
+});
+
 test("Security: gate.js has no gp_tier_ localStorage override", () => {
   const src = fs.readFileSync(path.join(ROOT, "assets/js/gate.js"), "utf8");
   assert.equal(src.includes("gp_tier_"), false);
