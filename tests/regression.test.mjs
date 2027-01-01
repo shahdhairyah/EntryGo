@@ -71,6 +71,8 @@ test("Quick Pass Generator lists every pass type and requests an authenticated p
   const mailer = fs.readFileSync(path.join(ROOT, "supabase/functions/entrygo-email/index.ts"), "utf8");
   assert.ok(mailer.includes("gp_email_manual_pass_context"));
   assert.ok(mailer.includes("gp_email_manual_pass_claim"));
+  assert.ok(mailer.includes("replace(/^Zoho-enczapikey\\s+/i"), "Zoho API key normalizes a pasted auth prefix");
+  assert.ok(mailer.includes("function zohoRejection"), "Zoho structured authentication errors must be parsed safely");
   assert.ok(mailer.includes("isAllowedRequestOrigin"), "Pass email must validate the official EntryGo origin aliases");
   assert.ok(mailer.includes('hostname.endsWith(".entrygo.live")'), "Pass email must accept official EntryGo subdomains");
   assert.ok(src.includes("data-copy="));
