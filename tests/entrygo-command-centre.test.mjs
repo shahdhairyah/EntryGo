@@ -79,6 +79,15 @@ test("Public registration portal uses the premium application experience", () =>
   assert.ok(sw.includes("./assets/css/entrygo-registration-command.css"));
 });
 
+test("Public registration exposes Visitor pass types only", () => {
+  assert.ok(registration.includes("registration-public.js?v=visitor-only-20270101"));
+  assert.ok(registrationJs.includes("function isVisitorPassType"));
+  assert.ok(registrationJs.includes("filter(isVisitorPassType)"));
+  assert.ok(registrationJs.includes("Visitor pass"));
+  assert.ok(registrationJs.includes("No active Visitor pass is currently available"));
+  assert.ok(sw.includes("./assets/js/registration-public.js?v=visitor-only-20270101"));
+});
+
 test("Command-centre stylesheet is available offline with a fresh cache generation", () => {
   assert.ok(sw.includes("./assets/css/entrygo-command-centre.css"));
   assert.match(sw, /entrygo-pwa-security-scanner-68/);

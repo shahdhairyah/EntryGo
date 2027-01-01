@@ -26,7 +26,7 @@ const ASSETS_TO_CACHE = [
   "./assets/css/registration-review.css",
   "./assets/css/registration-review-command.css",
   "./assets/css/registration-review-command.css?v=20270101",
-  "./assets/js/registration-public.js",
+  "./assets/js/registration-public.js?v=visitor-only-20270101",
   "./assets/css/gatepass.css",
   "./assets/css/next.css",
   "./assets/css/studio.css",
