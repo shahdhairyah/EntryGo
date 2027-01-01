@@ -17,10 +17,34 @@ function isAllowedRequestOrigin(value:string|null){
 }
 const dbUrl=env("SUPABASE_URL").replace(/\/$/,"");
 const dbKey=env("SUPABASE_SERVICE_ROLE_KEY");
-const zohoKey=env("ZOHO_CPAAS_API_KEY");
+const rawZohoKey=env("ZOHO_CPAAS_API_KEY").trim().replace(/^["']|["']$/g,"");
+const zohoKey=rawZohoKey.replace(/^Zoho-enczapikey\s+/i,"").trim();
 const fromAddress=env("ENTRYGO_EMAIL_FROM");
 const fromName=env("ENTRYGO_EMAIL_NAME")||"EntryGo";
 const mailUrl="https://cpaas.zoho.in/v1.1/email";
+function providerValueText(value:unknown):string{
+  if(typeof value==="string")return value;
+  if(typeof value==="number"||typeof value==="boolean")return String(value);
+  if(Array.isArray(value))return value.map(providerValueText).filter(Boolean).join("; ");
+  if(value&&typeof value==="object"){
+    const record=value as Record<string,unknown>;
+    for(const key of ["message","description","error_description","details","reason","error","code"]){
+      const nested=record[key];
+      if(nested!==undefined&&nested!==null){
+        const rendered=providerValueText(nested);
+        if(rendered)return rendered;
+      }
+    }
+    try{return JSON.stringify(value);}catch{return "Provider returned an unreadable error object.";}
+  }
+  return "";
+}
+function zohoRejection(result:any,status:number):SafeError{
+  const providerCode=providerValueText(result?.code||result?.error_code||result?.error?.code||result?.data?.[0]?.code||"");
+  const providerMessage=providerValueText(result?.message||result?.error?.message||result?.error||result?.data?.[0]?.message||result?.data?.[0]?.error||result?.details||"Request rejected").replace(/[\\r\\n]+/g," ").slice(0,320);
+  const detail=(providerCode?providerCode+": ":"")+providerMessage;
+  return new SafeError("Zoho CPaaS rejected the email (HTTP "+status+"): "+detail,502);
+}
 const headers={"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Max-Age":"86400"};
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
 class SafeError extends Error{constructor(message:string,public status=400){super(message);}}
@@ -99,10 +123,7 @@ async function sendOne(type:string,c:any){
     const res=await fetch(mailUrl,{method:"POST",headers:{"Authorization":"Zoho-enczapikey "+zohoKey,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({from:{address:fromAddress,name:fromName},to:[{email_address:{address:c.recipient_email,name:String(c.attendee_name||"Attendee").slice(0,100)}}],subject:message.subject,htmlbody:message.html,textbody:message.text}),signal:AbortSignal.timeout(20000)});
     let result:any=null;try{result=await res.json();}catch{}
     if(!res.ok){
-      const providerCode=String(result?.code||result?.error_code||result?.data?.[0]?.code||"");
-      const providerMessage=String(result?.message||result?.error||result?.data?.[0]?.message||"Request rejected").replace(/[\r\n]+/g," ").slice(0,220);
-      const detail=(providerCode?providerCode+": ":"")+providerMessage;
-      throw new SafeError("Zoho CPaaS rejected the email (HTTP "+res.status+"): "+detail,502);
+      throw zohoRejection(result,res.status);
     }
     const messageId=String(result?.data?.[0]?.message_id||result?.message_id||result?.request_id||"");
     await rpc("gp_email_finish",{p_registration:c.registration_id,p_type:type,p_success:true,p_provider_message_id:messageId||null,p_error:null});
@@ -122,9 +143,7 @@ async function sendManualPass(c:any,bearer:string){
     const res=await fetch(mailUrl,{method:"POST",headers:{"Authorization":"Zoho-enczapikey "+zohoKey,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({from:{address:fromAddress,name:fromName},to:[{email_address:{address:c.recipient_email,name:String(c.attendee_name||"Attendee").slice(0,100)}}],subject:message.subject,htmlbody:message.html,textbody:message.text}),signal:AbortSignal.timeout(20000)});
     let result:any=null;try{result=await res.json();}catch{}
     if(!res.ok){
-      const providerCode=String(result?.code||result?.error_code||result?.data?.[0]?.code||"");
-      const providerMessage=String(result?.message||result?.error||result?.data?.[0]?.message||"Request rejected").replace(/[\r\n]+/g," ").slice(0,220);
-      throw new SafeError("Zoho CPaaS rejected the email (HTTP "+res.status+"): "+(providerCode?providerCode+": ":"")+providerMessage,502);
+      throw zohoRejection(result,res.status);
     }
     const messageId=String(result?.data?.[0]?.message_id||result?.message_id||result?.request_id||"");
     await rpc("gp_email_manual_pass_finish",{p_event:c.event_id,p_pass:c.pass_id,p_success:true,p_provider_message_id:messageId||null,p_error:null},bearer);
