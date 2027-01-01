@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const gate = readFileSync(new URL("../gate/index.html", import.meta.url), "utf8");
+const wallet = readFileSync(new URL("../p/index.html", import.meta.url), "utf8");
+const gateCss = readFileSync(new URL("../assets/css/gate-terminal.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../assets/css/entrygo-command-centre.css", import.meta.url), "utf8");
+const passJs = readFileSync(new URL("../assets/js/pass.js", import.meta.url), "utf8");
+const gateJs = readFileSync(new URL("../assets/js/gate.js", import.meta.url), "utf8");
+const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+
+test("Organiser profile shell shares the EntryGo command-centre identity", () => {
+  assert.ok(index.includes("ENTRYGO"));
+  assert.ok(index.includes("EVENT COMMAND CENTRE"));
+  assert.ok(index.includes("assets/css/entrygo-command-centre.css"));
+  assert.ok(index.includes("eg-shell-header"));
+  assert.ok(index.includes("eg-shell-footer"));
+});
+
+test("Gate terminal has consistent navigation, cross-links, footer and dedicated styling", () => {
+  assert.ok(gate.includes("ENTRYGO"));
+  assert.ok(gate.includes("EVENT COMMAND CENTRE"));
+  assert.ok(gate.includes("../p/"));
+  assert.ok(gate.includes("gt-footer-brand"));
+  assert.ok(gate.includes("assets/css/entrygo-command-centre.css"));
+  assert.ok(css.includes(".gate-terminal .gt-footer"));
+  for (const marker of ["joinForm", "gtCameraToggle", "leaveBtn", "egAdmissionCount", "gtRetry"]) {
+    assert.ok(gate.includes(marker), "Gate scanner control missing: " + marker);
+  }
+  for (const marker of ["joinForm", "gp_gate_connect", "gp_gate_scan", "gp_gate_stats"]) {
+    assert.ok(gateJs.includes(marker), "Gate scanner logic missing: " + marker);
+  }
+  assert.ok(gateCss.includes(".gt-workspace"));
+});
+
+test("Digital pass portal shares identity while preserving wallet actions and print flow", () => {
+  assert.ok(wallet.includes("ENTRYGO"));
+  assert.ok(wallet.includes("EVENT COMMAND CENTRE"));
+  assert.ok(wallet.includes("assets/css/entrygo-command-centre.css"));
+  assert.ok(wallet.includes("eg-shell-header"));
+  assert.ok(wallet.includes("eg-shell-footer"));
+  for (const marker of ["walletPrintDialog", "walletPrintConfirm", "walletStatus", "walletMain"]) {
+    assert.ok(wallet.includes(marker), "Wallet shell feature missing: " + marker);
+  }
+  for (const marker of ["gp_pass", "validToken", "openPrintPreview", "walletPrintSheet", "window.print()"]) {
+    assert.ok(passJs.includes(marker), "Wallet pass logic missing: " + marker);
+  }
+  assert.ok(css.includes(".eg-wallet .wallet-ticket"));
+});
+
+test("Command-centre stylesheet is available offline with a fresh cache generation", () => {
+  assert.ok(sw.includes("./assets/css/entrygo-command-centre.css"));
+  assert.match(sw, /entrygo-pwa-security-scanner-62/);
+});
