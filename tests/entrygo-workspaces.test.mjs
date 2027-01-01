@@ -6,6 +6,7 @@ const js = readFileSync(new URL("../assets/js/organiser.js", import.meta.url), "
 const css = readFileSync(new URL("../assets/css/entrygo-workspaces.css", import.meta.url), "utf8");
 const passCommandCss = readFileSync(new URL("../assets/css/entrygo-pass-command.css", import.meta.url), "utf8");
 const eventCommandCss = readFileSync(new URL("../assets/css/entrygo-event-command.css", import.meta.url), "utf8");
+const accountCommandCss = readFileSync(new URL("../assets/css/entrygo-account-command.css", import.meta.url), "utf8");
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 
@@ -61,10 +62,30 @@ test("Event Overview route receives the responsive Event Operations Desk design"
   assert.ok(sw.includes("./assets/css/entrygo-event-command.css"));
 });
 
+test("Home and Profile routes use the Account Command Centre visual system", () => {
+  const homeStart = js.indexOf("async function listView(");
+  const homeEnd = js.indexOf("function orbitMetric(", homeStart);
+  const home = js.slice(homeStart, homeEnd > homeStart ? homeEnd : homeStart + 15000);
+  for (const marker of ["home-command-v3", "home-main-v3", "ORGANISER COMMAND CENTRE", "Your command centre", "orbitEventSearch", "orbitEventStatus", "orbitEventSort", "orbitEventGrid"]) {
+    assert.ok(home.includes(marker), "Home route feature missing: " + marker);
+  }
+  const profileStart = js.indexOf("async function organiserProfile(");
+  const profileEnd = js.indexOf("\\nfunction route()", profileStart);
+  const profile = js.slice(profileStart, profileEnd > profileStart ? profileEnd : profileStart + 9000);
+  for (const marker of ["op-command-v3", "op-cover-v3", "opAvatar", "opForm", "opReset", "opSave", "opSecurity", "opActivity", "opSignout", "updateUser"]) {
+    assert.ok(profile.includes(marker), "Profile route feature missing: " + marker);
+  }
+  for (const selector of [".orbit-home-head", ".orbit-home-action", ".orbit-home-main .orbit-event-grid", ".op-command-v3 .op-cover-v3", ".op-command-v3 .op-avatar", ".op-command-v3 .op-field .input", "@media(max-width:560px)"]) {
+    assert.ok(accountCommandCss.includes(selector), "Missing Home/Profile design: " + selector);
+  }
+  assert.ok(index.includes("assets/css/entrygo-account-command.css"));
+  assert.ok(sw.includes("./assets/css/entrygo-account-command.css"));
+});
+
 test("New workspace stylesheet is loaded and included in offline cache", () => {
   assert.ok(index.includes("assets/css/entrygo-workspaces.css?v=20270101"));
   assert.ok(index.includes("assets/css/entrygo-pass-command.css?v=20270101"));
   assert.ok(sw.includes("./assets/css/entrygo-workspaces.css"));
   assert.ok(sw.includes("./assets/css/entrygo-pass-command.css"));
-  assert.ok(sw.includes("entrygo-pwa-security-scanner-65"));
+  assert.ok(sw.includes("entrygo-pwa-security-scanner-66"));
 });
