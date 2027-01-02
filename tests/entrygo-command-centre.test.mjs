@@ -90,5 +90,5 @@ test("Public registration exposes Visitor pass types only", () => {
 
 test("Command-centre stylesheet is available offline with a fresh cache generation", () => {
   assert.ok(sw.includes("./assets/css/entrygo-command-centre.css"));
-  assert.match(sw, /entrygo-pwa-security-scanner-68/);
+  assert.match(sw, /entrygo-pwa-security-scanner-69/);
 });

@@ -24,5 +24,5 @@ test("Review decisions and server-side data workflow remain present", () => {
 
 test("Registration review stylesheet is included in the offline cache generation", () => {
   assert.ok(sw.includes("./assets/css/registration-review-command.css"));
-  assert.match(sw, /entrygo-pwa-security-scanner-68/);
+  assert.match(sw, /entrygo-pwa-security-scanner-69/);
 });
