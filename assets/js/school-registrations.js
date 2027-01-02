@@ -40,9 +40,14 @@ export async function mountSchoolRegistrations({ root, sb, id, active, toast, co
     return { paths, metadata };
   }
 
-  const field = (label, key, value = "", type = "text", placeholder = "") =>
-    '<label class="sg-field"><span>' + label + '</span><input class="input" type="' + type +
-    '" data-field="' + key + '" value="' + esc(value) + '" placeholder="' + esc(placeholder) + '"></label>';
+  const field = (label, key, value = "", type = "text", placeholder = "") => {
+    const constraints = key === "entry_capacity"
+      ? ' min="1" max="2000" step="1" inputmode="numeric" required'
+      : key === "school_name" ? " required" : "";
+    return '<label class="sg-field"><span>' + label + '</span><input class="input" type="' + type +
+      '" data-field="' + key + '" value="' + esc(value) + '" placeholder="' + esc(placeholder) +
+      '"' + constraints + '></label>';
+  };
   const fileField = (label, photo = false, extra = "") =>
     '<label class="sg-file-field"><span>' + label + '</span><input type="file" ' +
     (photo ? 'accept="image/jpeg,image/png,image/webp" data-photo ' :
