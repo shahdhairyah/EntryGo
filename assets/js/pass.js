@@ -187,7 +187,7 @@ function paperTicket(p,{offline,used,closed,tier,short,qr}){
           </dl>
         </div>
         <aside class="pp-stub"><p class="pp-overline">GATE / VERIFICATION</p>
-          ${qr?`<div class="pp-qr">${qr}</div><strong class="pp-scan-label">SCAN AT ENTRANCE</strong><p class="pp-stub-copy">Present this QR to authorised gate staff.</p>`:`<div class="pp-no-qr">${icon(used?"check":"ticket")}<strong>${esc(admission)}</strong><p>No active QR available.</p></div>`}
+          ${qr?`<div class="pp-qr">${qr}</div><strong class="pp-scan-label">${used?"PASS QR · ALREADY ADMITTED":"SCAN AT ENTRANCE"}</strong><p class="pp-stub-copy">${used?"Admission is recorded. Repeat scans will be rejected.":"Present this QR to authorised gate staff."}</p>`:`<div class="pp-no-qr">${icon(used?"check":"ticket")}<strong>${esc(admission)}</strong><p>No active QR available.</p></div>`}
           <div class="pp-reference"><span>PASS REFERENCE</span><strong>${esc(short)}</strong></div>
         </aside>
       </div>
@@ -206,7 +206,7 @@ function render(p, offline) {
   const title = local ? "Demo pass" : offline ? "Cached pass" : used ? "Checked in" : closed ? "Admission closed" : "Not yet checked in";
   const label = offline ? "Status not confirmed" : local ? "Local preview only" : used ? "Admission recorded" : closed ? "Admission unavailable" : "Ready to present";
   const short = token.length > 12 ? token.slice(0,6) + "•••" + token.slice(-4) : token.slice(0,4) + "•••" + token.slice(-3);
-  const qr = used || closed ? "" : qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"QR entry pass for " + p.name});
+  const qr = closed ? "" : qrSvg(passUrl(token), {fg:"#101418",margin:4,label:"QR entry pass for " + p.name});
   document.title = "Your digital pass · EntryGo";
   view.classList.add("wallet-has-print");if(customColor)view.style.setProperty("--pass-accent",customColor);
   view.innerHTML = `
@@ -222,7 +222,7 @@ function render(p, offline) {
         <section class="experience-countdown" id="walletCountdown" hidden><div class="experience-countdown-head"><span>EVENT COUNTDOWN</span><strong id="walletCountdownLabel">Event starts in</strong></div><div class="experience-countdown-digits" role="timer" aria-live="off">${["days","hours","minutes","seconds"].map(k=>`<div><b data-countdown="${k}">00</b><small>${k}</small></div>`).join("")}</div></section>
         <div class="wallet-perforation" aria-hidden="true"></div>
         <div class="wallet-admission">
-          ${used ? `<div class="wallet-used-card"><div>${icon("check")}</div><h3>Already checked in</h3><p>${esc(fmtTime(p.checked_in_at))}${p.gate ? " · " + esc(p.gate) : ""}</p><small>${offline ? "Last recorded admission in cache" : "This single-entry pass has been consumed."}</small></div>` : closed ? `<div class="wallet-used-card"><h3>Admission unavailable</h3><p>This event is not open for admission. Contact your organiser.</p></div>` : `<p class="wallet-field-label">PRESENT AT THE GATE</p><div class="wallet-qr-frame">${qr}</div><button class="wallet-expand" id="walletExpand" type="button">${icon("expand")} Smart scan mode</button><p class="wallet-qr-hint">Open the high-contrast QR screen for easier scanning.</p>`}
+          ${used ? `<div class="wallet-used-card"><div>${icon("check")}</div><h3>Already checked in</h3><p>${esc(fmtTime(p.checked_in_at))}${p.gate ? " · " + esc(p.gate) : ""}</p><small>${offline ? "Last recorded admission in cache" : "Your admission is recorded. A repeat scan will be rejected."}</small></div>${!closed ? `<p class="wallet-field-label">YOUR PASS QR · ALREADY ADMITTED</p><div class="wallet-qr-frame">${qr}</div><button class="wallet-expand" id="walletExpand" type="button">${icon("expand")} View pass QR</button><p class="wallet-qr-hint">Your ticket remains visible for reference. This QR cannot be used for a second entry.</p>` : ""}` : closed ? `<div class="wallet-used-card"><h3>Admission unavailable</h3><p>This event is not open for admission. Contact your organiser.</p></div>` : `<p class="wallet-field-label">PRESENT AT THE GATE</p><div class="wallet-qr-frame">${qr}</div><button class="wallet-expand" id="walletExpand" type="button">${icon("expand")} Smart scan mode</button><p class="wallet-qr-hint">Open the high-contrast QR screen for easier scanning.</p>`}
         </div>
         <div class="wallet-ticket-footer"><span>PASS REF · ${esc(short)}</span><span>ENTRYGO</span></div>
       </div>
@@ -233,7 +233,7 @@ function render(p, offline) {
       <section class="wallet-panel wallet-help"><p class="wallet-kicker">03 / NEED HELP?</p><h3>Contact your organiser.</h3><p>For incorrect event details, a missing pass or admission questions, reach out to your event organiser.</p><a href="mailto:entrygo@shahdhairyah.in">Technical support ↗</a></section>
     </aside>
   </div>
-  ${used || closed ? "" : `<dialog class="wallet-qr-dialog experience-scan-dialog" id="walletQrDialog" aria-labelledby="walletQrTitle"><form method="dialog"><button class="wallet-close" aria-label="Close enlarged QR" type="submit">×</button></form><p class="wallet-kicker">ENTRYGO / SMART SCAN MODE</p><h2 id="walletQrTitle">Ready to scan</h2><p class="experience-scan-name">${esc(p.name)}</p><div class="wallet-qr-frame">${qr}</div><p>${offline ? "Cached pass · verify online" : local ? "Local demo only" : "Wait for staff to confirm entry."}</p><p class="experience-brightness-note">For best results, turn up your device brightness. This mode keeps your screen awake on supported browsers.</p></dialog>`}
+  ${closed ? "" : `<dialog class="wallet-qr-dialog experience-scan-dialog" id="walletQrDialog" aria-labelledby="walletQrTitle"><form method="dialog"><button class="wallet-close" aria-label="Close pass QR" type="submit">×</button></form><p class="wallet-kicker">ENTRYGO / DIGITAL PASS</p><h2 id="walletQrTitle">${used ? "Admission already recorded" : "Ready to scan"}</h2><p class="experience-scan-name">${esc(p.name)}</p><div class="wallet-qr-frame">${qr}</div><p>${used ? "This pass has already been admitted. A repeat scan will be declined." : offline ? "Cached pass · verify online" : local ? "Local demo only" : "Wait for staff to confirm entry."}</p><p class="experience-brightness-note">For best results, turn up your device brightness. This mode keeps your screen awake on supported browsers.</p></dialog>`}
   ${paperTicket(p,{offline,used,closed,tier,short,qr})}
   `;
   if(printDialog?.hasAttribute("open"))syncPrintPreview();
