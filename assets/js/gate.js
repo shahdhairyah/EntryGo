@@ -187,7 +187,7 @@ function showResult(r, method = "qr") {
           "<strong>" + Number(r.entry_count || 0).toLocaleString() + " group entries admitted</strong> at <strong>" +
           esc(r.gate || S.gate) + "</strong> · " + esc(fmtTime(r.scanned_at)) + "<br><strong>Group QR admission recorded</strong>");
       } else {
-        showResultOverlay("ok", "ENTRY ACCEPTED", r.name, tier, `First scan admitted at <strong>${esc(r.gate || S.gate)}</strong> · ${esc(fmtTime(r.scanned_at))}<br><strong>Single-entry pass locked</strong>`);
+        showResultOverlay("ok", "ENTRY ACCEPTED", r.name, tier, `${method==="manual"?"ID verified · manually admitted":"First scan admitted"} at <strong>${esc(r.gate || S.gate)}</strong> · ${esc(fmtTime(r.scanned_at))}<br><strong>Single-entry pass locked</strong>`);
       }
       break;
     case "dup":
