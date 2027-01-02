@@ -178,12 +178,12 @@ sequenceDiagram
     end
     W->>P: Refresh private pass status via RPC
     P-->>W: checked_in_at + gate
-    Note over W: Used pass hides its QR
+    Note over W: Used pass keeps its QR visible with an admitted status
 ```
 
 Both `gp_scan` and `gp_gate_admit` call the same internal six-argument `gp_admit` function. The partial unique index `gp_scans_first_once` allows at most one accepted scan per pass. The atomic insert uses `ON CONFLICT (pass_id) WHERE is_first DO NOTHING`; concurrent gate requests cannot both record a first admission while that index is intact.
 
-The attendee wallet hides the QR after the next successful status refresh (normally five seconds while visible). An old screenshot or printed QR remains readable but cannot obtain another accepted admission. The original admission time and gate are returned for repeats.
+The attendee wallet keeps the ticket and QR visible after the next successful status refresh (normally five seconds while visible), and displays the recorded admission time and gate. Keeping the QR visible does not permit re-entry: the server-side first-admission constraint still rejects repeat scans and returns the original admission details.
 
 ### Gate verdicts
 
