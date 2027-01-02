@@ -152,7 +152,7 @@ async function load(manual = false) {
       render(p,offline);
       if (wasExpanded && !p.checked_in_at) view.querySelector("#walletExpand")?.click();
       else if (priorFocus && !printDialog?.hasAttribute("open")) view.querySelector("#" + (["walletExpand","walletCopy","walletShare","walletPrint","walletRefresh"].includes(priorFocus) ? priorFocus : "walletRefresh"))?.focus({preventScroll:true});
-      announce(offline ? "Cached pass. Current status could not be confirmed." : p.checked_in_at ? "This pass has been used." : local ? "Local demo pass." : "Pass loaded. Not yet checked in.");
+      announce(offline ? (p.checked_in_at ? "Last saved record: admission already confirmed. Current status could not be refreshed." : "Cached pass. Current status could not be confirmed.") : p.checked_in_at ? "Admission confirmed. This pass has already been used." : local ? "Local demo pass." : "Pass loaded. Not yet checked in.");
     }
     const sync = view.querySelector("#walletSync");
     if(sync) sync.textContent = offline ? "Connection unavailable · cached details" : local ? "Local demo · not for admission" : "Last checked " + refreshedAt;
@@ -216,7 +216,7 @@ function render(p, offline) {
     <article class="wallet-ticket" aria-label="Digital entry pass">
       <div class="wallet-cover"><div class="wallet-cover-image" aria-hidden="true"></div><div class="wallet-cover-content"><div class="wallet-cover-top"><span>ENTRYGO / EVENT ACCESS</span><span>SINGLE ENTRY</span></div><p>${esc(ev.club || "EVENT ADMISSION")}</p><h2>${esc(ev.name)}</h2>${ev.brand_tagline ? `<small>${esc(ev.brand_tagline)}</small>` : ""}</div></div>
       <div class="wallet-ticket-body">
-        <div class="wallet-status-row"><span class="wallet-tier tier-${esc(tier.id)}" style="${customColor?`border-color:${customColor};color:${customColor}`:""}">${esc(tier.label)}</span><span class="wallet-pill ${offline || local ? "wallet-warn" : used ? "wallet-used" : closed ? "wallet-warn" : "wallet-ok"}"><i></i>${esc(title)}</span></div>
+        <div class="wallet-status-row"><span class="wallet-tier tier-${esc(tier.id)}" style="${customColor?`border-color:${customColor};color:${customColor}`:""}">${esc(tier.label)}</span><span class="wallet-pill ${local ? "wallet-warn" : used ? "wallet-used" : offline || closed ? "wallet-warn" : "wallet-ok"}"><i></i>${esc(title)}</span></div>
         <p class="wallet-field-label">PASS HOLDER</p><h3 class="wallet-holder">${esc(p.name)}</h3>
         <dl class="wallet-meta"><div>${icon("calendar")}<dt>DATE &amp; TIME</dt><dd>${esc(ev.starts_at ? fmtWhen(ev.starts_at)+(ev.ends_at?" → "+fmtWhen(ev.ends_at):"") : "To be announced")}</dd></div><div>${icon("pin")}<dt>VENUE</dt><dd>${esc(ev.venue || "Ask your organiser")}</dd></div></dl>
         <section class="experience-countdown" id="walletCountdown" hidden><div class="experience-countdown-head"><span>EVENT COUNTDOWN</span><strong id="walletCountdownLabel">Event starts in</strong></div><div class="experience-countdown-digits" role="timer" aria-live="off">${["days","hours","minutes","seconds"].map(k=>`<div><b data-countdown="${k}">00</b><small>${k}</small></div>`).join("")}</div></section>
