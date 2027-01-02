@@ -26,5 +26,5 @@ test("Team Studio adds search and collaboration overview without weakening prote
   assert.ok(teamCommandCss.includes(".tm-command-v3 .tm-mail-status[data-state=sent]"));
   assert.ok(teamCommandCss.includes(".tm-command-v3 .tm-mail-status[data-state=failed]"));
   assert.ok(sw.includes("./assets/css/entrygo-team-command.css"));
-  assert.ok(sw.includes("entrygo-pwa-security-scanner-70"));
+  assert.ok(sw.includes("entrygo-pwa-security-scanner-71"));
 });
