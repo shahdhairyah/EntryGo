@@ -22,7 +22,7 @@ test("school workspace uses existing event registration permissions", () => {
 test("school registration collects group size without a student roster", () => {
   assert.match(moduleSource, /Group size \/ total entries/);
   assert.match(moduleSource, /entry_capacity/);
-  assert.match(moduleSource, /p_students:\[\]/);
+  assert.match(moduleSource, /p_students:\\s*\\[\\]/);
   assert.doesNotMatch(moduleSource, /sgStudents|sgCsv|studentRow|Student roster|Import CSV|gp_school_student_add|exportCsv|data-student/);
 });
 
