@@ -168,7 +168,7 @@ async function load(manual = false) {
 function paperTicket(p,{offline,used,closed,tier,short,qr}){
   const ev=p.event;
   const admission=used?"Already checked in":closed?"Admission unavailable":"Not yet checked in";
-  const note=local?"LOCAL DEMO — NOT VALID FOR ADMISSION":offline?"CACHED DETAILS — VERIFY ONLINE":used?"ADMISSION CONFIRMED · "+fmtWhen(p.checked_in_at)+(p.gate?" · "+p.gate:""):closed?"EVENT NOT OPEN FOR ADMISSION":"";
+  const note=local?"LOCAL DEMO — NOT VALID FOR ADMISSION":used?(offline?"LAST CONFIRMED ADMISSION · ":"ADMISSION CONFIRMED · ")+fmtWhen(p.checked_in_at)+(p.gate?" · "+p.gate:""):offline?"CACHED DETAILS — VERIFY ONLINE":closed?"EVENT NOT OPEN FOR ADMISSION":"";
   const eventClass=ev.name.length>100?" pp-text-long":ev.name.length>55?" pp-text-medium":"";
   const holderClass=p.name.length>85?" pp-text-long":p.name.length>40?" pp-text-medium":"";
   return `<section class="wallet-print-sheet" aria-label="Print-ready event pass">
