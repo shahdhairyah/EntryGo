@@ -20,6 +20,7 @@ const ASSETS_TO_CACHE = [
   "./assets/js/event-roles.js",
   "./assets/css/team-studio.css",
   "./assets/css/school-registrations.css",
+  "./assets/css/school-registrations.css?v=20270102",
   "./assets/css/entrygo-team-command.css",
   "./assets/css/entrygo-pass-command.css",
   "./assets/css/entrygo-team-command.css?v=20270101",
