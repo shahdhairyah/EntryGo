@@ -1,5 +1,5 @@
 // EntryGo Offline Service Worker (Network-First with Offline Local Cache Fallback)
-const CACHE_NAME = "entrygo-pwa-security-scanner-72";
+const CACHE_NAME = "entrygo-pwa-security-scanner-73";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
