@@ -13,6 +13,7 @@ const S = {
   busy: false, statsTimer: null, loopOn: false,
   soundOn: store.get("gp.sound") !== false,
   vibrateOn: store.get("gp.vibrate") !== false,
+  schoolRosterOpen: false,
 };
 store.set("gp.device", S.device);
 const isLocalGate = !configured || localBackend.isDemoSession();
@@ -71,6 +72,7 @@ function dismissResult() {
   clearTimeout(overlayTimer);
   overlay.hidden = true;
   $("gtRetry").hidden = true; retryToken=null;
+  S.schoolRosterOpen=false;
   overlay.className = "result-overlay";
 }
 
@@ -116,6 +118,24 @@ function showResultOverlay(type, title, name, tier, subText) {
 
   if(type==="ok"||type==="dup")overlayTimer = setTimeout(dismissResult, 3200);
 }
+
+
+function showSchoolGroupSelector(group){
+ S.schoolRosterOpen=true;
+ showResultOverlay("warn","SCHOOL GROUP PASS",group.school_name,null,
+  '<div class="sg-gate-summary"><strong>'+Number(group.checked_in||0)+' / '+Number(group.total||0)+'</strong><span>students checked in · capacity '+Number(group.capacity||0)+'</span></div>'+
+  '<p class="sg-gate-help">Select the student at the entrance. Reuse this same group QR for the next student.</p>'+
+  '<div class="sg-gate-list">'+(group.students||[]).map(s=>'<div class="sg-gate-row"><div><strong>'+esc(s.name)+'</strong><small>'+esc(s.class_name||"")+(s.student_number?" · "+esc(s.student_number):"")+'</small></div>'+
+   (s.checked_in_at?'<span class="sg-gate-done">Already admitted</span>':'<button type="button" data-school-admit="'+esc(s.id)+'">Admit student</button>')+'</div>').join("")+'</div>');
+}
+resSub.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-school-admit]");if(!button||S.busy||!S.code)return;
+ button.disabled=true;S.busy=true;
+ try{const result=await rpc("gp_school_gate_admit",{p_code:S.code,p_student:button.dataset.schoolAdmit,p_gate:S.gate,p_device:S.device});
+  if(!result)throw new Error("Student verification failed.");S.schoolRosterOpen=false;dismissResult();S.last.token=null;showResult(result);loadStats();
+ }catch(error){button.disabled=false;resSub.insertAdjacentHTML("afterbegin",'<p class="sg-gate-error">'+esc(error.message||"Unable to admit student.")+'</p>');}
+ finally{S.busy=false;}
+});
 
 function setCounts(c) {
   if (!c) return;
@@ -183,11 +203,16 @@ function showResult(r, method = "qr") {
 }
 
 async function scanToken(token) {
+  if(S.schoolRosterOpen)return;
   S.busy = true;
   const codeAtScan = S.code;
   if (!codeAtScan) { S.busy = false; return; }
   try {
     const chosenSession=S.sessionId;
+    const schoolGroup=await rpc("gp_school_gate_group",{p_code:codeAtScan,p_token:token});
+    if(S.code!==codeAtScan||S.sessionId!==chosenSession)return;
+    if(schoolGroup?.status==="school_group"){showSchoolGroupSelector(schoolGroup);return;}
+    if(schoolGroup?.status==="school_group_blocked"){showResultOverlay("warn","SCHOOL GROUP NOT APPROVED",schoolGroup.school_name,null,"This school group is "+esc(schoolGroup.approval_status)+". Contact the event organiser.");return;}
     const res = chosenSession ? await rpc("gp_session_scan", {p_code:codeAtScan,p_session:chosenSession,p_token:token,p_gate:S.gate}) : await rpc("gp_scan", { p_code: codeAtScan, p_token: token, p_gate: S.gate, p_device: S.device });
     if (S.code !== codeAtScan || S.sessionId !== chosenSession) return;
     if (res) {

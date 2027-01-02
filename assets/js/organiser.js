@@ -12,6 +12,7 @@ import { mountSessionsStudio } from "./sessions-studio.js";
 import { ROLE_LABELS, hasEventPermission } from "./event-roles.js";
 import { mountTeamStudio } from "./team-studio.js";
 import { mountPassTypes } from "./pass-types-studio.js";
+import { mountSchoolRegistrations } from "./school-registrations.js";
 import { passTypeOptions, passHasType } from "./pass-type-options.js";
 import { bulkMailCsv, bulkMailRows } from "./bulk-mail-export.js";
 let registrationCleanup=null;
@@ -81,7 +82,7 @@ async function boot() {
     history.replaceState(null, "", location.pathname);
     return signInView(/expired|invalid/i.test(hashErr) ? "That sign-in link expired or was already used. Send a new one." : hashErr);
   }
-  if (session && !location.hash) { try { const pending=sessionStorage.getItem("eg_return_route"); sessionStorage.removeItem("eg_return_route"); if (pending && (invitationRoute.test(pending)||/^#\/e\/[0-9a-f-]{36}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team|\/pass-types)?$/i.test(pending))) { history.replaceState(null,"",location.pathname+location.search+pending); } } catch {} }
+  if (session && !location.hash) { try { const pending=sessionStorage.getItem("eg_return_route"); sessionStorage.removeItem("eg_return_route"); if (pending && (invitationRoute.test(pending)||/^#\/e\/[0-9a-f-]{36}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team|\/pass-types|\/schools)?$/i.test(pending))) { history.replaceState(null,"",location.pathname+location.search+pending); } } catch {} }
   route();
 }
 
@@ -145,7 +146,7 @@ function route() {
   if (/access_token|error_description|refresh_token/.test(h)) return; // the SDK is still reading a sign-in link
   if (route.last !== undefined && route.last !== h) window.scrollTo(0, 0);
   route.last = h;
-  if (!session) { if (invitationRoute.test(h)||/^#\/e\/[a-zA-Z0-9-]{1,80}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team|\/pass-types)?$/.test(h)) { try { sessionStorage.setItem("eg_return_route",h); } catch {} } return signInView(); }
+  if (!session) { if (invitationRoute.test(h)||/^#\/e\/[a-zA-Z0-9-]{1,80}(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team|\/pass-types|\/schools)?$/.test(h)) { try { sessionStorage.setItem("eg_return_route",h); } catch {} } return signInView(); }
   document.body.classList.remove("eg-public");
   document.querySelector(".orbit-nav-links a:first-child span").textContent = "Workspace";
   const emailStr = session?.user?.email || "organiser";
@@ -159,7 +160,7 @@ function route() {
     try { sessionStorage.removeItem("eg_return_route"); } catch {}
     if (location.hash) location.hash = ""; else route();
   });
-  const m = h.match(/^#\/e\/([a-zA-Z0-9-]{1,80})(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team|\/pass-types)?$/);
+  const m = h.match(/^#\/e\/([a-zA-Z0-9-]{1,80})(\/edit|\/passes|\/duplicate|\/sessions|\/registrations(?:\/review)?|\/team|\/pass-types|\/schools)?$/);
   const validId = m && (isDemo || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(m[1]));
   const run = async () => {
     if (h === "#/profile") return organiserProfile(version);
@@ -174,7 +175,7 @@ function route() {
         eventAccess=access.data;
         let checking=false;accessTimer=setInterval(async()=>{if(checking||!routeCurrent(version)||document.hidden)return;checking=true;try{const r=await sb.rpc("gp_team_access_state",{p_event:m[1]});if(!routeCurrent(version))return;if(r.error?.code==="42501"||(!r.error&&r.data?.role!==eventAccess?.role))return route();if(!r.error&&r.data?.gate_code!==eventAccess?.gate_code){if(view.dataset.screen==="event"||view.dataset.screen==="restricted")return route();eventAccess.gate_code=r.data?.gate_code||null;}}catch{}finally{checking=false;}},10000);
       }
-      const permission=({"/edit":"settings","/duplicate":"settings","/passes":"passes","/sessions":"programme","/registrations":"registrations","/registrations/review":"registrations","/team":"team","/pass-types":"read"})[m[2]];
+      const permission=({"/edit":"settings","/duplicate":"settings","/passes":"passes","/sessions":"programme","/registrations":"registrations","/registrations/review":"registrations","/team":"team","/pass-types":"read","/schools":"registrations"})[m[2]];
       if(permission&&!canEvent(permission))return restrictedEventView(m[1],true);
       if(!m[2]&&!canEvent("passes"))return restrictedEventView(m[1],false);
       if (m[2] === "/edit") return eventForm(m[1], version);
@@ -182,6 +183,7 @@ function route() {
       if (m[2] === "/passes") return passManagementView(m[1], version);
       if (m[2] === "/sessions") return sessionsView(m[1],version);
       if (m[2] === "/team") return teamView(m[1],version);
+      if (m[2] === "/schools") return schoolRegistrationsView(m[1],version);
        if (m[2] === "/pass-types") return passTypesView(m[1],version);
       if (m[2] === "/registrations") return registrationView(m[1],version);
       if (m[2] === "/registrations/review") return registrationView(m[1],version,true);
@@ -350,7 +352,7 @@ async function listView(version = routeVersion) {
 }
 function orbitMetric(label,value,id="") { return `<div class="orbit-metric"><span>${esc(label)}</span><strong ${id?'id="'+id+'"':""}>${esc(String(value))}</strong></div>`; }
 function orbitEventNav(id,screen) {
-  const links=[["event","","Overview",null],["passes","/passes","Passes & attendees","passes"],["pass-types","/pass-types","Pass type studio","read"],["sessions","/sessions","Sessions & agenda","programme"],["registrations","/registrations","Public registration","registrations"],["team","/team","Team & access","team"],["edit","/edit","Event settings","settings"]];
+  const links=[["event","","Overview",null],["passes","/passes","Passes & attendees","passes"],["pass-types","/pass-types","Pass type studio","read"],["sessions","/sessions","Sessions & agenda","programme"],["registrations","/registrations","Public registration","registrations"],["team","/team","Team & access","team"],["schools","/schools","School registrations","registrations"],["edit","/edit","Event settings","settings"]];
   return '<aside class="orbit-sidebar"><p class="orbit-kicker">EVENT WORKSPACE · '+esc(ROLE_LABELS[eventAccess?.role]||"Owner")+'</p><a href="#">← All events</a>'+links.filter(x=>!x[3]||canEvent(x[3])).map(([key,path,label])=>'<a href="#/e/'+esc(id)+path+'" '+((screen===key||key==="registrations"&&screen==="registration-review")?'aria-current="page"':'')+'>'+esc(label)+'</a>').join("")+'<a href="mailto:entrygo@shahdhairyah.in">Support ↗</a></aside>';
 }
 function restrictedEventView(id,denied){
@@ -382,6 +384,16 @@ async function teamView(id,version=routeVersion,inviteId=null){
   const cleanup=await mountTeamStudio({root,sb,id,active,esc,toast,copyText,inviteId});
   if(active())registrationCleanup=cleanup;else cleanup?.();
 }
+
+async function schoolRegistrationsView(id,version=routeVersion){
+ const active=()=>routeCurrent(version);view.dataset.event=id;view.dataset.screen="schools";
+ view.innerHTML='<div class="orbit-workspace">'+orbitEventNav(id,"schools")+'<main class="orbit-work-main" id="schoolRegistrations"><section class="orbit-panel">Loading private school registrations…</section></main></div>';
+ const root=view.querySelector("#schoolRegistrations");
+ if(localBackend.isDemoSession()||!sb){root.innerHTML='<section class="orbit-panel"><h2>Private school registrations require a real event account</h2><p>Only authorised event team accounts can manage confidential student information.</p></section>';return;}
+ const cleanup=await mountSchoolRegistrations({root,sb,id,active,toast,copyText});
+ if(active())registrationCleanup=cleanup;else cleanup?.();
+}
+
 async function registrationView(id,version=routeVersion,review=false){
   const active=()=>routeCurrent(version);
   view.dataset.event=id;view.dataset.screen=review?"registration-review":"registrations";
