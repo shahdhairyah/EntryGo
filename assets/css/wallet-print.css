@@ -112,3 +112,7 @@
   .pp-status{margin:0 6mm 4mm}.pp-footer{padding:3mm 6mm}
   .pp-paper-note{font-size:8pt}
 }
+
+/* Confirmed entry prints as a successful admission receipt. */
+.pp-status-confirmed{background:#e9f7f1;border-color:#8abfa7;border-left-color:#247b5b}
+.pp-status-confirmed strong,.pp-status-confirmed p,.pp-status-confirmed span{color:#1d654b}
